@@ -55,6 +55,7 @@ h2 { margin: 0 0 10px; font-size: 1.05rem; }
 .mapWrap { position: relative; border-radius: 12px; overflow: hidden; border: 1px solid var(--line); background: var(--card); min-height: 320px; }
 #map { position: absolute; inset: 0; }
 .mapNote { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; padding: 24px; color: var(--muted); }
+.mapNote[hidden] { display: none; }
 
 .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 16px; }
 label { display: block; font-size: .9rem; font-weight: 600; margin-bottom: 10px; }
