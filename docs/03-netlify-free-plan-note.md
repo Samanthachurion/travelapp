@@ -2,6 +2,8 @@
 
 Itinerary's `docs/decisions.md` keeps the site on the Netlify Free plan (decision of 2026-11-29). This note lists what that plan does not include, according to Netlify's docs checked on Dec 4, 2026, and one line in Itinerary's `docs/security.md` that should be corrected.
 
+**Confirmed on Dec 4, 2026 through the Netlify connector:** the team that owns `itineraryit` ("FAU") is on the **Free** plan, has 1 member (the owner), and does not enforce MFA. Turning on two-factor sign-in for the Netlify account is worth doing, because that account can read and change the Claude key and the GitHub token.
+
 ## Environment variable scopes are Pro and Enterprise only
 
 Netlify's "Environment variables overview" marks **Scopes** (Builds, Functions, Runtime, Post processing) with: "This feature is available on Pro and Enterprise plans." By default, "environment variables apply to all scopes."
@@ -32,7 +34,7 @@ Then a build step could read the keys or print them in the build log.
 | Background functions (15 minutes) | Available on credit based plans, Free included | An option if a console task ever needs more than 60 seconds; today the browser runs each step separately. |
 | Synchronous and streaming functions | 60 seconds, 20 MB streamed | Same as other plans |
 | Credits | 300 a month, hard limit; at the limit **every project on the account pauses** until the next cycle (from Itinerary's own `knowledge/netlify-engineer/docs/netlify-free-plan.md`) | A Pointify integration or heavy console use spends the same credits as the planner, so keep public endpoints behind sign-in |
-| Function `rateLimit` config | Availability per plan **not verified** | Itinerary's `docs/security.md` notes there is no server side rate limit today. Check this before adding public `/api/` endpoints. |
+| Function `rateLimit` config | **Not verified.** Netlify's Rate limiting page says "Full functionality is available on Enterprise plans" but does not say which parts work on Free | Itinerary's `docs/security.md` notes there is no server side rate limit today. Check this before adding public `/api/` endpoints. |
 | Memory or vCPU settings | Pro and Enterprise only | Default 1024 MB is enough today |
 
 ## Sources
@@ -42,3 +44,5 @@ Then a build step could read the keys or print them in the build log.
 - Netlify, Background Functions: https://docs.netlify.com/build/functions/background-functions/
 - Netlify, Functions configuration (default values, memory): https://docs.netlify.com/build/functions/configuration/
 - Netlify, Functions API (`rateLimit`): https://docs.netlify.com/build/functions/api/
+- Netlify, Rate limiting: https://docs.netlify.com/manage/security/secure-access-to-sites/rate-limiting/
+- Netlify, Secrets Controller: https://docs.netlify.com/build/environment-variables/secrets-controller/
