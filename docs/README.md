@@ -1,36 +1,25 @@
 # Docs index
 
-Research and design notes for the travel itinerary PWA. These files are the shared context for the team of expert agents that will build the app. Read them in order. Researched on Dec 4, 2026 from official docs; each file lists its sources.
+These notes add to the **Italy Itinerary** app:
 
-| File | Topic | Read it if you work on |
+- Live site: https://itineraryit.netlify.app (Netlify project `itineraryit`)
+- Code and its own docs: https://github.com/Samanthachurion/Itinerary (`README.md`, `CLAUDE.md`, `docs/decisions.md`, `docs/security.md`, `knowledge/`)
+
+That repository is the source of truth for the app, the agent team and the Agent Console. This folder holds only research that the Itinerary repo does not have yet. Researched Dec 4, 2026 from official docs; each file lists its sources.
+
+| File | Topic | Owner agent in Itinerary |
 |---|---|---|
-| [00-product-brief.md](00-product-brief.md) | The problem, the user (Dani), MVP features, success measures | everything |
-| [01-travel-apis.md](01-travel-apis.md) | TripIt, Pointify, and how our app pulls data from other APIs | provider adapters, flights and hotels, data model |
-| [02-pwa-installability.md](02-pwa-installability.md) | Manifest, service worker, iPhone vs Android install, offline, when to use Capacitor | front end, PWA, offline |
-| [03-architecture.md](03-architecture.md) | Static Netlify site plus Functions, limits, environment variables, Blobs, layout | anything server side or deploy related |
-| [04-agent-console.md](04-agent-console.md) | Agent Console: listing agents, chat, proposals, approve to commit, security, long jobs | the console, Claude API, GitHub integration |
-| [05-testing-accessibility.md](05-testing-accessibility.md) | Test layers, security tests, WCAG 2.2 checks, definition of done | every feature |
+| [01-travel-apis.md](01-travel-apis.md) | TripIt and Pointify: what we can and cannot use, and how it would fit the app | `maps-places-integration`, `netlify-engineer`, `security` |
+| [02-pwa-plan.md](02-pwa-plan.md) | Making the app installable and usable offline, iPhone vs Android, when to use Capacitor | `mobile-pwa`, `netlify-engineer`, `qa-engineer` |
+| [03-netlify-free-plan-note.md](03-netlify-free-plan-note.md) | What the Free plan does not include, and one correction for Itinerary's `docs/security.md` | `netlify-engineer`, `security` |
 
-## Key findings in one minute
+## Key findings
 
-1. **TripIt is closed to new apps.** Its help center says the public API is "no longer available for new developer integrations". We cannot use it. We keep its object model as a reference.
-2. **The Pointify "trip planner" endpoints are not public.** They belong to Pointify's own web app. Pointify's real public API (flights, hotels, cars, deals, trending) works with a key, **from the server only** (no CORS). Test keys are free but return sample data; live data needs a paid Pointify plan.
-3. **Neither API covers our core need** (places, opening hours, walking routes). Choosing a places and routing provider is the next research task.
-4. **A PWA is enough for the MVP.** Android installs it like an app (Chrome with Google services, Samsung Internet). iPhone installs it through Share > Add to Home Screen, with no install prompt we can trigger. Capacitor becomes worth it for the App Store, "Share to app" import, or background location.
-5. **Netlify limits drive the console design:** 60 seconds for normal and streaming functions, 15 minutes for background functions (256 KB request body), Blobs eventually consistent unless you ask for strong reads.
-6. **Agent Console security is enforced on the server:** own password gate (Netlify password protection is site wide and Pro only), fine-grained GitHub token for this one repository with Contents write only, a path allow list checked twice, Functions scoped secrets, rate limits and a daily spend cap.
+1. **TripIt is closed to new apps.** Its help center says the public API is "no longer available for new developer integrations." We can't use it.
+2. **The Pointify "trip planner" endpoints are not public.** They belong to Pointify's own web app. Pointify's public API (flights, hotels, cars, deals, trending) works with a key, from a Netlify Function only. Test keys are free but return sample data; live data needs a paid Pointify plan.
+3. **The app is not installable yet.** It has no web app manifest and no service worker. Trips are already saved in `localStorage`, so offline viewing is mostly a matter of caching the app files.
+4. **Environment variable scopes are a Pro feature.** On the Free plan the Claude key and GitHub token are not limited to Functions, unlike what Itinerary's `docs/security.md` says. The risk is low today because the site has no build step.
 
-## Decisions still open
+## Moving these into the Itinerary repo
 
-- Places and routing provider (Google Places and Routes, or OpenStreetMap based options).
-- Front end framework (Vite with TypeScript is assumed; React, Preact or plain web components).
-- Commit agent changes straight to `main` (as requested) or to a branch with a pull request and Deploy Preview.
-- Netlify plan: Pro unlocks environment variable scopes and site password options.
-- Whether flights and hotels (Pointify) are in the MVP at all.
-- Server side refusal fallbacks and prompt caching settings for the Claude API calls.
-
-## Conventions for agents editing these docs
-
-- Keep one topic per file and add new files to the table above.
-- Cite the official source for every limit or number, with the date you checked it.
-- Mark anything not verified as "not verified" instead of guessing.
+When a session has push access to `Samanthachurion/Itinerary`, copy each finding into that repo's own structure: a dated entry in `docs/decisions.md` for each decision, and the reference material under `knowledge/<agent>/docs/`. Then this folder can point to it or be removed.
