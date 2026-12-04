@@ -1,13 +1,8 @@
-# Docs index
+# Research notes
 
-These notes add to the **Italy Itinerary** app:
+Research for the **Italy Itinerary** app, done on Dec 4, 2026 from official docs (each file lists its sources). It was written while the code still lived in `Samanthachurion/Itinerary` and deployed to the `itineraryit` project. The app has since moved into this repository and deploys to https://tripsg.netlify.app (Netlify project `tripsg`). Where a note says "Itinerary's `docs/...`", read it as this repository's `docs/...`.
 
-- Live site: https://itineraryit.netlify.app (Netlify project `itineraryit`)
-- Code and its own docs: https://github.com/Samanthachurion/Itinerary (`README.md`, `CLAUDE.md`, `docs/decisions.md`, `docs/security.md`, `knowledge/`)
-
-That repository is the source of truth for the app, the agent team and the Agent Console. This folder holds only research that the Itinerary repo does not have yet. Researched Dec 4, 2026 from official docs; each file lists its sources.
-
-| File | Topic | Owner agent in Itinerary |
+| File | Topic | Owner agent |
 |---|---|---|
 | [01-travel-apis.md](01-travel-apis.md) | TripIt and Pointify: what we can and cannot use, and how it would fit the app | `maps-places-integration`, `netlify-engineer`, `security` |
 | [02-pwa-plan.md](02-pwa-plan.md) | Making the app installable and usable offline, iPhone vs Android, when to use Capacitor | `mobile-pwa`, `netlify-engineer`, `qa-engineer` |
@@ -21,6 +16,7 @@ That repository is the source of truth for the app, the agent team and the Agent
 4. **Environment variable scopes are a Pro feature.** On the Free plan the Claude key and GitHub token are not limited to Functions, unlike what Itinerary's `docs/security.md` says. The risk is low today because the site has no build step.
 5. **The console's keys and token aren't set up yet** (checked Dec 4, 2026). The Netlify project has no environment variables, there is no GitHub token, and `main` has no protection. The setup order is in [03](03-netlify-free-plan-note.md#setup-order).
 
-## Moving these into the Itinerary repo
+## Already applied
 
-When a session has push access to `Samanthachurion/Itinerary`, copy each finding into that repo's own structure: a dated entry in `docs/decisions.md` for each decision, and the reference material under `knowledge/<agent>/docs/`. Then this folder can point to it or be removed.
+- The `docs/security.md` wording about secrets and scopes (from [03](03-netlify-free-plan-note.md)).
+- A decision that any build step needs a security review first (`docs/decisions.md`, 2026-12-04).

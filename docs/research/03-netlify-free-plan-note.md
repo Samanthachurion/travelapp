@@ -24,7 +24,7 @@ Then a build step could read the keys or print them in the build log.
 
 1. Change that line in Itinerary's `docs/security.md` to: "Only in Netlify environment variables, marked secret. On the Free plan they are available to builds too (scopes need Pro); the site has no build step, so nothing reads them at build time."
 2. Add a rule to Itinerary's `docs/decisions.md`: any change that adds a build step needs a `security` review of build time access to secrets first, or a move to Pro so the keys can be scoped to Functions.
-3. When each key is added, tick "Contains secret values". Netlify's pricing page lists Secrets Controller on every plan, Free included, so this works today (see the next section).
+3. When each key is added, tick "Contains secret values". Netlify's pricing page lists Secrets Controller on every plan, Free included, so this works today (see the next section). Applied to `docs/security.md` on Dec 4, 2026.
 
 ## Account settings checked on Dec 4, 2026
 
