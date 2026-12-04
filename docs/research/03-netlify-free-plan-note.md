@@ -38,6 +38,13 @@ Read in the Netlify and GitHub dashboards with Claude in Chrome, read only. Noth
 | GitHub > Settings > Fine-grained tokens | "No fine-grained tokens created." No classic tokens either. | The token for the console still has to be made. |
 | GitHub > Itinerary > Settings > Branches and Rulesets | No branch protection rules and no rulesets. | `main` can be force pushed or deleted by anyone with push access, including a leaked token. |
 
+### Status after setup (Dec 4, 2026)
+
+- Done: fine-grained token for `Samanthachurion/travelapp` only (Contents read and write), saved in the Netlify project `tripsg` as `GITHUB_TOKEN` (secret), with `GITHUB_REPO` set to `Samanthachurion/travelapp`.
+- Done: branch ruleset "Protect main" on travelapp, active, with Restrict deletions and Block force pushes. No pull request rule, because the console commits straight to `main`.
+- Done: Google Maps key restricted to the three Maps APIs and to `https://tripsg.netlify.app/*`.
+- Skipped for now: `ANTHROPIC_API_KEY` (the API has no free plan) and the Supabase variables. The planner works without them; the Agent Console shows its setup checklist.
+
 ### Setup order
 
 1. **GitHub token.** Create a fine-grained token with repository access to `Itinerary` only and the permission **Contents: Read and write** (Metadata: Read is added by GitHub). Give it an expiry date and put a reminder in the calendar to rotate it.
