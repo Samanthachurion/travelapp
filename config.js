@@ -1,7 +1,7 @@
 // Paste your Google Maps API key between the quotes.
 // It needs "Maps JavaScript API", "Geocoding API" and "Places API (New)" turned on.
 // You can also leave this empty and paste the key into the app itself.
-window.GOOGLE_MAPS_API_KEY = "";
+window.GOOGLE_MAPS_API_KEY = "AIzaSyDQNk9tu_jG8QHImLSs3GAsPsjN1hGIM78";
 
 // Optional sign-in (Supabase Auth). Leave both empty and the app works exactly as before, signed out.
 // From Supabase: Project Settings > API Keys. Use the project URL and the PUBLISHABLE key
