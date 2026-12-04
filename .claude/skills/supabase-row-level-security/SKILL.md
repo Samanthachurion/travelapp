@@ -1,6 +1,6 @@
 ---
 name: supabase-row-level-security
-description: "Supabase Postgres Row Level Security for the Italy Itinerary app: grants then policies, the profiles table and its sign-up trigger, protecting the role column, security definer functions, and testing policies in a local Postgres."
+description: "Supabase Postgres Row Level Security for the Trip Itinerary app: grants then policies, the profiles table and its sign-up trigger, protecting the role column, security definer functions, and testing policies in a local Postgres."
 ---
 # Supabase Row Level Security
 

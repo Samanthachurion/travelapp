@@ -1,6 +1,6 @@
 ---
 name: map-maths-and-stop-ordering
-description: "Calculate distances, order stops nearest-next and group stops by city in the Italy Itinerary app."
+description: "Calculate distances, order stops nearest-next and group stops by city in the Trip Itinerary app."
 ---
 # Map maths and stop ordering
 
@@ -15,9 +15,9 @@ description: "Calculate distances, order stops nearest-next and group stops by c
 ## Know the limits
 - Nearest-next is a greedy guess, not the shortest route; straight-line distance ignores rivers,
   hills and the Venice canals.
-- City strings must match exactly to group ("Roma" vs "Rome" makes two groups). Normalise
+- City strings must match exactly to group ("Roma" vs "Rome" makes two groups, and two different cities with the same name, such as Paris in France and Texas, make one). Normalise
   names from different services before grouping if that happens.
-- Coordinates: lat about 35-47, lng about 6-19 for Italy. Reject NaN.
+- Coordinates: lat -90 to 90, lng -180 to 180, anywhere in the world. Reject NaN. Distances work worldwide; a trip that crosses the 180° line is rare but possible (Fiji, Pacific islands).
 
 ## Test cases
 - Pantheon added after Trevi still sorts after Trevi when coming from the Colosseum.

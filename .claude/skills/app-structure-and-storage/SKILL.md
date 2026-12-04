@@ -1,11 +1,11 @@
 ---
 name: app-structure-and-storage
-description: "Design the Italy Itinerary app's data model and browser storage, and change it safely without losing users' saved stops."
+description: "Design the Trip Itinerary app's data model and browser storage, and change it safely without losing users' saved stops."
 ---
 # App structure and browser storage
 
 ## Data model
-A stop (array in `localStorage["italy-itinerary-stops"]`):
+A stop (array in `localStorage["italy-itinerary-stops"]`; the keys keep their old Italy-era names on purpose, never rename them):
 ```
 { id, name, note, address, formatted, city, lat, lng, added }
 ```

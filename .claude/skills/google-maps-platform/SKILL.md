@@ -1,6 +1,6 @@
 ---
 name: google-maps-platform
-description: "Work with Google Maps Platform in the Italy Itinerary app: Maps JavaScript API, Geocoding, Places API (New), API key setup, quotas and cost."
+description: "Work with Google Maps Platform in the Trip Itinerary app: Maps JavaScript API, Geocoding, Places API (New), API key setup, quotas and cost."
 ---
 # Google Maps Platform
 

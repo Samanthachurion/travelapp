@@ -1,6 +1,6 @@
 ---
 name: accessibility
-description: "Make the Italy Itinerary app accessible to WCAG 2.2 AA: screen readers, keyboard, contrast, motion."
+description: "Make the Trip Itinerary app accessible to WCAG 2.2 AA: screen readers, keyboard, contrast, motion."
 ---
 # Accessibility (WCAG 2.2 AA)
 

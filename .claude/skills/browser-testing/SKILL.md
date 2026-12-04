@@ -1,6 +1,6 @@
 ---
 name: browser-testing
-description: "Test the Italy Itinerary app in real browsers with Playwright, using stand-ins for Google Maps and the free place searches."
+description: "Test the Trip Itinerary app in real browsers with Playwright, using stand-ins for Google Maps and the free place searches."
 ---
 # Browser testing
 

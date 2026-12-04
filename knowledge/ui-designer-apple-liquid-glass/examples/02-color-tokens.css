@@ -1,4 +1,4 @@
-/* Color tokens for the Italy Itinerary app. Every color has a light and dark value, and city colors
+/* Color tokens for the Trip Itinerary app. Every color has a light and dark value, and city colors
    are always paired with a city name and stop number (never color alone). */
 :root {
   --bg: #f6f4ef;          --card: #ffffff;        --text: #1f2328;   /* 15.8:1 on --card */

@@ -1,6 +1,6 @@
 ---
 name: installable-offline-web-apps
-description: "Make the Italy Itinerary app installable to the home screen and usable offline (manifest, service worker), within Google's rules."
+description: "Make the Trip Itinerary app installable to the home screen and usable offline (manifest, service worker), within Google's rules."
 ---
 # Installable and offline web apps
 

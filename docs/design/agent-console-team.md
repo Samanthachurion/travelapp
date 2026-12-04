@@ -149,7 +149,7 @@ titles. Titles say what the owner gets or does ("Add your Claude key"); help sen
 
 Top to bottom:
 
-1. **Header block** (not a card): product name "Italy Itinerary team" (an `h2`) and a tagline: "13 experts who build and
+1. **Header block** (not a card): product name "Trip Itinerary team" (an `h2`) and a tagline: "13 experts who build and
    check this app. You approve every change." The number comes from the team table. The screenshot also has three
    links here; we put them in the footer (section 5) because the header already has How it works and Resources.
    Fewer places for the same link.
@@ -197,7 +197,7 @@ show the first sentence after the name in the agent's `description`.
 |---|---|---|---|
 | `orchestrator` | Giulia | opus | Runs the team and routes the work |
 | `meta-agent` | Ada | sonnet | Builds and tunes the agents and skills |
-| `travel-planner-italy` | Chiara | sonnet | Judges plans like an Italy trip planner |
+| `travel-planner` | Chiara | sonnet | Judges plans like an Italy trip planner |
 | `maps-places-integration` | Marco | sonnet | Maps, places and list import |
 | `ux-designer-apple-hig` | Wren | sonnet | Flows, layout and wording |
 | `ui-designer-apple-liquid-glass` | Sable | sonnet | How it looks: glass, colour, type |
@@ -224,7 +224,7 @@ an agent id. On desktop with no hash, open **the team**. On a phone, show the li
 ### 1.4 Headings (QA open item: two `h1`)
 
 Today `agents.html`, `how-it-works.html`, `resources.html` and `guide/index.html` each have two `h1` elements: the
-brand "My Italy Itinerary" in the header and the page title. Fix: on those four pages the brand is not a heading
+brand "My Trip Itinerary" in the header and the page title. Fix: on those four pages the brand is not a heading
 (a `span` or `p` with the same style, inside the home link). `index.html` keeps its `h1`, because there the brand is
 the page title. Result on the Agents page: one `h1` "Agents", `h2` for the sidebar team name and for the selected
 agent, `h3` for group headings. Tess adds an axe check for one `h1` per page.
@@ -581,7 +581,7 @@ answer in Spanish (handoff to Enzo). A key that has no string falls back to Engl
 |---|---|---|
 | consoleTitle | Agents | Agentes |
 | consoleIntro | Chat with the team that builds this app. Changes they suggest are saved to GitHub only when you approve them. | Chatea con el equipo que construye esta app. Los cambios que propongan se guardan en GitHub solo si tú los apruebas. |
-| consoleTeamName | Italy Itinerary team | Equipo de Italy Itinerary |
+| consoleTeamName | Trip Itinerary team | Equipo de Trip Itinerary |
 | consoleTagline ({n}) | {n} experts who build and check this app. You approve every change. | {n} especialistas que construyen y revisan esta app. Tú apruebas cada cambio. |
 | consoleTeam | The team | El equipo |
 | consoleSkipToBox | Skip to the message box | Saltar a la caja de mensajes |

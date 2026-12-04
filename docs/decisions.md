@@ -1,6 +1,6 @@
 # Decisions
 
-Project decisions for the Italy Itinerary app. Each one has the date, what was decided and why.
+Project decisions for the Trip Itinerary app. Each one has the date, what was decided and why.
 Agents follow these unless a newer decision replaces them.
 
 The original decisions were made for a weather app. They are recorded here in the form that
@@ -286,3 +286,14 @@ See `docs/personalization.md` for all of the user's preferences.
   `GITHUB_TOKEN` and `ANTHROPIC_API_KEY`. Any change that adds a build command, a build plugin or a framework
   with a build step needs a `security` review of build time access to secrets first, or a move to Pro so the
   keys can be scoped to Functions. Details: `docs/research/03-netlify-free-plan-note.md`.
+
+## 2026-12-04: The app plans trips anywhere in the world, as Trip Itinerary
+
+- **Decision:** Searches (Geocoding, Places, Photon, Nominatim, the list import) no longer limit
+  results to Italy, the map opens on a world view, and the app is called **Trip Itinerary**.
+  The Italy-only agent and skills are now worldwide (`travel-planner`, `trip-planning`,
+  `getting-around`, `places-and-addresses`); Italy stays as a worked example.
+- **Kept on purpose:** the browser storage keys still start with `italy-itinerary-`, so trips people
+  already saved keep loading. Never rename them without a migration.
+- **Known limit:** stops are grouped by city name only, so two different cities with the same name
+  (Paris in France and Texas) would share a group. Fix by grouping on city and country if it matters.

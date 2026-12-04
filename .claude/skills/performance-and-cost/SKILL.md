@@ -1,6 +1,6 @@
 ---
 name: performance-and-cost
-description: "Keep the Italy Itinerary app fast to load and cheap to run: script loading, rendering, and paid Google lookups."
+description: "Keep the Trip Itinerary app fast to load and cheap to run: script loading, rendering, and paid Google lookups."
 ---
 # Performance and cost
 

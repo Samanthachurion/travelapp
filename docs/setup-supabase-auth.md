@@ -8,7 +8,7 @@ and access to edit `config.js` in this repo.
 
 ## 1. Create the Supabase project
 
-1. In Supabase, click **New project**. Pick a name (for example *italy-itinerary*), a strong database password
+1. In Supabase, click **New project**. Pick a name (for example *trip-itinerary*), a strong database password
    (keep it in your password manager) and a region close to you (for example *Central EU (Frankfurt)*).
 2. Wait until the project is ready.
 3. Open **Project Settings > API Keys**. Copy:
@@ -47,14 +47,14 @@ Open **Authentication > URL Configuration**.
 In https://console.cloud.google.com, select a project (the one with your Google Maps key is fine, or create one).
 
 1. Open **Google Auth Platform** (https://console.cloud.google.com/auth/overview). If asked, click **Get started**:
-   app name *Italy Itinerary*, your support email, audience **External**, your contact email, then **Create**.
+   app name *Trip Itinerary*, your support email, audience **External**, your contact email, then **Create**.
 2. **Audience:** while the app is in *Testing*, add yourself and your travel buddies under **Test users**, or click
    **Publish app** to let anyone with a Google account sign in.
 3. **Data Access:** click **Add or remove scopes** and make sure `openid`, `.../auth/userinfo.email` and
    `.../auth/userinfo.profile` are selected. Save. Don't add other scopes.
 4. **Branding (optional):** app name, logo, home page `https://tripsg.netlify.app`. This replaces the
    Supabase address on Google's consent screen after Google verifies it (can take a few business days).
-5. **Clients > Create client**, Application type **Web application**, name *Italy Itinerary web*.
+5. **Clients > Create client**, Application type **Web application**, name *Trip Itinerary web*.
    - **Authorized JavaScript origins:** `https://tripsg.netlify.app` and `http://localhost:8000`
    - **Authorized redirect URIs:** your Supabase callback URL, `https://<your-project-ref>.supabase.co/auth/v1/callback`.
      Copy it exactly from Supabase **Authentication > Sign In / Providers > Google** (it's shown there).

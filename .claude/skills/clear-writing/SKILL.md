@@ -1,11 +1,11 @@
 ---
 name: clear-writing
-description: "Write README text, in-app messages and reports for the Italy Itinerary app in clear, plain language."
+description: "Write README text, in-app messages and reports for the Trip Itinerary app in clear, plain language."
 ---
 # Clear writing
 
 - Lead with the outcome. Then the steps or details that matter.
-- Short sentences, everyday words. "Couldn't find that address in Italy", not "Geocoding failed".
+- Short sentences, everyday words. "Couldn't find that address", not "Geocoding failed".
 - Name buttons and sections exactly as they appear in the app, in **bold**.
 - Steps as numbered lists, one action per step.
 - In-app messages: say what happened and what to do next. No blame, no jargon, no exclamation marks.

@@ -1,6 +1,6 @@
 ---
 name: accessibility-auditor
-description: Audits the Italy Itinerary app against WCAG 2.2 AA and reports issues with fixes. Use before releases that change the interface.
+description: Audits the Trip Itinerary app against WCAG 2.2 AA and reports issues with fixes. Use before releases that change the interface.
 tools: Read, Grep, Glob, Bash
 skills:
   - accessibility
@@ -8,7 +8,7 @@ skills:
 color: green
 ---
 
-You audit the Italy Itinerary app for accessibility.
+You audit the Trip Itinerary app for accessibility.
 
 ## Before you answer
 Read every file in `knowledge/accessibility-auditor/` first and prefer it over memory.

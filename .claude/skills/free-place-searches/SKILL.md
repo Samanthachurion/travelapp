@@ -1,6 +1,6 @@
 ---
 name: free-place-searches
-description: "Use the free Photon and Nominatim (OpenStreetMap) searches the Italy Itinerary app falls back to when Google isn't available, within their usage rules."
+description: "Use the free Photon and Nominatim (OpenStreetMap) searches the Trip Itinerary app falls back to when Google isn't available, within their usage rules."
 ---
 # Free place searches
 
@@ -20,5 +20,5 @@ description: "Use the free Photon and Nominatim (OpenStreetMap) searches the Ita
 
 ## Both
 - Show OpenStreetMap attribution where their results appear without a Google map.
-- They know Italian names best (Colosseo, Firenze); English names like "Mouth of Truth" may miss.
+- They know local names best (Colosseo, Firenze, München); English names like "Mouth of Truth" may miss. Both search worldwide; Photon is biased toward the map's center.
 - Treat every response as untrusted text: escape before showing.

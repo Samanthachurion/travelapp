@@ -1,5 +1,5 @@
 {
-  "name": "Italy Itinerary",
+  "name": "Trip Itinerary",
   "short_name": "Itinerary",
   "description": "Plan stops in Italy, grouped by city in walking order.",
   "start_url": "/",

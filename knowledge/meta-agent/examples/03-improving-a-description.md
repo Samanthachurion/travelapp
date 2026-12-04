@@ -7,7 +7,7 @@ its run on layout before finding the Google key was rejected for the new site ad
 > Integrates map services.
 
 **After**
-> Owns every map and place service in the Italy Itinerary app: Google Maps JS, Geocoding, Places (New),
+> Owns every map and place service in the Trip Itinerary app: Google Maps JS, Geocoding, Places (New),
 > Photon, Nominatim, and the Google Maps list import. Use for anything about finding places or drawing the map.
 
 **Also changed:** added "Map not showing? Check `gm_authFailure` and the key's allowed websites first" to the

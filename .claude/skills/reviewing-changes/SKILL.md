@@ -1,6 +1,6 @@
 ---
 name: reviewing-changes
-description: "Review changes to the Italy Itinerary app for bugs, security problems and needless complexity before they ship."
+description: "Review changes to the Trip Itinerary app for bugs, security problems and needless complexity before they ship."
 ---
 # Reviewing changes
 

@@ -39,7 +39,7 @@ const S_ADMIN = mkSession(ADMIN), S_USER = mkSession(USER);
 const ROLE = { [ADMIN.id]: "super_admin", [USER.id]: "user" };
 
 const stubs = await startStubs({
-  files: { "README.md": "# Italy Itinerary\n\nA trip planner.\n", "app.js": "// app\n", "docs/notes.md": "one\ntwo\nthree\n" },
+  files: { "README.md": "# Trip Itinerary\n\nA trip planner.\n", "app.js": "// app\n", "docs/notes.md": "one\ntwo\nthree\n" },
   tokens: { [S_ADMIN.access_token]: { ...ADMIN, role: "super_admin" }, [S_USER.access_token]: { ...USER, role: "user", user_metadata: { role: "super_admin" } } },
   slowMs: 1500, // the whole word "slow" in a message answers after this long; "hang" never answers
 });

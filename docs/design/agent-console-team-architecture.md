@@ -157,7 +157,7 @@ anyone, with no sign-in and no function run. Server code imports the same file (
   "groups": [{ "id": "lead", "label": "consoleGroupLead" }, { "id": "build", "label": "consoleGroupBuild" }],
   "agents": [
     { "id": "orchestrator", "name": "Giulia", "model": "opus", "color": "purple",
-      "personality": "Calm, decisive conductor. …", "description": "Runs the Italy Itinerary expert team. …",
+      "personality": "Calm, decisive conductor. …", "description": "Runs the Trip Itinerary expert team. …",
       "group": "lead", "role": "Runs the team", "examples": ["Plan the Spanish switch", "What should we build next?"] }
   ]
 }
@@ -192,7 +192,7 @@ anyone, with no sign-in and no function run. Server code imports the same file (
 
 Proposed groups (Wren may rename): **Lead** (orchestrator, software-architect, meta-agent), **Build** (maps-places-integration,
 mobile-pwa, agent-console-engineer, supabase-auth-engineer, netlify-engineer), **Design** (ux-designer-apple-hig,
-ui-designer-apple-liquid-glass), **Trip know-how** (travel-planner-italy), **Safety and quality** (security, qa-engineer).
+ui-designer-apple-liquid-glass), **Trip know-how** (travel-planner), **Safety and quality** (security, qa-engineer).
 
 ## 5. Changes, split so nobody edits the same file
 

@@ -1,6 +1,6 @@
 ---
 name: mobile-layout-and-touch
-description: "Make the Italy Itinerary app work well on phones: small screens, touch, safe areas, keyboard and the suggestion list."
+description: "Make the Trip Itinerary app work well on phones: small screens, touch, safe areas, keyboard and the suggestion list."
 ---
 # Mobile layout and touch
 

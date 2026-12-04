@@ -1,6 +1,6 @@
 ---
 name: parsing-pasted-text
-description: "Parse text users paste into the Italy Itinerary app, such as a copied Google Maps saved list, safely and robustly."
+description: "Parse text users paste into the Trip Itinerary app, such as a copied Google Maps saved list, safely and robustly."
 ---
 # Parsing pasted text
 

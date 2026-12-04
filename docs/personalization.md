@@ -1,6 +1,6 @@
 # Personalization
 
-What the user told us about how they'll use the Italy Itinerary app (2026-11-29). Agents design and build
+What the user told us about how they'll use the Trip Itinerary app (2026-11-29). Agents design and build
 from this. Change it only when the user changes their mind.
 
 | Topic | Answer | What it means for the app |

@@ -1,6 +1,6 @@
-# Italy Itinerary
+# Trip Itinerary
 
-A simple trip planner for Italy using Google Maps.
+A simple trip planner for anywhere in the world, using Google Maps.
 
 1. Start typing a **place name** and pick a suggestion: the **address** fills in for you.
    (You can also type the address yourself.)

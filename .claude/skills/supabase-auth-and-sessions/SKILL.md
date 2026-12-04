@@ -1,6 +1,6 @@
 ---
 name: supabase-auth-and-sessions
-description: "Supabase Auth in the Italy Itinerary app: email and password sign-up, sign-in, sign-out and password reset, Continue with Google (signInWithOAuth), supabase-js sessions, publishable vs secret keys, and verifying a user's token on a server."
+description: "Supabase Auth in the Trip Itinerary app: email and password sign-up, sign-in, sign-out and password reset, Continue with Google (signInWithOAuth), supabase-js sessions, publishable vs secret keys, and verifying a user's token on a server."
 ---
 # Supabase Auth and sessions
 

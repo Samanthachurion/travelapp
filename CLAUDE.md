@@ -1,6 +1,6 @@
-# Italy Itinerary
+# Trip Itinerary
 
-A trip planner for Italy at https://tripsg.netlify.app. You add places, and the app finds them
+A trip planner for anywhere in the world at https://tripsg.netlify.app. You add places, and the app finds them
 on a Google map, groups them by city and orders each city's stops so each next stop is the closest
 one left. It also suggests places as you type and imports a pasted Google Maps list.
 
@@ -37,7 +37,7 @@ The project has a team of expert subagents in `.claude/agents/`, each loaded wit
 | `security` | Bruno · opus | Key safety, escaping, headers, privacy |
 | `ui-designer-apple-liquid-glass` | Sable · sonnet | Liquid Glass visual design |
 | `ux-designer-apple-hig` | Wren · sonnet | Flows, layout, wording (Apple HIG) |
-| `travel-planner-italy` | Chiara · sonnet | How travelers plan Italy trips |
+| `travel-planner` | Chiara · sonnet | How travelers plan trips |
 | `qa-engineer` | Tess · sonnet | Browser tests; nothing ships without a pass |
 | `netlify-engineer` | Dario · haiku | Deploys, headers, rollbacks, live-site checks |
 | `supabase-auth-engineer` | Livia · opus | Optional sign-in (Supabase Auth), profiles, roles, Row Level Security, token checks |

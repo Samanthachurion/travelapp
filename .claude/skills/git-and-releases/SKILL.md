@@ -1,6 +1,6 @@
 ---
 name: git-and-releases
-description: "Commit and release changes to the Italy Itinerary repo: small clear commits straight to main, reverts instead of history rewrites."
+description: "Commit and release changes to the Trip Itinerary repo: small clear commits straight to main, reverts instead of history rewrites."
 ---
 # Git and releases
 

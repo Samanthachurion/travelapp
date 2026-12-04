@@ -1,6 +1,6 @@
 ---
 name: liquid-glass-visual-design
-description: "Give the Italy Itinerary app an Apple-style Liquid Glass look in CSS: materials, color, type, icons and motion, in light and dark mode."
+description: "Give the Trip Itinerary app an Apple-style Liquid Glass look in CSS: materials, color, type, icons and motion, in light and dark mode."
 ---
 # Liquid Glass visual design
 
@@ -21,7 +21,7 @@ layer that floats above the content, adapts to what's behind it, and stays out o
 - Text on glass must still meet contrast (4.5:1); test over bright map tiles.
 
 ## Color, type, motion
-- Keep the Italian palette as accents: green `#009246`, red `#ce2b37`; city colors stay distinct
+- Keep the green and red accents (`#009246`, `#ce2b37`), left from the Italy-only version; city colors stay distinct
   for markers and route lines.
 - Define every color as a token on `:root`, with dark-mode values.
 - Motion: short (150-250ms), ease-out, used to show change (adding a stop, opening a section).

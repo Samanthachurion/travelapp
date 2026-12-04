@@ -1,6 +1,6 @@
 ---
 name: team-planning-and-routing
-description: "Break a request for the Italy Itinerary app into tasks, route each to the right expert agent, run independent tasks in parallel, and decide when work is ready to ship."
+description: "Break a request for the Trip Itinerary app into tasks, route each to the right expert agent, run independent tasks in parallel, and decide when work is ready to ship."
 ---
 # Team planning and routing
 
@@ -12,8 +12,8 @@ description: "Break a request for the Italy Itinerary app into tasks, route each
 | Phone use, home-screen install, offline | `mobile-pwa` | `netlify-engineer` |
 | API key, escaping, CSP, privacy | `security` | `netlify-engineer` |
 | Look: color, type, glass, motion | `ui-designer-apple-liquid-glass` (Sable) | `ux-designer-apple-hig` |
-| Flows, layout, wording, empty and error states | `ux-designer-apple-hig` (Wren) | Sable, `travel-planner-italy` |
-| How travelers plan Italy trips | `travel-planner-italy` | Wren |
+| Flows, layout, wording, empty and error states | `ux-designer-apple-hig` (Wren) | Sable, `travel-planner` |
+| How travelers plan trips | `travel-planner` | Wren |
 | Tests and release checks | `qa-engineer` | owner of the change |
 | Deploys, headers, Netlify settings | `netlify-engineer` | `security` |
 | Sign-in, roles, Row Level Security | `supabase-auth-engineer` | `security` |

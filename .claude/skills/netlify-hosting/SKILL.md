@@ -1,6 +1,6 @@
 ---
 name: netlify-hosting
-description: "Deploy and run the Italy Itinerary app on Netlify (Free plan): Git deploys from main, previews, headers, rollbacks."
+description: "Deploy and run the Trip Itinerary app on Netlify (Free plan): Git deploys from main, previews, headers, rollbacks."
 ---
 # Netlify hosting
 

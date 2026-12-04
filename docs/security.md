@@ -1,6 +1,6 @@
 # Security
 
-How the Italy Itinerary app protects its users and keys. Owner: `security` (Bruno). Decisions behind these rules
+How the Trip Itinerary app protects its users and keys. Owner: `security` (Bruno). Decisions behind these rules
 are in `docs/decisions.md`; Bruno's reference notes are in `knowledge/security/`.
 
 ## Keys

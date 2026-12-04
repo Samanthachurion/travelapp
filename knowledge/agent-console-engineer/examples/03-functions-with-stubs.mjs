@@ -3,7 +3,7 @@
 import { ok, done } from "../../_tools/app.mjs";
 import { startStubs, serveConsole } from "../../_tools/console-stubs.mjs";
 
-const stubs = await startStubs({ files: { "README.md": "# Italy Itinerary\n\nA trip planner.\n" }, slowMs: 300 });
+const stubs = await startStubs({ files: { "README.md": "# Trip Itinerary\n\nA trip planner.\n" }, slowMs: 300 });
 const { server, url } = await serveConsole({ env: stubs.env });
 const call = async (p, tok, body) => {
   const r = await fetch(url + p, { method: body ? "POST" : "GET", headers: tok ? { authorization: "Bearer " + tok } : {}, body: body && JSON.stringify(body) });
@@ -18,7 +18,7 @@ const list = await call("/api/agents", ADMIN);
 ok(list.status === 200 && list.data.agents.length >= 13 && list.headers.get("cache-control") === "no-store", "super_admin: the team, not cached");
 ok(stubs.log.supabase.every((c) => c.apikey === "sb_publishable_test"), "only the publishable key is sent to Supabase");
 
-const chat = await call("/api/agent-chat", ADMIN, { agent: "travel-planner-italy", messages: [{ role: "user", content: "update the readme" }] });
+const chat = await call("/api/agent-chat", ADMIN, { agent: "travel-planner", messages: [{ role: "user", content: "update the readme" }] });
 ok(chat.status === 200 && chat.data.proposal && chat.data.filesRead.includes("README.md"), "chat: the agent reads a file and proposes a change");
 const reqs = stubs.log.claude.slice(-2).map((c) => c.body);
 ok(reqs.every((b) => b.model === "claude-sonnet-5-5" && b.max_tokens === 4000 && b.output_config.effort === "low" && !("temperature" in b)), "chat: Chiara's model, capped tokens, low effort, no temperature");
@@ -35,7 +35,7 @@ const fake = { ...p, payload: p.payload.slice(0, -4) + "AAAA" };
 ok((await call("/api/agent-commit", ADMIN, { proposal: fake })).status === 400, "commit: a changed payload is refused");
 const okCommit = await call("/api/agent-commit", ADMIN, { proposal: p });
 ok(okCommit.status === 200 && stubs.repo.files.get("README.md").includes("Agent Console") && stubs.repo.commits.length === 1, "commit: Approve commits the reviewed change");
-ok(/Proposed in the Agent Console by Chiara \(travel-planner-italy\)/.test(stubs.repo.commits[0].message), "commit: the message names the agent");
+ok(/Proposed in the Agent Console by Chiara \(travel-planner\)/.test(stubs.repo.commits[0].message), "commit: the message names the agent");
 ok(stubs.log.github.some((l) => l.startsWith("PATCH /repos/test-owner/test-repo/git/refs/heads/main")), "commit: the branch is moved with a normal (not forced) update");
 ok((await call("/api/agent-commit", ADMIN, { proposal: p })).data.code === "stale", "commit: the same proposal can't be committed twice");
 

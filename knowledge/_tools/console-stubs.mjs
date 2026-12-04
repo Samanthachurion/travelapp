@@ -30,7 +30,7 @@ export async function startStubs({ files, port = 0, tokens = TOKENS, slowMs = 30
   // "garbled" (200 with a body that isn't JSON) or "hang" (never answers).
   const faults = { supabase: null };
   // ---- the in-memory repository ----
-  const repo = { files: new Map(Object.entries(files || { "README.md": "# Italy Itinerary\n\nA trip planner.\n", "app.js": "// app\n" })), commits: [] };
+  const repo = { files: new Map(Object.entries(files || { "README.md": "# Trip Itinerary\n\nA trip planner.\n", "app.js": "// app\n" })), commits: [] };
   const commitObj = (sha, tree, parents, message) => ({ sha, tree: { sha: tree }, parents: parents.map((p) => ({ sha: p })), message, html_url: `https://github.com/${REPO}/commit/${sha}` });
   const trees = new Map();
   const snapshot = () => new Map(repo.files);
@@ -171,7 +171,7 @@ function teamReply(req) {
     if (q.includes("evilpick")) return pick(["orchestrator", "../secrets", "security", "security", "qa-engineer", "mobile-pwa", "netlify-engineer", "meta-agent"], false);
     if (q.includes("solo")) return pick(["security"], false);
     if (q.includes("bigdecision")) return pick(["software-architect", "security", "supabase-auth-engineer"], true);
-    return pick(["travel-planner-italy", "maps-places-integration", "security"], false);
+    return pick(["travel-planner", "maps-places-integration", "security"], false);
   }
   if (first.startsWith("Stress-test")) return reply([text(`Stress test by ${who[1]}: the weakest assumption is the cost; hard to undo: saved data.`)]);
   if (first.startsWith("Combine")) {

@@ -1,6 +1,6 @@
 ---
 name: vanilla-web-development
-description: "Build and change the Italy Itinerary app's plain HTML, CSS and JavaScript (no framework, no build step)."
+description: "Build and change the Trip Itinerary app's plain HTML, CSS and JavaScript (no framework, no build step)."
 ---
 # Plain HTML, CSS and JavaScript
 

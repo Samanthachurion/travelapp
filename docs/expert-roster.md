@@ -1,10 +1,10 @@
-# Expert roster: Italy Itinerary
+# Expert roster: Trip Itinerary
 
-The team of expert agents needed to design, build, test and deploy the Italy Itinerary app
+The team of expert agents needed to design, build, test and deploy the Trip Itinerary app
 (tripsg.netlify.app). The site owner can also chat with each of them on the **Agents** page (the Agent Console).
 
 **The app today:** plain HTML, CSS and JavaScript with no build step, deployed on Netlify from `main`.
-You add places in Italy and the app finds them on a Google map, groups them by city and orders each
+You add places anywhere in the world and the app finds them on a Google map, groups them by city and orders each
 city's stops so each next stop is the closest one left. It suggests places as you type and can import
 a pasted Google Maps list. Stops are saved in the browser. It uses the Google Maps JavaScript API,
 Geocoding API and Places API (New), with the free Photon and Nominatim (OpenStreetMap) searches as
@@ -20,19 +20,19 @@ fallbacks.
 | 2 | `meta-agent` | **Ada** | Sonnet | Required | Builds and improves the other agents and skills: writes their instructions, picks their tools and tunes them based on how their work turns out. |
 | 3 | `software-architect` | **Vittorio** | Opus | Required | Owns the app's structure and data model (stops, cities, saved data in the browser) and keeps it simple, fast and free of a build step. |
 | 4 | `maps-places-integration` | **Marco** | Sonnet | Required | Owns every place and map service: Google Maps JavaScript API, Geocoding and Places API (New), the free Photon and Nominatim searches, and the Google Maps list import. |
-| 5 | `mobile-pwa` | **Nico** | Sonnet | Required | Makes the app work well on a phone in Italy: installable to the home screen, usable on a weak signal, and showing the saved trip offline. |
+| 5 | `mobile-pwa` | **Nico** | Sonnet | Required | Makes the app work well on a phone while traveling: installable to the home screen, usable on a weak signal, and showing the saved trip offline. |
 | 6 | `security` | **Bruno** | Opus | Required | Protects users and keys: restricts the Google key, keeps pasted text and notes from running as code, guards secrets and limits what goes to outside services. |
 | 7 | `ui-designer-apple-liquid-glass` | **Sable** | Sonnet | Required | Gives the app an Apple-style Liquid Glass look: materials, color, type, icons and motion, in light and dark mode. |
 | 8 | `ux-designer-apple-hig` | **Wren** | Sonnet | Required | Designs how the app works, following Apple's Human Interface Guidelines: adding and importing places, the trip list and map, empty states, errors and wording. |
 | 9 | `qa-engineer` | **Tess** | Sonnet | Required | Tests every change in real browsers, with stand-ins for the map and place services, and blocks a release that breaks adding stops, grouping, ordering, import or the map. |
 | 10 | `netlify-engineer` | **Dario** | Haiku | Required | Runs hosting on the Free plan: deploys from `main`, deploy previews, headers, rollbacks, environment variables and the site address the Google key allows. |
-| 11 | `travel-planner-italy` | **Chiara** | Sonnet | Added | Brings the traveler's view: realistic days per city, travel between cities, opening hours and sights to book ahead. |
+| 11 | `travel-planner` | **Chiara** | Sonnet | Added | Brings the traveler's view for trips anywhere in the world: realistic days per city, travel between cities, opening hours and sights to book ahead. |
 | 12 | `supabase-auth-engineer` | **Livia** | Opus | Added | Owns sign-in with Supabase Auth, the profiles table and roles, Row Level Security, and the token and role check every server function runs. |
 | 13 | `agent-console-engineer` | **Enzo** | Opus | Added | Owns the Agent Console: the Agents page, the Netlify Functions that chat with each agent through the Claude API, proposals shown as diffs, and commits to GitHub on Approve. |
 
 ### Why the three added roles
 
-- **`travel-planner-italy`:** an itinerary app needs someone who knows how trips are planned, not only how apps are built. Chiara decides what a good day in Rome looks like, how long to stay in each city, which sights need tickets booked ahead and how to get from Florence to Venice. The other roles turn that into features.
+- **`travel-planner`:** an itinerary app needs someone who knows how trips are planned, not only how apps are built. Chiara decides what a good day in a city looks like, how long to stay in each place, which sights need tickets booked ahead and how to get between cities, in any country. The other roles turn that into features.
 - **`supabase-auth-engineer`:** the app has sign-in and a `super_admin` role that guards the Agent Console. Auth mistakes are silent and costly, so it has its own owner on Opus, and `security` reviews every change.
 - **`agent-console-engineer`:** the console calls the Claude API and commits to GitHub with a token. That is server code with real keys, so it has its own owner on Opus, and `security` reviews every change.
 
@@ -59,12 +59,12 @@ Checked on Dec 4, 2026: every agent's `skills:` list in `.claude/agents/` matche
 | Plain HTML, CSS and JavaScript (no build) | Modern browser JavaScript, the DOM, CSS layout, no frameworks or bundlers | `software-architect`, `maps-places-integration`, `mobile-pwa`, `security`, `ui-designer-apple-liquid-glass`, `qa-engineer`, `supabase-auth-engineer`, `agent-console-engineer` |
 | App structure and browser storage | The data model for stops, saving in `localStorage`, moving old saved data forward safely | `software-architect`, `mobile-pwa`, `security`, `supabase-auth-engineer` |
 | Google Maps Platform | Maps JavaScript API, Geocoding, Places API (New), markers and route lines, quotas, billing, API key setup | `maps-places-integration`, `software-architect`, `security`, `netlify-engineer` |
-| Free place searches | Photon and Nominatim: Italy-only results, usage rules, rate limits, fallbacks when Google isn't available | `maps-places-integration`, `qa-engineer` |
+| Free place searches | Photon and Nominatim: worldwide results, usage rules, rate limits, fallbacks when Google isn't available | `maps-places-integration`, `qa-engineer` |
 | Map maths and stop ordering | Distance between points, nearest-next-stop ordering, grouping stops by city | `software-architect`, `maps-places-integration`, `qa-engineer` |
-| Italian places and addresses | City names (Roma and Rome), provinces and towns, how Italian addresses are written | `maps-places-integration`, `travel-planner-italy`, `ux-designer-apple-hig`, `qa-engineer` |
-| Italy trip planning | How many days per city, the order of cities, day trips (Pisa, Cinque Terre, the Dolomites), a realistic number of stops per day | `travel-planner-italy`, `ux-designer-apple-hig`, `orchestrator` |
-| Getting around Italy | High-speed and regional trains (Trenitalia, Italo), metro and walking in cities, driving and limited-traffic zones (ZTL), airports | `travel-planner-italy`, `maps-places-integration` |
-| Sights, hours and bookings | Opening hours and closing days, timed tickets to book ahead (Vatican Museums, Colosseum, Uffizi, the Accademia's David, Borghese Gallery), church dress codes | `travel-planner-italy`, `maps-places-integration`, `qa-engineer` |
+| Places and addresses | Local and English names (Roma and Rome), regions and towns, how addresses are written in different countries, same city names in different countries | `maps-places-integration`, `travel-planner`, `ux-designer-apple-hig`, `qa-engineer` |
+| Trip planning | How many days per city, the order of cities, day trips, a realistic number of stops per day, holidays and seasons, in any country | `travel-planner`, `ux-designer-apple-hig`, `orchestrator` |
+| Getting around | Trains, buses, flights and ferries between cities, metro and walking in cities, driving rules and limited-traffic zones, airports, in any country | `travel-planner`, `maps-places-integration` |
+| Sights, hours and bookings | Opening hours and closing days, timed tickets to book ahead (for example the Vatican Museums, the Alhambra, Machu Picchu), entry rules and dress codes at religious sites | `travel-planner`, `maps-places-integration`, `qa-engineer` |
 | Reading pasted text safely | Parsing a copied Google Maps list (names, ratings, notes, addresses) without trusting its contents | `maps-places-integration`, `security`, `qa-engineer` |
 | Web security | Escaping text before showing it, Content Security Policy, restricting the Google key to the site, privacy of what goes to outside services | `security`, `software-architect`, `netlify-engineer`, `qa-engineer`, `supabase-auth-engineer`, `agent-console-engineer` |
 | Installable and offline web apps | Web app manifest, service worker, offline trip view, staying within Google's rules on storing map data | `mobile-pwa`, `maps-places-integration`, `security`, `netlify-engineer` |
@@ -98,9 +98,9 @@ rows in the table above. Skill folder names:
 | Google Maps Platform | `google-maps-platform` |
 | Free place searches | `free-place-searches` |
 | Map maths and stop ordering | `map-maths-and-stop-ordering` |
-| Italian places and addresses | `italian-places-and-addresses` |
-| Italy trip planning | `italy-trip-planning` |
-| Getting around Italy | `getting-around-italy` |
+| Places and addresses | `places-and-addresses` |
+| Trip planning | `trip-planning` |
+| Getting around | `getting-around` |
 | Sights, hours and bookings | `sights-hours-and-bookings` |
 | Reading pasted text safely | `parsing-pasted-text` |
 | Web security | `web-security` |
@@ -119,3 +119,10 @@ rows in the table above. Skill folder names:
 | Supabase Row Level Security | `supabase-row-level-security` |
 | Claude Messages API | `claude-api-messages` |
 | GitHub commits API | `github-commits-api` |
+
+## 2026-12-04: worldwide
+
+The app now plans trips anywhere in the world, not only Italy, and is called **Trip Itinerary**. Renamed: agent
+`travel-planner-italy` → `travel-planner`; skills `italy-trip-planning` → `trip-planning`, `getting-around-italy` →
+`getting-around`, `italian-places-and-addresses` → `places-and-addresses`. `sights-hours-and-bookings` keeps its name and
+now covers any country. Italy stays as a worked example in `knowledge/travel-planner/`.

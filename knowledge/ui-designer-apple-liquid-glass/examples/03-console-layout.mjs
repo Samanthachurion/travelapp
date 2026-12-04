@@ -36,12 +36,12 @@ const groups = Object.entries(GROUPS).map(([id, label]) =>
 
 const page = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/pages.css"></head><body class="page">
-<header class="top glassBar"><a class="home" href="#"><div class="flag" aria-hidden="true"><span></span><span></span><span></span></div><span class="brand">My Italy Itinerary</span></a>
+<header class="top glassBar"><a class="home" href="#"><div class="flag" aria-hidden="true"><span></span><span></span><span></span></div><span class="brand">My Trip Itinerary</span></a>
  <nav class="topNav" aria-label="Pages"><a href="#">Trip</a><a href="#">How it works</a><a href="#">Resources</a><a href="#" aria-current="page">Agents</a></nav></header>
 <main class="console"><div class="consoleHead"><h1>Agents</h1><p>Chat with the team that builds this app. Changes they suggest are saved to GitHub only when you approve them.</p></div>
 <div id="consoleBody" class="consoleBody chatting">
  <nav class="team" aria-label="The team" id="teamPreview">
-  <div class="teamHead"><h2>Italy Itinerary team</h2><p class="teamTagline">13 experts who build and check this app. You approve every change.</p>
+  <div class="teamHead"><h2>Trip Itinerary team</h2><p class="teamTagline">13 experts who build and check this app. You approve every change.</p>
    <p class="teamLinks"><a href="#">How it works</a><a href="#">Setup guide</a></p></div>
   <button type="button" id="teamAsk"><span class="avatar" data-color="purple" aria-hidden="true">T</span><span class="agentMain"><span class="agentLine"><span class="agentName">Ask the whole team</span><span class="chip opus">opus</span></span><p class="agentRole">Giulia picks the right experts for your question.</p></span></button>
   ${groups}

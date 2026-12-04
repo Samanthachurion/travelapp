@@ -22,7 +22,7 @@ const S_ADMIN = mkSession(ADMIN), S_USER = mkSession(USER);
 const ROLE = { [ADMIN.id]: "super_admin", [USER.id]: "user" };
 
 const stubs = await startStubs({
-  files: { "README.md": "# Italy Itinerary\n\nA trip planner.\n", "app.js": "// app\n" },
+  files: { "README.md": "# Trip Itinerary\n\nA trip planner.\n", "app.js": "// app\n" },
   tokens: { [S_ADMIN.access_token]: { ...ADMIN, role: "super_admin" }, [S_USER.access_token]: { ...USER, role: "user", user_metadata: { role: "super_admin" } } },
 });
 const config = (on) => `window.GOOGLE_MAPS_API_KEY = ""; window.SUPABASE_URL = ${JSON.stringify(on ? SB : "")}; window.SUPABASE_PUBLISHABLE_KEY = ${JSON.stringify(on ? "sb_publishable_test" : "")};`;
@@ -148,7 +148,7 @@ ok((await page.textContent(".proposal .path")) === "README.md", "proposal: shows
 const adds = await page.$$eval(".proposal .diff .add", (l) => l.map((x) => x.textContent));
 const dels = await page.$$eval(".proposal .diff .del", (l) => l.map((x) => x.textContent));
 ok(adds.includes("Planned with help from the Agent Console.") && dels.length === 0, "proposal: the diff shows the added line");
-ok(stubs.repo.files.get("README.md") === "# Italy Itinerary\n\nA trip planner.\n", "proposal: nothing committed before Approve");
+ok(stubs.repo.files.get("README.md") === "# Trip Itinerary\n\nA trip planner.\n", "proposal: nothing committed before Approve");
 ok((await page.textContent("#log")).includes("Read: README.md"), "proposal: says which files the agent read");
 
 // Tampering: change the proposal on its way to the server.

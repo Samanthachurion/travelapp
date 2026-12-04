@@ -1,6 +1,6 @@
 ---
 name: apple-human-interface-guidelines
-description: "Design the Italy Itinerary app's flows, layout and wording following Apple's Human Interface Guidelines."
+description: "Design the Trip Itinerary app's flows, layout and wording following Apple's Human Interface Guidelines."
 ---
 # Apple Human Interface Guidelines
 

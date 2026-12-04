@@ -10,7 +10,7 @@ import { teamKey, sealTeam, openTeam, neutralise, cleanPick, LIMITS } from "../.
 import { signingKey, open as openProposal } from "../../../netlify/lib/proposal.mjs";
 import { settings } from "../../../netlify/lib/env.mjs";
 
-const stubs = await startStubs({ files: { "README.md": "# Italy Itinerary\n\nA trip planner.\n" }, slowMs: 300 });
+const stubs = await startStubs({ files: { "README.md": "# Trip Itinerary\n\nA trip planner.\n" }, slowMs: 300 });
 const { server, url } = await serveConsole({ env: stubs.env });
 const call = async (p, tok, body) => {
   const r = await fetch(url + p, { method: body ? "POST" : "GET", headers: tok ? { authorization: "Bearer " + tok } : {}, body: body && JSON.stringify(body) });
@@ -63,7 +63,7 @@ ok(lastClaude().system[0].text.includes("write your answer in Spanish"), "route:
 // ---- Experts: read-only ----
 const plan = route.data.plan;
 const expert = (agent, p = plan) => call("/api/team-answer", ADMIN, { plan: p, agent });
-const a1 = await expert("travel-planner-italy");
+const a1 = await expert("travel-planner");
 const eq = lastClaude();
 ok(a1.status === 200 && a1.data.answer?.payload && a1.data.role === "expert" && /answers/.test(a1.data.reply), "answer: Chiara answers, sealed");
 ok(eq.model === "claude-sonnet-5-5" && eq.max_tokens === 1500 && eq.tools.map((t) => t.name).join() === "list_files,read_file", "answer: her own model, max_tokens 1500, read tools only (no propose_changes)");

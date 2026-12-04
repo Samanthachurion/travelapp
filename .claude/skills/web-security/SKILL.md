@@ -1,6 +1,6 @@
 ---
 name: web-security
-description: "Keep the Italy Itinerary app and its users safe: API key protection, escaping, Content Security Policy and privacy of calls to outside services."
+description: "Keep the Trip Itinerary app and its users safe: API key protection, escaping, Content Security Policy and privacy of calls to outside services."
 ---
 # Web security
 
