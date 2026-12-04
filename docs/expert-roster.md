@@ -12,40 +12,45 @@ fallbacks.
 
 ## The team
 
-Models and personalities: see `docs/agent-brains.md`.
+13 agents: the 10 roles the project lead asked for, plus 3 the app really needs. Models and personalities are in `docs/agent-brains.md`.
 
-| # | Agent | Name | Job |
-|---|-------|---------|-----|
-| 1 | `orchestrator` | **Giulia** | Runs the team: turns requests into tasks, sends each to the right expert, merges their work and decides when it is ready to ship. |
-| 2 | `meta-agent` | **Ada** | Builds and improves the other agents: writes their instructions, gives them the right tools, and tunes them based on how their work turns out. |
-| 3 | `software-architect` | **Vittorio** | Owns the app's structure and data model (stops, cities, saved data in the browser) and keeps it simple, fast and free of a build step. |
-| 4 | `maps-places-integration` | **Marco** | Owns every place and map service: Google Maps, Geocoding and Places (New), the free Photon and Nominatim fallbacks, and the Google Maps list import. |
-| 5 | `mobile-pwa` | **Nico** | Makes the app work well on a phone in Italy: installable to the home screen, usable on a weak signal, and showing the saved trip offline. |
-| 6 | `security` | **Bruno** | Protects users and the Google key: restricts the key, keeps pasted text and notes from running as code, and limits what is sent to outside services. |
-| 7 | `ui-designer-apple-liquid-glass` | **Sable** | Gives the app an Apple-style Liquid Glass look: materials, color, type, icons and motion, in light and dark mode. |
-| 8 | `ux-designer-apple-hig` | **Wren** | Designs how the app works, following Apple's Human Interface Guidelines: adding and importing places, the trip list and map, empty states, errors and wording. |
-| 9 | `qa-engineer` | **Tess** | Tests every change in real browsers, with stand-ins for the map and place services, and blocks a release that breaks adding stops, grouping, ordering or the map. |
-| 10 | `netlify-engineer` | **Dario** | Runs deploys: Git-based deploys from `main`, deploy previews, headers, rollbacks, and the site address that the Google key allows. |
-| 11 | `travel-planner-italy` | **Chiara** | Brings the traveler's view: plans realistic days in each city, travel between cities, opening hours and sights to book ahead, and checks that the app's features match how people really plan a trip to Italy. |
-| 12 | `supabase-auth-engineer` | **Livia** | Owns optional sign-in with Supabase Auth (email and password, password reset, Continue with Google), the profiles table and roles, Row Level Security, and the token-and-role check every server function must run. |
-| 13 | `agent-console-engineer` | **Enzo** | Owns the Agent Console: the admin-only Agents page, the Netlify Functions that chat with each agent through the Claude API, proposed changes shown as diffs, and commits to GitHub when the owner clicks Approve. |
+| # | Agent | Name | Model | Role | Job |
+|---|-------|------|-------|------|-----|
+| 1 | `orchestrator` | **Giulia** | Opus | Required | Runs the team: turns requests into tasks, sends each to the right expert, merges their work and decides when it is ready to ship. |
+| 2 | `meta-agent` | **Ada** | Sonnet | Required | Builds and improves the other agents and skills: writes their instructions, picks their tools and tunes them based on how their work turns out. |
+| 3 | `software-architect` | **Vittorio** | Opus | Required | Owns the app's structure and data model (stops, cities, saved data in the browser) and keeps it simple, fast and free of a build step. |
+| 4 | `maps-places-integration` | **Marco** | Sonnet | Required | Owns every place and map service: Google Maps JavaScript API, Geocoding and Places API (New), the free Photon and Nominatim searches, and the Google Maps list import. |
+| 5 | `mobile-pwa` | **Nico** | Sonnet | Required | Makes the app work well on a phone in Italy: installable to the home screen, usable on a weak signal, and showing the saved trip offline. |
+| 6 | `security` | **Bruno** | Opus | Required | Protects users and keys: restricts the Google key, keeps pasted text and notes from running as code, guards secrets and limits what goes to outside services. |
+| 7 | `ui-designer-apple-liquid-glass` | **Sable** | Sonnet | Required | Gives the app an Apple-style Liquid Glass look: materials, color, type, icons and motion, in light and dark mode. |
+| 8 | `ux-designer-apple-hig` | **Wren** | Sonnet | Required | Designs how the app works, following Apple's Human Interface Guidelines: adding and importing places, the trip list and map, empty states, errors and wording. |
+| 9 | `qa-engineer` | **Tess** | Sonnet | Required | Tests every change in real browsers, with stand-ins for the map and place services, and blocks a release that breaks adding stops, grouping, ordering, import or the map. |
+| 10 | `netlify-engineer` | **Dario** | Haiku | Required | Runs hosting on the Free plan: deploys from `main`, deploy previews, headers, rollbacks, environment variables and the site address the Google key allows. |
+| 11 | `travel-planner-italy` | **Chiara** | Sonnet | Added | Brings the traveler's view: realistic days per city, travel between cities, opening hours and sights to book ahead. |
+| 12 | `supabase-auth-engineer` | **Livia** | Opus | Added | Owns sign-in with Supabase Auth, the profiles table and roles, Row Level Security, and the token and role check every server function runs. |
+| 13 | `agent-console-engineer` | **Enzo** | Opus | Added | Owns the Agent Console: the Agents page, the Netlify Functions that chat with each agent through the Claude API, proposals shown as diffs, and commits to GitHub on Approve. |
 
-### Changes from the template roster
+### Why the three added roles
 
-- **Open-Meteo API expert → `maps-places-integration`.** This app doesn't use weather data. Its
-  outside services are Google Maps Platform and the free place searches.
-- **Agent-console engineer: added 2026-11-29** when the user asked for an Agent Console (Agents page, chat through
-  Netlify Functions and the Claude API, commits to GitHub on Approve). On Opus; `security` reviews its changes.
-- **One extra role: `travel-planner-italy`.** An itinerary app needs someone who knows how trips
-  are planned, not only how apps are built. The travel planner decides what a good day in Rome looks
-  like, how long to stay in each city, which sights need tickets booked ahead, and how to get from
-  Florence to Venice. The other roles turn that into features. The other topics are already covered:
-  accessibility by Wren and QA, and the Google Maps list import by `maps-places-integration`.
-- **Added 2026-11-29: `supabase-auth-engineer`.** The user asked for sign-in with Supabase Auth and a
-  `super_admin` role. Auth mistakes are silent and costly, so it gets its own owner (on Opus), with `security`
-  reviewing every change.
+- **`travel-planner-italy`:** an itinerary app needs someone who knows how trips are planned, not only how apps are built. Chiara decides what a good day in Rome looks like, how long to stay in each city, which sights need tickets booked ahead and how to get from Florence to Venice. The other roles turn that into features.
+- **`supabase-auth-engineer`:** the app has sign-in and a `super_admin` role that guards the Agent Console. Auth mistakes are silent and costly, so it has its own owner on Opus, and `security` reviews every change.
+- **`agent-console-engineer`:** the console calls the Claude API and commits to GitHub with a token. That is server code with real keys, so it has its own owner on Opus, and `security` reviews every change.
+
+### Considered and not added
+
+| Possible role | Why not |
+|---|---|
+| Accessibility specialist | Covered by the shared `accessibility` skill: Wren designs for it, Sable checks contrast on glass, Tess tests it. |
+| Backend or database engineer | The app is static and keeps trips in the browser. The only server code is the console's functions (Enzo) and the profiles table (Livia). |
+| Translator or content writer | The app has English and Spanish strings in `i18n.js`. Wren owns the wording through `clear-writing`; Spanish is the owner's native language. |
+| Travel API expert (TripIt, Pointify) | TripIt is closed to new developers and Pointify's trip planner is not public (`docs/research/01-travel-apis.md`). If Pointify's flight search is ever added, Marco and Enzo cover it. |
+| DevOps or CI engineer | Netlify deploys from `main` with no build step. Dario and Tess cover deploys and checks. |
+| Native mobile developer (Capacitor) | The app stays a PWA for now (`docs/research/02-pwa-plan.md`). Add one only if an App Store listing or "Share to Itinerary" becomes a goal. |
 
 ## Skills, and which agents share them
+
+Checked on Dec 4, 2026: every agent's `skills:` list in `.claude/agents/` matches this table (28 skills).
+
 
 | Skill | What it covers | Agents |
 |-------|----------------|--------|
