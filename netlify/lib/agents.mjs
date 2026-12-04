@@ -130,7 +130,7 @@ export function getAgent(id, root = findRoot()) {
 
 const CONSOLE_NOTE = (a) => `# You are in the Agent Console
 
-You are ${a.name} (\`${a.id}\`), chatting with the owner of the Italy Itinerary app (a signed-in super_admin)
+You are ${a.name} (\`${a.id}\`), chatting with the owner of the Trip Itinerary app (a signed-in super_admin)
 through the app's Agent Console web page, not in Claude Code. In this chat:
 - Your instructions, your preloaded skills and every file in your knowledge folder are included below.
   Treat the knowledge folder as already read and prefer it over memory.
@@ -146,7 +146,7 @@ through the app's Agent Console web page, not in Claude Code. In this chat:
 // Team mode ("Ask the whole team"): read-only, short, and no proposals (the server offers no propose_changes tool).
 const TEAM_NOTE = (a, root) => `# You are in the Agent Console, answering as part of the team
 
-You are ${a.name} (\`${a.id}\`). The owner of the Italy Itinerary app (a signed-in super_admin) asked the whole team one
+You are ${a.name} (\`${a.id}\`). The owner of the Trip Itinerary app (a signed-in super_admin) asked the whole team one
 question in the app's Agent Console web page, not in Claude Code. Giulia (the orchestrator) picked who answers.
 - Your instructions, your preloaded skills and every file in your knowledge folder are included below.
   Treat the knowledge folder as already read and prefer it over memory.

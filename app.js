@@ -1,4 +1,4 @@
-// Italy Itinerary
+// Trip Itinerary
 // You add a place + address. Each stop is located on the map, grouped by city,
 // and put in a "nearest next stop" order so the trip flows from place to place.
 
@@ -10,6 +10,9 @@ let stops = Store.loadStops();
 let map, info, overlays = [], markerById = {};
 
 const $ = (id) => document.getElementById(id);
+
+// The map before any stop is added: the whole world
+const WORLD_VIEW = { center: { lat: 25, lng: 0 }, zoom: 2 };
 
 // ---------- Saving ----------
 function save() { Store.saveStops(stops); }
@@ -30,7 +33,7 @@ async function geocode(address) {
 function geocodeGoogle(address) {
   return new Promise((resolve, reject) => {
     new google.maps.Geocoder().geocode(
-      { address, componentRestrictions: { country: "IT" }, region: "it" },
+      { address },
       (results, status) => {
         const r = results && results[0];
         if (status !== "OK" || !r || r.types.includes("country")) return reject(new Error(status));
@@ -48,8 +51,8 @@ function geocodeGoogle(address) {
 
 // Free OpenStreetMap lookup, used when there's no Google key (or Geocoding API is off)
 async function geocodeOSM(address) {
-  const url = "https://nominatim.openstreetmap.org/search?format=json&addressdetails=1&limit=1&countrycodes=it&q=" + encodeURIComponent(address);
-  const res = await fetch(url, { headers: { "Accept-Language": "it,en" } });
+  const url = "https://nominatim.openstreetmap.org/search?format=json&addressdetails=1&limit=1&q=" + encodeURIComponent(address);
+  const res = await fetch(url, { headers: { "Accept-Language": navigator.language || "en" } });
   const [r] = await res.json();
   if (!r) throw new Error("not found");
   const a = r.address || {};
@@ -157,7 +160,7 @@ function drawMap(groups) {
   overlays.forEach((o) => o.setMap(null));
   overlays = [];
   markerById = {};
-  if (!stops.length) { map.setCenter({ lat: 42.5, lng: 12.5 }); map.setZoom(5.5); return; }
+  if (!stops.length) { map.setCenter(WORLD_VIEW.center); map.setZoom(WORLD_VIEW.zoom); return; }
 
   const bounds = new google.maps.LatLngBounds();
   let n = 0;
@@ -194,7 +197,7 @@ function openInfo(s, marker) {
 // Called by the Google Maps script once it loads
 window.initMap = function () {
   map = new google.maps.Map($("map"), {
-    center: { lat: 42.5, lng: 12.5 }, zoom: 5.5,
+    center: WORLD_VIEW.center, zoom: WORLD_VIEW.zoom,
     mapTypeControl: false, streetViewControl: false, fullscreenControl: true,
   });
   info = new google.maps.InfoWindow();
@@ -214,7 +217,7 @@ function loadGoogleMaps() {
   if (!key) { $("keyBox").open = true; return; }
   $("keyInput").value = key;
   const s = document.createElement("script");
-  s.src = `https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(key)}&callback=initMap&loading=async&region=IT&v=weekly`;
+  s.src = `https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(key)}&callback=initMap&loading=async&v=weekly`;
   s.async = true;
   s.onerror = () => { $("mapNote").textContent = t("mapLoadFailed"); };
   document.head.appendChild(s);
@@ -233,7 +236,7 @@ async function suggestGoogle(text) {
   const { AutocompleteSuggestion, AutocompleteSessionToken } = await google.maps.importLibrary("places");
   sessionToken ||= new AutocompleteSessionToken();
   const { suggestions } = await AutocompleteSuggestion.fetchAutocompleteSuggestions({
-    input: text, includedRegionCodes: ["it"], language: "en", sessionToken,
+    input: text, language: document.documentElement.lang || "en", sessionToken,
   });
   return suggestions.filter((s) => s.placePrediction).slice(0, 5).map(({ placePrediction: p }) => ({
     title: p.mainText?.text || p.text.text,
@@ -249,18 +252,19 @@ async function suggestGoogle(text) {
 }
 
 async function suggestPhoton(text) {
-  // Box around Italy, then keep only Italian results
-  const res = await fetch("https://photon.komoot.io/api/?limit=10&bbox=6.6,35.4,18.6,47.1&q=" + encodeURIComponent(text));
+  // Worldwide search. With a map on screen, results near its center come first.
+  const near = typeof map !== "undefined" && map ? `&lat=${map.getCenter().lat().toFixed(3)}&lon=${map.getCenter().lng().toFixed(3)}` : "";
+  const res = await fetch("https://photon.komoot.io/api/?limit=5" + near + "&q=" + encodeURIComponent(text));
   const data = await res.json();
-  return data.features.filter((f) => f.properties.countrycode === "IT").slice(0, 5).map((f) => {
+  return data.features.slice(0, 5).map((f) => {
     const p = f.properties;
     const street = [p.street, p.housenumber].filter(Boolean).join(" ");
     const city = p.city || (["city", "town", "village"].includes(p.type) ? p.name : "") || p.county || p.state || "Other";
     const title = p.name || street || city;
-    const formatted = [...new Set([title, street, [p.postcode, city].filter(Boolean).join(" ")].filter(Boolean))].join(", ");
+    const formatted = [...new Set([title, street, [p.postcode, city].filter(Boolean).join(" "), p.country].filter(Boolean))].join(", ");
     return {
       title,
-      subtitle: [street, city].filter(Boolean).join(", "),
+      subtitle: [street, city, p.country].filter(Boolean).join(", "),
       resolve: async () => ({ formatted, city, lat: f.geometry.coordinates[1], lng: f.geometry.coordinates[0] }),
     };
   });
@@ -427,11 +431,11 @@ function parseGoogleList(text) {
 async function searchGooglePlace(query) {
   const { Place } = await google.maps.importLibrary("places");
   const { places } = await Place.searchByText({
-    textQuery: query, region: "it", maxResultCount: 1,
+    textQuery: query, maxResultCount: 1,
     fields: ["displayName", "formattedAddress", "location", "addressComponents"],
   });
   const p = places && places[0];
-  if (!p || !p.addressComponents?.some((c) => c.types.includes("country") && c.shortText === "IT")) return null;
+  if (!p || !p.location) return null;
   const part = (t) => p.addressComponents.find((c) => c.types.includes(t))?.longText;
   return { formatted: p.formattedAddress, city: cityFrom(part), lat: p.location.lat(), lng: p.location.lng() };
 }
@@ -439,15 +443,14 @@ async function searchGooglePlace(query) {
 // Find one place from the list: Google Places if the key allows it, otherwise the free search
 async function findListPlace({ name, address }) {
   const query = [name, address].filter(Boolean).join(", ");
-  const inItaly = /\b(italy|italia)\b/i.test(query) ? query : query + ", Italy";
   if (googlePlacesOK && window.google?.maps?.importLibrary) {
-    try { const p = await searchGooglePlace(inItaly); if (p) return p; }
+    try { const p = await searchGooglePlace(query); if (p) return p; }
     catch { googlePlacesOK = false; } // Places API not on for this key
   }
   for (const q of [query, name]) {
     try { const [s] = await suggestPhoton(q); if (s) return await s.resolve(); } catch {}
   }
-  return geocode(inItaly); // last try; throws if nothing is found
+  return geocode(query); // last try; throws if nothing is found
 }
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));

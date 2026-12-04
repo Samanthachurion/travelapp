@@ -1,7 +1,7 @@
 :root {
   --green: #009246;
   --red: #ce2b37;
-  /* --green and --red stay for markers, dots and the flag. Text and filled buttons use the AA tokens below. */
+  /* --green and --red stay for markers and dots. Text and filled buttons use the AA tokens below. */
   --green-btn: #00813e;  /* white on it: 4.99:1 */
   --green-text: #00813e; /* on --card 4.99, --bg 4.54, --soft 4.53 */
   --red-text: #ce2b37;
@@ -40,11 +40,7 @@ body {
   display: flex; gap: 14px; align-items: center;
   padding: 18px 20px; border-bottom: 1px solid var(--line); background: var(--card);
 }
-.flag { display: flex; width: 42px; height: 28px; border-radius: 4px; overflow: hidden; flex: none; border: 1px solid var(--line); }
-.flag span { flex: 1; }
-.flag span:nth-child(1) { background: var(--green); }
-.flag span:nth-child(2) { background: #fff; }
-.flag span:nth-child(3) { background: var(--red); }
+.flag { display: grid; place-items: center; width: 42px; height: 28px; flex: none; font-size: 26px; line-height: 1; }
 h1, .brand { margin: 0; font-size: 1.4rem; }
 .brand { display: block; font-weight: 700; } /* the site name on pages whose title is another h1: looks like the trip page's h1 */
 h2 { margin: 0 0 10px; font-size: 1.05rem; }

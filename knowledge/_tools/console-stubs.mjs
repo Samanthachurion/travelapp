@@ -246,7 +246,10 @@ export async function serveConsole({ env, configJs } = {}) {
     }
     let p = decodeURIComponent(u.pathname);
     if (p.endsWith("/")) p += "index.html";
-    if (p === "/config.js" && configJs) { res.writeHead(200, { "content-type": "text/javascript" }); res.end(configJs); return; }
+    if (p === "/config.js") { // never the real keys in tests
+      res.writeHead(200, { "content-type": "text/javascript" });
+      res.end(configJs || 'window.GOOGLE_MAPS_API_KEY = "";\nwindow.SUPABASE_URL = "";\nwindow.SUPABASE_PUBLISHABLE_KEY = "";\n'); return;
+    }
     try {
       const file = path.join(ROOT, path.normalize(p));
       if (!file.startsWith(ROOT)) throw new Error("outside");

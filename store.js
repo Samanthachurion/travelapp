@@ -1,6 +1,8 @@
-// Italy Itinerary: everything the app saves in this browser (localStorage).
+// Trip Itinerary: everything the app saves in this browser (localStorage).
 // app.js never touches localStorage directly; it calls Store.
 // The format and keys are unchanged from earlier versions, so trips saved before keep working.
+// The keys still start with "italy-itinerary-" from when the app covered Italy only. Never rename them:
+// renaming would hide every trip people already saved.
 // Planned later: checking each saved stop and versioned migrations (software-architect).
 
 const Store = (() => {

@@ -1,4 +1,4 @@
-# Netlify settings for the Italy Itinerary app.
+# Netlify settings for the Trip Itinerary app.
 # The app itself has no build step: the repo root is published as it is.
 # The Agent Console's server code lives in netlify/functions (see README.md, "Agent Console").
 

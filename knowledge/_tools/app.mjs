@@ -20,6 +20,8 @@ export function grab(startMarker, endMarker) {
 const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json",
   ".webmanifest": "application/manifest+json", ".png": "image/png", ".svg": "image/svg+xml" };
 
+const BLANK_CONFIG = 'window.GOOGLE_MAPS_API_KEY = "";\nwindow.SUPABASE_URL = "";\nwindow.SUPABASE_PUBLISHABLE_KEY = "";\n';
+
 // overrides: { "/sw.js": "/abs/path/to/file" } to serve extra files next to the app.
 export function serve({ headers = {}, overrides = {} } = {}) {
   return new Promise((resolve) => {
@@ -28,7 +30,8 @@ export function serve({ headers = {}, overrides = {} } = {}) {
       if (p.endsWith("/")) p += "index.html";
       const file = overrides[p] || path.join(ROOT, path.normalize(p));
       try {
-        const body = await readFile(file);
+        // Tests never use the real keys in config.js: they get the empty config, and stub Google where needed.
+        const body = p === "/config.js" && !overrides[p] ? BLANK_CONFIG : await readFile(file);
         res.writeHead(200, { "content-type": TYPES[path.extname(file)] || "application/octet-stream", ...headers });
         res.end(body);
       } catch { res.writeHead(404); res.end("not found"); }

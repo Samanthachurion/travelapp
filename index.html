@@ -3,14 +3,14 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Italy Itinerary</title>
+  <title>Trip Itinerary</title>
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
   <header class="top">
-    <div class="flag" aria-hidden="true"><span></span><span></span><span></span></div>
+    <div class="flag" aria-hidden="true">🌍</div>
     <div>
-      <h1>My Italy Itinerary</h1>
+      <h1>My Trip Itinerary</h1>
       <p class="sub">Add a place and its address. Stops are grouped by city and put in an easy walking order.</p>
     </div>
     <nav class="topNav" aria-label="Pages">
@@ -65,14 +65,14 @@
         <h2>1. Add a stop</h2>
         <label>Place name
           <div class="field">
-            <input id="name" type="text" placeholder="Start typing, e.g. Colosseo" autocomplete="off" required
+            <input id="name" type="text" placeholder="Start typing, e.g. Eiffel Tower" autocomplete="off" required
                    role="combobox" aria-autocomplete="list" aria-controls="suggest" aria-expanded="false" />
             <ul id="suggest" class="suggest" role="listbox" hidden></ul>
           </div>
         </label>
         <p class="hint">Pick a suggestion and the address fills in for you.</p>
-        <label>Address in Italy
-          <input id="address" type="text" placeholder="e.g. Piazza del Colosseo, Roma" required />
+        <label>Address
+          <input id="address" type="text" placeholder="e.g. Champ de Mars, 5 Av. Anatole France, Paris" required />
         </label>
         <label>Note (optional)
           <input id="note" type="text" placeholder="e.g. Tickets at 10:00" />

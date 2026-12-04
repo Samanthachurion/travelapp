@@ -1,4 +1,4 @@
-// Italy Itinerary: read answers aloud and dictate, using the browser's own speech (no libraries).
+// Trip Itinerary: read answers aloud and dictate, using the browser's own speech (no libraries).
 // Exposes window.Voice. It holds no words for the page (i18n.js does) and never touches the DOM.
 // Saved choices (on/off, voice name, mic sheet accepted) go through Store when store.js is loaded.
 // Speaking and listening must be started from a tap (iOS). Dictation fills a box; it never sends.

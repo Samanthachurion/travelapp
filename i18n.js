@@ -1,4 +1,4 @@
-// Italy Itinerary: the words the app shows.
+// Trip Itinerary: the words the app shows.
 // Every message app.js writes into the page comes from this table through t(key, values).
 // English, plus Spanish for the Agent Console and the footer. The language switch comes later (see docs/decisions.md).
 // A value is either plain text or a function of the values passed to t(), used for plurals.
@@ -20,7 +20,7 @@ const STRINGS = {
     addressNotFetched: "Couldn't get that address. Please type it in.",
     findingAddress: "Finding address…",
     stopAdded: ({ name, city }) => `Added "${name}" in ${city}.`,
-    addressNotFound: "Couldn't find that address in Italy. Try adding the city, e.g. \"Via Roma 1, Firenze\".",
+    addressNotFound: "Couldn't find that address. Try adding the city and country, e.g. \"5 Av. Anatole France, Paris, France\".",
 
     // Importing a Google Maps list
     importEmpty: "Paste your list first.",
@@ -170,7 +170,7 @@ const STRINGS = {
     consoleLockedNextStep: ({ step }) => `Next: ${step}`,
 
     // Agent Console: the team list and header
-    consoleTeamName: "Italy Itinerary team",
+    consoleTeamName: "Trip Itinerary team",
     consoleTagline: ({ n }) => `${n} experts who build and check this app. You approve every change.`,
     consoleSkipToBox: "Skip to the message box",
     consoleGroupCoordination: "Coordination",
@@ -197,7 +197,7 @@ const STRINGS = {
     consoleHintKeys: "Enter to send, Shift+Enter for a new line",
     consoleCancelLabelTeam: "Stop waiting for the team",
     consoleExTeam1: "What would it take to add train-or-car choices between cities, and what could go wrong?",
-    consoleExTeam2: "Is the app ready for my travel buddies to use on their phones in Italy?",
+    consoleExTeam2: "Is the app ready for my travel buddies to use on their phones while traveling?",
 
     // Agent Console: a team run
     consoleTeamRouting: ({ lead }) => `${lead} is choosing experts…`,
@@ -325,7 +325,7 @@ const STRINGS = {
     consoleLockedExamples: "Cuando el equipo esté listo, toca una pregunta para probarla.",
     consoleLockedNextStep: ({ step }) => `Siguiente: ${step}`,
     consoleOpenGuide: "Abrir la guía de configuración",
-    consoleTeamName: "Equipo de Italy Itinerary",
+    consoleTeamName: "Equipo de Trip Itinerary",
     consoleTagline: ({ n }) => `${n} especialistas que construyen y revisan esta app. Tú apruebas cada cambio.`,
     consoleTeam: "El equipo", consoleSkipToBox: "Saltar a la caja de mensajes",
     consoleGroupCoordination: "Coordinación", consoleGroupTrips: "Viajes y lugares", consoleGroupDesign: "Diseño",
@@ -353,7 +353,7 @@ const STRINGS = {
     consoleCancelLabelTeam: "Dejar de esperar al equipo",
     consoleYou: "Tú",
     consoleExTeam1: "¿Qué haría falta para elegir tren o coche entre ciudades, y qué podría salir mal?",
-    consoleExTeam2: "¿Está la app lista para que mis compañeros de viaje la usen en el móvil en Italia?",
+    consoleExTeam2: "¿Está la app lista para que mis compañeros de viaje la usen en el móvil mientras viajan?",
     consoleTeamRouting: ({ lead }) => `${lead} está eligiendo especialistas…`,
     consoleTeamPlan: ({ lead }) => `Plan de ${lead}`,
     consoleTeamPicked: ({ names }) => `Preguntando a: ${names}`,
@@ -468,7 +468,7 @@ const STRINGS = {
 
 let LANG = "en";
 
-// t("stopAdded", { name, city }) -> 'Added "Trevi" in Roma.'
+// t("stopAdded", { name, city }) -> 'Added "Louvre" in Paris.'
 // Falls back to English, then to the key itself, so a missing string never breaks the page.
 function t(key, values = {}) {
   const s = STRINGS[LANG]?.[key] ?? STRINGS.en[key];
