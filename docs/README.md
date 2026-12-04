@@ -19,6 +19,7 @@ That repository is the source of truth for the app, the agent team and the Agent
 2. **The Pointify "trip planner" endpoints are not public.** They belong to Pointify's own web app. Pointify's public API (flights, hotels, cars, deals, trending) works with a key, from a Netlify Function only. Test keys are free but return sample data; live data needs a paid Pointify plan.
 3. **The app is not installable yet.** It has no web app manifest and no service worker. Trips are already saved in `localStorage`, so offline viewing is mostly a matter of caching the app files.
 4. **Environment variable scopes are a Pro feature.** On the Free plan the Claude key and GitHub token are not limited to Functions, unlike what Itinerary's `docs/security.md` says. The risk is low today because the site has no build step.
+5. **The console's keys and token aren't set up yet** (checked Dec 4, 2026). The Netlify project has no environment variables, there is no GitHub token, and `main` has no protection. The setup order is in [03](03-netlify-free-plan-note.md#setup-order).
 
 ## Moving these into the Itinerary repo
 
