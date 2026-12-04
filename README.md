@@ -26,8 +26,12 @@ In the [Google Cloud Console](https://console.cloud.google.com/google/maps-apis)
 and turn on **Maps JavaScript API**, **Geocoding API** and **Places API (New)**
 (Places gives the suggestions while you type a place name). Then either:
 
-- paste it into `config.js`, or
-- paste it into the "Google Maps key" box in the app.
+- paste it into `config.js` (the site's own key), or
+- paste it into the **Google Maps key** box in the app (saved only in that browser).
+
+When `config.js` has a key, visitors never see it: the **Google Maps key** box is hidden, and if
+Google rejects the key the map shows "The map isn't available right now" instead. The box only
+appears when `config.js` is empty, and it never shows a saved key back (paste a new one to replace it).
 
 Restrict the key to your Netlify website address (HTTP referrers) so others can't use it.
 Without a key, addresses are still found (using OpenStreetMap) and listed, but the map is hidden.

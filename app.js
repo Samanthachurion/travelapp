@@ -17,9 +17,11 @@ const WORLD_VIEW = { center: { lat: 25, lng: 0 }, zoom: 2 };
 // ---------- Saving ----------
 function save() { Store.saveStops(stops); }
 
-// The key in config.js wins; otherwise the one typed into the app
+// The key in config.js wins; otherwise the one typed into the app.
+// The site's own key (config.js) is never shown: visitors can't change it, so the key card stays hidden.
+const SITE_KEY = (window.GOOGLE_MAPS_API_KEY || "").trim();
 function getKey() {
-  return (window.GOOGLE_MAPS_API_KEY || "").trim() || Store.loadGoogleKey();
+  return SITE_KEY || Store.loadGoogleKey();
 }
 
 // ---------- Finding an address ----------
@@ -208,14 +210,18 @@ window.initMap = function () {
 // Google calls this if the key is wrong or not allowed on this website
 window.gm_authFailure = function () {
   $("mapNote").hidden = false;
+  // A visitor can't fix the site's key, so they get a plain message and no key card
+  if (SITE_KEY) { $("mapNote").textContent = t("mapUnavailable"); return; }
   $("mapNote").textContent = t("mapKeyRejected");
   $("keyBox").open = true;
 };
 
 function loadGoogleMaps() {
+  $("keyBox").hidden = !!SITE_KEY;
+  if (SITE_KEY) $("mapNote").textContent = "";   // its default text points to the hidden key card
   const key = getKey();
   if (!key) { $("keyBox").open = true; return; }
-  $("keyInput").value = key;
+  // The input is never prefilled with a key: the working map shows one is saved, and a key on screen ends up in screenshots
   const s = document.createElement("script");
   s.src = `https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(key)}&callback=initMap&loading=async&v=weekly`;
   s.async = true;

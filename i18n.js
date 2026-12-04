@@ -32,6 +32,7 @@ const STRINGS = {
     // The map
     mapKeyRejected: "Google Maps rejected the API key. Check the key, that Maps JavaScript API is enabled, and that this website is allowed.",
     mapLoadFailed: "Couldn't load Google Maps. Check your internet connection.",
+    mapUnavailable: "The map isn't available right now. Your stops are still saved and listed.",
 
     // Sign-in (auth.js)
     authSignInButton: "Sign in",
@@ -398,6 +399,7 @@ const STRINGS = {
     consoleReadAloud: "Leer las respuestas en voz alta",
     consoleReadAloudHint: "Usa la voz de tu navegador. Si usas un lector de pantalla, puedes dejarlo desactivado.",
     consoleReadAloudOn: "La lectura en voz alta está activada.",
+    mapUnavailable: "El mapa no está disponible ahora. Tus paradas siguen guardadas en la lista.",
     consoleVoiceLine: ({ voice, lang }) => lang ? `Voz: ${voice} · ${lang}` : `Voz: ${voice}`,
     consoleVoiceDefault: "predeterminada", consoleChangeVoice: "Cambiar voz", consoleVoiceTitle: "Elige una voz",
     consoleVoiceGroup: ({ language }) => `Voces en ${language}`,

@@ -297,3 +297,15 @@ See `docs/personalization.md` for all of the user's preferences.
   already saved keep loading. Never rename them without a migration.
 - **Known limit:** stops are grouped by city name only, so two different cities with the same name
   (Paris in France and Texas) would share a group. Fix by grouping on city and country if it matters.
+
+## 2026-12-04: The site's Google Maps key is never shown to visitors
+
+- **Decision:** When `config.js` has a key, the **Google Maps key** card is hidden and the key is never
+  copied into any input. If Google rejects that key, visitors see a plain "The map isn't available right now"
+  message on the map, with no card, since only the site owner can fix the site's key.
+- **Own copies keep the card:** when `config.js` is empty the card shows as before, and the key a visitor
+  pastes is saved only in their browser. The input is never prefilled, even with their own saved key: a working
+  map already shows a key is saved, and a key on screen ends up in screenshots. Paste a new key to replace it.
+- **Note:** the key in `config.js` is still public in the page source and the map script's address; that is
+  how browser keys work. Its safety comes from the HTTP referrer and API restrictions in Google Cloud.
+- Test: `knowledge/qa-engineer/examples/08-site-key-hidden.mjs`.
