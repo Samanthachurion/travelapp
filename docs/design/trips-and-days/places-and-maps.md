@@ -1,5 +1,15 @@
 # Trips and days: places and maps design (Marco)
 
+> **Verified on 2026-12-05 (main session, through a web search of Google's own pages):** the storage rule is as this doc remembers it.
+> Google's "Policies and attributions for Places API" page says Places content must not be pre-fetched, cached or stored, with two
+> exceptions: the **place ID** may be stored indefinitely, and **latitude and longitude** may be cached for up to 30 consecutive
+> calendar days (Places, Geocoding and Routes all grant this). So **opening hours can't be saved with a stop**: store the place ID
+> and fetch hours fresh when the traveler plans days (option A). Sources:
+> https://developers.google.com/maps/documentation/places/web-service/policies#data-storage and
+> https://cloud.google.com/maps-platform/terms/maps-service-terms (section 5.4 in the archived 2020 copy).
+> Open question for `security`: today the app keeps Google's `formatted` address, `city` and `lat/lng` in the browser with no time limit.
+> The other `[verify]` items (SKUs, prices, waypoint caps, type names) are still unverified.
+
 Date: 2026-12-05. Scope: Phase 1 (ideas 2, 4, 5) and the Phase 2 preview (ideas 6 to 8) from `docs/ideas.md`.
 Design and research only; no app code was changed.
 
