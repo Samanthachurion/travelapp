@@ -198,3 +198,159 @@ textarea:focus { outline: 2px solid var(--green); border-color: transparent; }
 .foot .footLinks a, .foot p:last-child a { display: inline-block; padding: 11px 6px; }  /* about 44px tall each */
 .foot .footLinks { margin: 0 -6px; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; } /* visually hidden, still read aloud */
+
+/* ===== My trips (Phase 0): trips list, trip card, planner trip bar, trip sheets, undo toast =====
+   Contract for the markup: docs/design/trips-and-days/ui.md. Cards and lists are content, so they stay solid;
+   glass is used only on the floating undo toast (solid fallback below). Every class that sets `display` has a
+   [hidden] rule, because the app shows and hides views with the hidden attribute. */
+:root {
+  --red-btn: #b3202c;    /* white on it: 6.5:1 (delete button) */
+  --glass-toast: rgb(255 255 255 / .84);
+  --ico-more: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='5' cy='12' r='2.1'/%3E%3Ccircle cx='12' cy='12' r='2.1'/%3E%3Ccircle cx='19' cy='12' r='2.1'/%3E%3C/svg%3E");
+}
+@media (prefers-color-scheme: dark) {
+  :root { --glass-toast: rgb(32 34 38 / .84); }
+}
+
+/* Buttons and links that look like the primary button (min 44px high) */
+.btnPrimary {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; padding: 0 18px;
+  border-radius: 999px; border: 0; background: var(--green-btn); color: #fff; font: inherit; font-weight: 600;
+  text-decoration: none; cursor: pointer;
+}
+.btnPrimary[hidden], .tripState[hidden], .tripsPage[hidden], .plannerView[hidden], .tripBar[hidden],
+.tripCities[hidden], .tripDates[hidden], .notice[hidden], .toast[hidden], .fieldErr[hidden], .sheetDanger[hidden] { display: none; }
+.btnDanger { background: var(--red-btn); color: #fff; }
+.sheet button.danger { background: none; color: var(--red-text); min-height: 44px; padding: 0 8px; }
+.sheet button.danger:hover { background: none; text-decoration: underline; }
+
+/* Trips list page */
+.tripsPage { max-width: 960px; margin: 0 auto; padding: 16px 16px 24px; }
+.tripsHead { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; margin-bottom: 14px; }
+.tripsHead h1 { font-size: 1.6rem; letter-spacing: -.01em; overflow-wrap: anywhere; }
+.tripList { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: 1fr; gap: 16px; }
+@media (min-width: 820px) { .tripList { grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); } }
+
+/* Trip card: the trip name link covers the whole card; the edit button sits above that cover. */
+.tripCard {
+  position: relative; display: flex; flex-direction: column; min-width: 0;
+  background: var(--card); border: 1px solid var(--line); border-radius: 16px;
+}
+.tripCover {
+  display: flex; height: 10px; overflow: hidden; border-radius: 15px 15px 0 0;
+  background: var(--line); /* neutral strip for a trip with no cities */
+}
+.tripCover > span { flex: 1 1 0; min-width: 0; background: var(--c, var(--line)); }
+.tripBody { padding: 12px 8px 14px 16px; min-width: 0; }
+.tripCardHead { display: flex; align-items: flex-start; justify-content: space-between; gap: 4px; }
+.tripCard h2 { margin: 0; padding-top: 10px; font-size: 1.1rem; line-height: 1.3; overflow-wrap: anywhere; }
+.tripLink { color: var(--text); text-decoration: none; }
+.tripLink::after { content: ""; position: absolute; inset: 0; border-radius: 16px; } /* the whole card is the tap area */
+.tripLink:focus-visible { outline: none; }
+.tripLink:focus-visible::after { outline: 3px solid var(--focus); outline-offset: 2px; }
+.tripEdit {
+  position: relative; z-index: 1; flex: none; width: 44px; height: 44px; padding: 0; border-radius: 50%;
+  background: none; color: var(--muted); display: grid; place-items: center;
+}
+.tripEdit::before {
+  content: ""; width: 22px; height: 22px; background: currentColor;
+  -webkit-mask: var(--ico-more) center / contain no-repeat; mask: var(--ico-more) center / contain no-repeat;
+}
+.tripEdit:hover { background: var(--soft); color: var(--text); filter: none; }
+.tripDates, .tripCounts, .tripCities { margin: 2px 16px 0 0; font-size: .92rem; color: var(--muted); overflow-wrap: anywhere; }
+.tripCounts { color: var(--text); font-weight: 600; margin-top: 4px; }
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .tripCard { transition: border-color .15s ease-out, box-shadow .15s ease-out; }
+  .tripCard:hover { border-color: var(--green-text); box-shadow: 0 6px 20px rgb(0 0 0 / .08); }
+}
+@media (hover: hover) { .tripCard:hover { border-color: var(--green-text); } }
+
+/* Notices (migration, save failed, unreadable): plain banners, not modals */
+.notice {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px;
+  margin: 0 0 14px; padding: 6px 8px 6px 14px; border: 1px solid var(--line); border-radius: 12px;
+  background: var(--soft); font-size: .95rem;
+}
+.notice p { margin: 6px 0; flex: 1 1 220px; overflow-wrap: anywhere; }
+.notice.warn { border-color: #b8860b; }
+.notice button { background: none; color: var(--green-text); min-height: 44px; padding: 0 12px; }
+.pageNotice { max-width: 960px; margin: 12px auto 0; padding: 0 16px; }
+.pageNotice .notice { margin: 0; }
+
+/* Empty state and "We can't find that trip" */
+.tripState {
+  max-width: 480px; margin: 32px auto; padding: 28px 20px; text-align: center;
+  background: var(--card); border: 1px solid var(--line); border-radius: 20px;
+}
+.tripState h1, .tripState h2 { margin: 0 0 8px; font-size: 1.3rem; overflow-wrap: anywhere; }
+.tripState p { margin: 0 0 18px; color: var(--muted); }
+.tripState h1:focus { outline: none; }
+
+/* Planner: trip bar above today's layout. The wrapper keeps the map and panel filling the screen height. */
+.plannerView { display: flex; flex-direction: column; height: calc(100vh - 82px); }
+.plannerView > .layout { flex: 1 1 auto; min-height: 0; height: auto; }
+.tripBar { padding: 4px 16px 0; }
+.tripBack {
+  display: inline-flex; align-items: center; gap: 4px; min-height: 44px; margin-left: -6px; padding: 0 10px 0 6px;
+  border-radius: 999px; color: var(--green-text); font-weight: 600; text-decoration: none;
+}
+.tripBack::before {
+  content: ""; width: 18px; height: 18px; background: currentColor; transform: scaleX(-1);
+  -webkit-mask: var(--ico-chevron) center / contain no-repeat; mask: var(--ico-chevron) center / contain no-repeat;
+}
+.tripBack:hover { background: var(--soft); }
+.tripBarRow { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; }
+.tripBarRow h1 { flex: 1 1 200px; min-width: 0; overflow-wrap: anywhere; }
+.tripBarRow h1:focus { outline: none; }
+.tripEditBtn {
+  min-height: 44px; padding: 0 16px; border-radius: 999px; background: var(--soft); color: var(--text);
+  border: 1px solid var(--line);
+}
+.tripBar .muted { margin: 0 0 2px; }
+@media (max-width: 820px) { .plannerView { display: block; height: auto; } .plannerView > .layout { height: auto; } }
+
+/* Create / rename sheet and delete alert: the .sheet look from sign-in, plus these parts */
+.sheet form.tripForm { margin: 0; }
+.sheet .fieldErr { margin: -4px 0 10px; color: var(--red-text); font-size: .9rem; font-weight: 600; }
+.sheetActions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 14px; }
+.sheetActions button { min-height: 44px; padding: 0 18px; border-radius: 999px; }
+.sheetActions .secondary { background: var(--soft); color: var(--text); border: 1px solid var(--line); }
+.sheetDanger { margin-top: 16px; padding-top: 6px; border-top: 1px solid var(--line); }
+.sheet.alert { width: min(340px, calc(100vw - 24px)); text-align: center; }
+.sheet.alert h2 { margin: 0 0 6px; font-size: 1.1rem; overflow-wrap: anywhere; }
+.sheet.alert p { margin: 0; color: var(--muted); }
+.sheet.alert .sheetActions { justify-content: stretch; flex-wrap: nowrap; }
+.sheet.alert .sheetActions button { flex: 1 1 0; padding: 0 8px; }
+
+/* Undo toast: floating glass above the content, bottom centre, clear of the iPhone home bar */
+.toast {
+  position: fixed; z-index: 40; left: 50%; transform: translateX(-50%);
+  bottom: calc(16px + env(safe-area-inset-bottom)); width: max-content; max-width: min(480px, calc(100vw - 32px));
+  display: flex; align-items: center; gap: 4px 8px; padding: 4px 6px 4px 16px;
+  background: var(--glass-toast); color: var(--text);
+  -webkit-backdrop-filter: blur(20px) saturate(180%); backdrop-filter: blur(20px) saturate(180%);
+  border: 1px solid rgb(255 255 255 / .6); border-radius: 22px; box-shadow: 0 8px 32px rgb(0 0 0 / .18);
+}
+@media (prefers-color-scheme: dark) { .toast { border-color: rgb(255 255 255 / .14); } }
+.toast p { margin: 0; padding: 8px 0; overflow-wrap: anywhere; font-size: .95rem; }
+.toast button { flex: none; min-height: 44px; padding: 0 14px; background: none; color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
+.toast button:hover { background: var(--soft); filter: none; }
+@media (prefers-reduced-motion: no-preference) { .toast:not([hidden]) { animation: toastIn .2s ease-out; } @keyframes toastIn { from { opacity: 0; transform: translate(-50%, 8px); } } }
+
+/* Solid fallbacks: no backdrop-filter, more contrast, less transparency (Chromium only) */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { .toast { background: var(--card); } }
+@media (prefers-contrast: more), (prefers-reduced-transparency: reduce) {
+  .toast { background: var(--card); -webkit-backdrop-filter: none; backdrop-filter: none; border-color: var(--text); }
+  .tripCard, .tripState, .notice { border-color: var(--text); }
+}
+/* Forced colours: system colours, borders instead of fills, masked icons drawn in the text colour */
+@media (forced-colors: active) {
+  .tripCard, .tripState, .notice, .toast { border: 1px solid CanvasText; }
+  .tripCover > span { forced-color-adjust: none; border-right: 1px solid CanvasText; }
+  .tripEdit::before, .tripBack::before { forced-color-adjust: none; background: CanvasText; }
+  .tripLink:focus-visible::after { outline-color: Highlight; }
+  .btnPrimary { border: 1px solid ButtonText; }
+}
+/* The site name is a link to My trips */
+a.brand { color: inherit; text-decoration: none; }
+a.brand:hover { text-decoration: underline; text-underline-offset: 4px; }
