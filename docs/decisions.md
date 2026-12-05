@@ -344,3 +344,16 @@ See `docs/personalization.md` for all of the user's preferences.
 - **Everything about trips is on this device.** A `?trip=` link doesn't work on another device.
 - Tests: `knowledge/qa-engineer/examples/10-my-trips.mjs`; the other browser examples now open a trip first
   (`newTrip()` in `knowledge/_tools/app.mjs`).
+
+## 2026-12-05: Saved lists are kept forever
+
+- **Decision (owner):** a traveler's saved stops and trips are never deleted or expired by the app. The old keys
+  (`italy-itinerary-stops`, `italy-itinerary-trips`) stay as well.
+- **How this fits Google's terms (to build, not built yet):** Google allows a place ID to be stored with no time
+  limit, and a place's latitude and longitude for up to 30 days. So each stop found with Google will also save its
+  place ID. A stop's name, note, day and time are the traveler's own and are kept forever. When a Google stop's
+  coordinates are more than 30 days old (by the stop's `added` or last refresh date), the app looks them up again
+  from the place ID the next time the trip is opened, instead of deleting anything. Stops found with Photon or
+  Nominatim (OpenStreetMap) have no 30-day limit.
+- **Open:** stops saved before this change have no place ID. They will be matched again by name and address once,
+  then refreshed the same way. Cost and limits follow the opening-hours cost guard above.
