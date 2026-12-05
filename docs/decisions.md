@@ -309,3 +309,13 @@ See `docs/personalization.md` for all of the user's preferences.
 - **Note:** the key in `config.js` is still public in the page source and the map script's address; that is
   how browser keys work. Its safety comes from the HTTP referrer and API restrictions in Google Cloud.
 - Test: `knowledge/qa-engineer/examples/08-site-key-hidden.mjs`.
+
+## 2026-12-05: The app checks opening hours for the traveler
+
+- **Decision (owner):** in Phase 1 the app itself checks each stop's opening hours, so the traveler doesn't
+  have to look them up one by one. It places stops on days they are open and warns about closed days.
+- **How, within Google's terms:** only the Google place ID is saved with a stop. Hours are fetched fresh from
+  Places (New) when the traveler plans days, and kept in memory, never saved (Places policies, checked
+  2026-12-05; see `docs/design/trips-and-days/places-and-maps.md`). Stops found through the free OpenStreetMap
+  searches use OSM opening hours when present, and show "Hours unknown" otherwise.
+- **Still open:** a cap on hour lookups per trip, to keep the Google bill small.
