@@ -3,7 +3,7 @@
 // (b) config empty: the card shows, opens, and a key typed by the visitor is saved and used, not prefilled.
 // (c) config key rejected (gm_authFailure): a plain message on the map, no card, no key.
 // config.js and Google are stubbed: no real key, no network.
-import { serve, playwright, ok, done } from "../../_tools/app.mjs";
+import { serve, playwright, newTrip, ok, done } from "../../_tools/app.mjs";
 const FAKE = "AIzaFAKE-site-key-for-tests";
 const fakeGoogle = (fail) => `
 window.google = { maps: {
@@ -26,6 +26,7 @@ async function open({ siteKey = "", saved = "", fail = false } = {}) {
   await page.route(/photon|nominatim/, (r) => r.abort());
   if (saved) await page.addInitScript((k) => localStorage.setItem("italy-itinerary-gmaps-key", k), saved);
   await page.goto(url + "/");
+  await newTrip(page);   // the map and the key card belong to the planner, which loads Google only then
   return { page, errors, scripts };
 }
 // Looks for the key in every input value and in the visible page text

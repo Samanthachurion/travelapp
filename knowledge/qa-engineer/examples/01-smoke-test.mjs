@@ -1,6 +1,6 @@
-// Release smoke test (no Google key): add stops by typing addresses, check grouping by city,
+// Release smoke test (no Google key): open a trip (the app starts on My trips), add stops by typing addresses, check grouping by city,
 // nearest-next order, summary, remove, reload. Photon and Nominatim are stubbed.
-import { serve, playwright, ok, done } from "../../_tools/app.mjs";
+import { serve, playwright, newTrip, ok, done } from "../../_tools/app.mjs";
 const places = { colosseo: ["Roma", 41.8902, 12.4922], trevi: ["Roma", 41.9009, 12.4833], pantheon: ["Roma", 41.8986, 12.4769], duomo: ["Firenze", 43.7731, 11.256] };
 const { server, url } = await serve();
 const browser = await playwright().chromium.launch();
@@ -10,6 +10,8 @@ await page.route("**photon.komoot.io/**", (r) => r.fulfill({ json: { features: [
 await page.route("**nominatim**", (r) => { const q = decodeURIComponent(r.request().url()).toLowerCase(); const k = Object.keys(places).find((x) => q.includes(x));
   const [c, lat, lon] = places[k]; r.fulfill({ json: [{ display_name: `${k}, ${c}`, lat, lon, address: { city: c } }] }); });
 await page.goto(url + "/");
+ok(await page.isVisible("#tripsView"), "the app opens on the trips list");
+await newTrip(page);
 async function add(name, address) {
   await page.fill("#name", name); await page.press("#name", "Escape"); await page.fill("#address", address); await page.click("#addBtn");
   await page.waitForFunction((n) => document.querySelector("#msg").textContent.includes(`Added "${n}"`), name);

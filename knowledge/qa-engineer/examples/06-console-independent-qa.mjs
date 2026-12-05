@@ -18,7 +18,7 @@ import os from "node:os";
 import path from "node:path";
 import { mkdirSync, readdirSync, readFileSync, existsSync } from "node:fs";
 import { serveConsole, startStubs } from "../../_tools/console-stubs.mjs";
-import { playwright, ok, done, ROOT } from "../../_tools/app.mjs";
+import { playwright, newTrip, ok, done, ROOT } from "../../_tools/app.mjs";
 import { seal, signingKey, blobSha } from "../../../netlify/lib/proposal.mjs";
 import { createMessage } from "../../../netlify/lib/claude.mjs";
 import { github } from "../../../netlify/lib/github.mjs";
@@ -212,6 +212,7 @@ for (const p of ["/", "/how-it-works.html", "/resources.html", "/guide/"]) {
   for (const configured of [false, true]) {
     const { context, page, log } = await newPage({ configured });
     await page.goto(url + "/");
+    await newTrip(page);   // the planner is behind My trips now
     await page.fill("#address", "Piazza del Colosseo"); // typing doesn't break
     ok(await page.isVisible("#addBtn") && log.errors.length === 0, `trip page (sign-in ${configured ? "on" : "off"}, signed out): loads, no page errors`);
     ok(await page.isHidden(".topNav a[data-admin-only]") && log.api.length === 0, `trip page (sign-in ${configured ? "on" : "off"}): no Agents link, no /api calls`);
@@ -866,6 +867,7 @@ const measure = (page, sels) => page.evaluate((sels) => {
     await page.route("**nominatim**", (r) => { const q = decodeURIComponent(r.request().url()).toLowerCase(); const k = Object.keys(places).find((x) => q.includes(x));
       r.fulfill({ json: k ? [{ display_name: `${k}, ${places[k][0]}`, lat: places[k][1], lon: places[k][2], address: { city: places[k][0] } }] : [] }); });
     await page.goto(url + "/");
+    await newTrip(page);
     const add = async (name, address) => { await page.fill("#name", name); await page.press("#name", "Escape"); await page.fill("#address", address); await page.click("#addBtn");
       await page.waitForFunction((n) => document.querySelector("#msg").textContent.includes(`Added "${n}"`), name); };
     for (const k of Object.keys(places)) await add("Stop " + k, k);

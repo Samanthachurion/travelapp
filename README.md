@@ -8,7 +8,20 @@ A simple trip planner for anywhere in the world, using Google Maps.
    easy order (each next stop is the closest one left).
 3. Click **Open in Google Maps** next to a city to get walking directions for that day.
 
-Stops are saved in your browser.
+## My trips
+
+The site opens on **My trips**: one card per trip, most recently changed first. Each card shows the trip's cities
+in the same colors as the map, how many stops and cities it has, and which cities come first.
+
+- **New trip** (or **Create your first trip** the first time) asks only for a name, then opens the planner for it.
+- Tap a card to open that trip. **My trips** at the top-left (or the browser's Back button) returns to the list.
+  Each trip has its own address, `index.html?trip=<id>`, so reload, Back, Forward and bookmarks work on the same device.
+- The **⋯** button on a card (or **Edit trip** inside a trip) renames it or deletes it. Deleting a trip with stops
+  asks first and can't be undone; deleting an empty trip is undone with the **Undo** button for 15 seconds.
+- If you already had stops saved before trips existed, they become one trip named after your cities
+  (for example "Trip to Roma and 6 more"), with a note on the list. The old saved list is kept as a safety copy.
+- Trips are saved in your browser on this device only. A link to a trip doesn't open it on another device.
+- The map (Google Maps) loads only when you open a trip, not on the list.
 
 ## Import a Google Maps list
 

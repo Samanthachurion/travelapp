@@ -1,7 +1,7 @@
 // Serves the real app with the CSP from 02-_headers and checks: the app works (search, add, stubbed Google
 // map) with no CSP violations, and an injected inline script IS blocked.
 import { readFileSync } from "node:fs";
-import { serve, playwright, ok, done } from "../../_tools/app.mjs";
+import { serve, playwright, newTrip, ok, done } from "../../_tools/app.mjs";
 const text = readFileSync(new URL("./02-_headers", import.meta.url), "utf8");
 const headers = Object.fromEntries(text.split("\n").filter((l) => /^\s+\S+: /.test(l)).map((l) => { const i = l.indexOf(": "); return [l.slice(0, i).trim(), l.slice(i + 2).trim()]; }));
 ok(headers["Content-Security-Policy"]?.includes("frame-ancestors 'none'"), "parsed the CSP from the _headers file");
@@ -23,6 +23,7 @@ await page.route("**maps.googleapis.com/**", (r) => r.fulfill({ contentType: "te
   initMap();` }));
 await page.route("**photon.komoot.io/**", (r) => r.fulfill({ json: { features: [] } }));
 await page.goto(url + "/");
+await newTrip(page);
 await page.waitForFunction(() => document.querySelector("#mapNote").hidden);
 await page.fill("#name", "<img src=x onerror=alert(1)>"); await page.press("#name", "Escape");
 await page.fill("#address", "trevi"); await page.click("#addBtn");

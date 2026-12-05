@@ -40,6 +40,14 @@ export function serve({ headers = {}, overrides = {} } = {}) {
   });
 }
 
+// The app opens on "My trips". Makes a trip through the screen (like a visitor) and waits for its planner.
+export async function newTrip(page, name = "Test trip") {
+  await page.locator("#createFirstBtn:visible, #newTripBtn:visible").first().click();
+  await page.fill("#tripNameInput", name);
+  await page.press("#tripNameInput", "Enter");
+  await page.waitForSelector("#plannerView:not([hidden])");
+}
+
 let failed = 0;
 export const ok = (cond, label) => { console.log((cond ? "PASS " : "FAIL ") + label); if (!cond) { failed++; process.exitCode = 1; } };
 export const done = () => console.log(failed ? `${failed} check(s) failed` : "all checks passed");

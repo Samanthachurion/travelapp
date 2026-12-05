@@ -1,6 +1,6 @@
 // List import end to end (no key): paste a copied Google Maps list, check places are added with notes,
 // not-found places are listed, and importing again adds no duplicates.
-import { serve, playwright, ok, done } from "../../_tools/app.mjs";
+import { serve, playwright, newTrip, ok, done } from "../../_tools/app.mjs";
 const LIST = `Trevi Fountain\n4.7(532,245)\nFountain\n\n\nNote\n\n\nUffizi Galleries\n4.7(96,134)\nArt museum\nBook the 8:15 slot\n\n\nDavid\n4.8(22,909)\nSculpture\n\n\nNote\n`;
 const known = { "trevi fountain": ["Roma", 41.9009, 12.4833], "uffizi galleries": ["Firenze", 43.7678, 11.2553] };
 const { server, url } = await serve();
@@ -12,6 +12,7 @@ await page.route("**photon.komoot.io/**", (r) => { const q = new URL(r.request()
   const [c, lat, lon] = known[k]; r.fulfill({ json: { features: [{ properties: { countrycode: "IT", name: k, city: c, type: "house" }, geometry: { coordinates: [lon, lat] } }] } }); });
 await page.route("**nominatim**", (r) => r.fulfill({ json: [] }));
 await page.goto(url + "/");
+await newTrip(page);
 await page.click("#importBox summary");
 const run = async () => { await page.fill("#importText", LIST); await page.click("#importBtn");
   await page.waitForFunction(() => /^Added/.test(document.querySelector("#importMsg").textContent) && !document.querySelector("#importBtn").disabled, null, { timeout: 30000 }); };

@@ -16,15 +16,10 @@
 //   Store.loadTripsNotice() / Store.saveTripsNotice(seen), Store.onTripsChanged(fn), Store.newId()
 // reason: "full" (storage full), "unavailable" (blocked or private mode), "newer" (trip made by newer code,
 // read-only), "unreadable" (migrate only: the old list can't be parsed), "bad" (a trip without a valid id).
-//
-// TEMPORARY, until app.js switches to trips: Store.loadStops() and the one-argument Store.saveStops(stopsArray)
-// still read and write the single list in "italy-itinerary-stops" and return true/false as before.
-// saveStops tells the two apart by its first argument (an array = the old call). Remove both old forms,
-// and the array branch, in the change that switches app.js over (data-model.md 3.1).
 
 const Store = (() => {
   const KEYS = Object.freeze({
-    // Layout 1 (before "My trips"): one list. Read only by migrate() once app.js has switched; never deleted,
+    // Layout 1 (before "My trips"): one list. Read only by migrate(); never written or deleted,
     // so a rollback still finds it.
     stops: "italy-itinerary-stops",          // array of { id, name, note, address, formatted, city, lat, lng, added }
     googleKey: "italy-itinerary-gmaps-key",  // the Google Maps key typed into the app
@@ -121,9 +116,8 @@ const Store = (() => {
     return write(tripKey(trip.id), { ...base, ...patch, v: VERSION, updated: Date.now() });
   }
 
-  // saveStops(trip, stops) saves a trip's stops. saveStops(stopsArray) is the old single-list call (TEMPORARY).
+  // saveStops(trip, stops) saves a trip's stops.
   function saveStops(trip, stops) {
-    if (Array.isArray(trip)) return saveOldList(trip);
     return putTrip(trip, { stops: Array.isArray(stops) ? stops : [] });
   }
 
@@ -205,21 +199,6 @@ const Store = (() => {
     return { ok: true, ran: true, made };
   }
 
-  // ---- the old single list (TEMPORARY, see the top of this file) ----
-
-  // Unreadable or wrong-shaped data gives an empty list instead of a crash; the saved text is left alone.
-  function loadStops() {
-    try {
-      const data = JSON.parse(localStorage.getItem(KEYS.stops));
-      return Array.isArray(data) ? data : [];
-    } catch { return []; }
-  }
-
-  // Returns false if the browser refused (storage full or blocked); the list stays in memory.
-  function saveOldList(stops) {
-    try { localStorage.setItem(KEYS.stops, JSON.stringify(stops)); return true; } catch { return false; }
-  }
-
   // ---- Google key and flags ----
 
   function loadGoogleKey() {
@@ -256,6 +235,6 @@ const Store = (() => {
   return { KEYS, newId,
     migrate, listTrips, loadTrip, createTrip, saveStops, updateTrip, deleteTrip, restoreTrip,
     loadTripsNotice, saveTripsNotice, onTripsChanged,
-    loadStops, loadGoogleKey, saveGoogleKey,
+    loadGoogleKey, saveGoogleKey,
     loadVoiceOn, saveVoiceOn, loadVoiceName, saveVoiceName, loadMicOk, saveMicOk };
 })();

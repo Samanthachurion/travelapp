@@ -1,6 +1,6 @@
 // Proves the example service worker works with the real app: register it, add a stop, go offline,
 // reload, and check the saved trip still shows. Google/Photon/Nominatim are stubbed or unused.
-import { serve, playwright, ok, done } from "../../_tools/app.mjs";
+import { serve, playwright, newTrip, ok, done } from "../../_tools/app.mjs";
 const swPath = new URL("./02-sw.js", import.meta.url).pathname;
 const { server, url } = await serve({ overrides: { "/sw.js": swPath } });
 const browser = await playwright().chromium.launch();
@@ -15,13 +15,16 @@ await page.evaluate(async () => {
   if (!navigator.serviceWorker.controller) await new Promise((r) => navigator.serviceWorker.addEventListener("controllerchange", r));
 });
 ok(true, "service worker installed and controls the page");
+await newTrip(page, "Rome");
 await page.fill("#name", "Trevi"); await page.press("#name", "Escape");
 await page.fill("#address", "Piazza di Trevi"); await page.click("#addBtn");
 await page.waitForFunction(() => document.querySelector("#msg").textContent.includes("Added"));
 await context.setOffline(true);
 await page.reload();
-ok((await page.textContent("#summary")) === "1 stop in 1 city", "offline reload still shows the saved trip");
+ok((await page.textContent("#summary")) === "1 stop in 1 city", "offline reload of ?trip= still shows the saved trip");
 ok(await page.isVisible("#add"), "the app shell (form) loads from the cache");
+await page.click(".tripBack");
+ok((await page.textContent(".tripLink")) === "Rome" && (await page.textContent(".tripCounts")) === "1 stop · 1 city", "offline, the trips list shows the saved trip");
 const cached = await page.evaluate(async () => (await (await caches.open("itinerary-shell-v1")).keys()).map((r) => new URL(r.url).pathname));
 ok(cached.every((p) => !p.includes("googleapis")), "nothing from outside services was cached: " + cached.join(" "));
 await browser.close(); server.close(); done();

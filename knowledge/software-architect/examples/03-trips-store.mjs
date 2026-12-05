@@ -181,11 +181,10 @@ const allRemoved = [];
   ok(S.loadTripsNotice() === false && S.saveTripsNotice(true) && S.loadTripsNotice() === true, "notice flag: off until Got it, then on");
   ok(/^[a-z0-9-]{1,40}$/.test(S.newId()) && S.newId() !== S.newId() && a.id !== b.id, "newId: valid trip id, different each time"); }
 
-// 15. The old single-list API still works until app.js switches (TEMPORARY).
+// 15. The Google key and the voice flags are unchanged by the trips layout.
 { const ls = seed({ [STOPS]: [colosseo] }); const S = tab(ls);
-  ok(S.loadStops().length === 1 && S.saveStops([colosseo, trevi]) === true && JSON.parse(ls.m.get(STOPS)).length === 2, "old API: loadStops and saveStops(array) use the single list");
-  ok(S.saveGoogleKey(" k ") && S.loadGoogleKey() === "k" && S.saveVoiceOn(true) && S.loadVoiceOn() && S.saveMicOk(true) && S.loadMicOk(), "old API: Google key and voice flags unchanged");
-  ls.limit = 0; ok(S.saveStops([colosseo]) === false, "old API: a full storage still returns false"); }
+  ok(S.saveGoogleKey(" k ") && S.loadGoogleKey() === "k" && S.saveVoiceOn(true) && S.loadVoiceOn() && S.saveMicOk(true) && S.loadMicOk(), "Google key and voice flags work as before");
+  ok(S.loadStops === undefined && Object.keys(S).every((k) => k !== "saveOldList"), "the old single-list API (loadStops, saveStops(array)) is gone"); }
 
 // 16. An old tab after the deploy keeps writing the single list: not shown in trips, never destroyed.
 { const ls = seed({ [STOPS]: [colosseo] }); const S = tab(ls); S.migrate({ nameFor });

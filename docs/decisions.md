@@ -328,3 +328,19 @@ See `docs/personalization.md` for all of the user's preferences.
 - **Decision (owner):** a stop can be pinned to a day and a time (a client meeting, a booked ticket, a tour).
   Pinned stops never move when the app plans or re-plans days; other stops are planned around them.
 - **Why:** Dani's client visits and timed tickets (Vatican Museums, Ghibli Museum) have fixed times.
+
+## 2026-12-05: My trips (Phase 0) is built: a list of trips, one planner per trip
+
+- **Decision (built, design in `docs/design/trips-and-days/`):** `index.html` has two views. `index.html` is **My trips**
+  (a card per trip, newest change first); `index.html?trip=<id>` is the planner for that trip. Navigation uses
+  `pushState`/`popstate` and real links, so Back, Forward, reload and bookmarks work. A query, not a hash: the hash
+  stays free for sign-in callbacks and a future share link, and other query parameters are kept.
+- **Opens on the list**, even with one trip (predictable, one tap away). An unknown or deleted id shows "We can't find that trip".
+- **Delete:** a trip with stops asks first and can't be undone (no "Recently deleted" for now); an empty trip is
+  deleted at once with a 15-second Undo. Rename and delete live in one sheet.
+- **Google Maps loads lazily:** only when a trip is opened, once per page load. The list never makes a Maps request.
+- **Old saved stops** become one trip named from the cities, with a one-time notice. `italy-itinerary-stops` is never
+  deleted (safety copy). A trip written by newer code opens read-only ("made with a newer version").
+- **Everything about trips is on this device.** A `?trip=` link doesn't work on another device.
+- Tests: `knowledge/qa-engineer/examples/10-my-trips.mjs`; the other browser examples now open a trip first
+  (`newTrip()` in `knowledge/_tools/app.mjs`).

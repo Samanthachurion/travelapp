@@ -113,7 +113,7 @@ await section("1", async () => {
   for (const p of PAGES) {
     const { context, page, log } = await newPage();
     await page.goto(url + p); await settled(page);
-    ok(await page.locator("h1").count() === 1, `${p}: exactly one h1 ("${await page.locator("h1").first().textContent()}")`);
+    ok(await page.locator("h1:visible").count() === 1, `${p}: exactly one visible h1 ("${await page.locator("h1:visible").first().textContent()}")`);
     const link = page.locator(".foot .footLinks a[href$='agents.html']");
     ok(await link.count() === 1 && await link.isVisible() && (await link.textContent()).trim() === "Agent team", `${p}: the footer has an "Agent team" link for everyone`);
     const gh = page.locator(".foot .footLinks a[href^='https://github.com/Samanthachurion/travelapp']");

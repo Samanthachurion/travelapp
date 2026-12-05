@@ -14,7 +14,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import http from "node:http";
 import { startStubs, serveConsole } from "../../_tools/console-stubs.mjs";
-import { playwright, ok, done, ROOT } from "../../_tools/app.mjs";
+import { playwright, newTrip, ok, done, ROOT } from "../../_tools/app.mjs";
 
 const headersText = readFileSync(ROOT + "_headers", "utf8");
 const tomlText = readFileSync(ROOT + "netlify.toml", "utf8");
@@ -185,6 +185,7 @@ async function runMode(mode) {
   {
     const { page, errors } = await newPage(browser, { config: configOff, mapKey: true });
     await page.goto(url + "/");
+    await newTrip(page);
     await page.waitForFunction(() => document.querySelector("#mapNote").hidden, null, { timeout: 15000 });
     await page.fill("#name", "<img src=x onerror=alert(1)>"); await page.press("#name", "Escape");
     await page.fill("#address", "trevi"); await page.click("#addBtn");

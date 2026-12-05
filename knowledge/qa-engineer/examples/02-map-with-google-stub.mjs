@@ -1,6 +1,6 @@
 // With a (fake) Google key: a stand-in google.maps records what the app draws. Checks numbered markers in
 // trip order, one route line per city with 2+ stops, and that removing a stop removes its marker.
-import { serve, playwright, ok, done } from "../../_tools/app.mjs";
+import { serve, playwright, newTrip, ok, done } from "../../_tools/app.mjs";
 const P = { colosseo: ["Roma", 41.8902, 12.4922], trevi: ["Roma", 41.9009, 12.4833], duomo: ["Firenze", 43.7731, 11.256] };
 const fakeGoogle = `
 window.__drawn = { markers: [], lines: [] };
@@ -25,6 +25,7 @@ await page.route("**maps.googleapis.com/**", (r) => r.fulfill({ contentType: "te
 await page.route("**photon.komoot.io/**", (r) => r.fulfill({ json: { features: [] } }));
 await page.route("**nominatim**", (r) => r.abort());   // must not be needed when Google works
 await page.goto(url + "/");
+await newTrip(page);
 await page.waitForFunction(() => window.__drawn && document.querySelector("#mapNote").hidden);
 ok(true, "map loads with the key and the note hides");
 for (const [n, a] of [["Colosseum", "colosseo"], ["Duomo", "duomo"], ["Trevi", "trevi"]]) {

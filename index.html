@@ -9,10 +9,7 @@
 <body>
   <header class="top">
     <div class="flag" aria-hidden="true">🌍</div>
-    <div>
-      <h1>My Trip Itinerary</h1>
-      <p class="sub">Add a place and its address. Stops are grouped by city and put in an easy walking order.</p>
-    </div>
+    <div><a class="brand" href="index.html">My Trip Itinerary</a></div>
     <nav class="topNav" aria-label="Pages">
       <a href="how-it-works.html" data-i18n="navHowItWorks">How it works</a>
       <a href="resources.html" data-i18n="navResources">Resources</a>
@@ -29,7 +26,7 @@
     </div>
 
     <div data-view="signIn signUp">
-      <p class="muted">Signing in is optional. Your trip stays saved on this device either way.</p>
+      <p class="muted" data-i18n="authStaysSaved">Signing in is optional. Your trips stay saved on this device either way.</p>
       <button type="button" id="googleBtn" class="googleBtn">Continue with Google</button>
       <p class="or"><span>or use your email</span></p>
     </div>
@@ -54,10 +51,46 @@
 
     <div data-view="account">
       <p class="who"><span id="authName"></span> <strong id="authWho"></strong> <span id="authBadge" class="badge" hidden>Admin</span></p>
-      <p class="muted">Your trip is saved on this device. Signing in doesn't copy it anywhere yet.</p>
+      <p class="muted" data-i18n="authSavedHere">Your trips are saved on this device. Signing in doesn't copy them anywhere yet.</p>
       <button type="button" id="signOutBtn" class="wide secondary">Sign out</button>
     </div>
   </dialog>
+
+  <!-- Messages for screen readers when the planner (and its own status line) isn't on screen -->
+  <p id="pageStatus" class="sr" role="status" aria-live="polite"></p>
+  <!-- Notices: trips saved from the old list, couldn't save, couldn't read, newer version -->
+  <div id="pageNotice" class="pageNotice" hidden></div>
+
+  <!-- My trips: the list of trips -->
+  <main id="tripsView" class="tripsPage" hidden>
+    <div class="tripsHead">
+      <h1 id="tripsTitle" tabindex="-1" data-i18n="tripsTitle">My trips</h1>
+      <button type="button" id="newTripBtn" class="btnPrimary" data-i18n="tripsNew">New trip</button>
+    </div>
+    <ul id="tripList" class="tripList"></ul>
+    <section id="tripsEmpty" class="tripState" hidden>
+      <h2 data-i18n="tripsEmptyTitle">No trips yet</h2>
+      <p data-i18n="tripsEmpty">Make a trip for each plan: your own getaway, a client visit, a team retreat.</p>
+      <button type="button" id="createFirstBtn" class="btnPrimary" data-i18n="tripsCreateFirst">Create your first trip</button>
+    </section>
+  </main>
+
+  <main id="tripNotFound" class="tripState" hidden>
+    <h1 tabindex="-1" data-i18n="tripNotFoundTitle">We can't find that trip</h1>
+    <p data-i18n="tripNotFound">It may have been deleted, or the link came from another device. Trips are saved on the device where you made them.</p>
+    <a class="btnPrimary" href="index.html" data-i18n="tripGoToList">Go to My trips</a>
+  </main>
+
+  <!-- The planner for one trip -->
+  <div id="plannerView" class="plannerView" hidden>
+  <div class="tripBar">
+    <a class="tripBack" href="index.html" data-i18n="tripBack" data-i18n-attr="aria-label" aria-label="Back to My trips"><span data-i18n="tripBack">My trips</span></a>
+    <div class="tripBarRow">
+      <h1 id="tripName" tabindex="-1"></h1>
+      <button type="button" id="editTripBtn" class="tripEditBtn" data-i18n="tripEditTitle">Edit trip</button>
+    </div>
+    <p id="summary" class="muted"></p>
+  </div>
 
   <main class="layout">
     <section class="panel">
@@ -98,7 +131,6 @@
           <h2>2. Your trip</h2>
           <button id="clear" class="link" type="button">Clear all</button>
         </div>
-        <p id="summary" class="muted"></p>
         <div id="groups"></div>
       </div>
 
@@ -117,6 +149,42 @@
       <div id="mapNote" class="mapNote">Add a Google Maps key (below the list) to see your stops on the map.</div>
     </section>
   </main>
+  </div>
+
+  <!-- Create / rename a trip -->
+  <dialog id="tripDialog" class="sheet" aria-labelledby="tripDialogTitle">
+    <div class="sheetHead"><h2 id="tripDialogTitle">New trip</h2></div>
+    <form id="tripForm" class="tripForm" novalidate>
+      <label for="tripNameInput" data-i18n="tripNameLabel">Trip name</label>
+      <input id="tripNameInput" type="text" maxlength="60" autocomplete="off" enterkeyhint="done"
+             placeholder="e.g. Mexico City, March" data-i18n="tripNamePlaceholder" data-i18n-attr="placeholder" aria-describedby="tripNameErr" />
+      <p id="tripNameErr" class="fieldErr" role="alert" hidden></p>
+      <div class="sheetActions">
+        <button type="button" id="tripCancel" class="secondary" data-i18n="tripCancel">Cancel</button>
+        <button type="submit" id="tripSubmit">Create trip</button>
+      </div>
+      <div id="tripDeleteRow" class="sheetDanger" hidden>
+        <button type="button" id="tripDeleteBtn" class="danger" data-i18n="tripDelete">Delete trip</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Delete a trip that has stops -->
+  <dialog id="tripAlert" class="sheet alert" role="alertdialog" aria-labelledby="tripAlertTitle" aria-describedby="tripAlertBody">
+    <h2 id="tripAlertTitle"></h2>
+    <p id="tripAlertBody"></p>
+    <div class="sheetActions">
+      <button type="button" id="tripAlertCancel" class="secondary" autofocus data-i18n="tripCancel">Cancel</button>
+      <button type="button" id="tripAlertDelete" class="btnDanger" data-i18n="tripDeleteConfirm">Delete</button>
+    </div>
+  </dialog>
+
+  <!-- Undo after deleting an empty trip -->
+  <div id="tripToast" class="toast" hidden>
+    <p id="tripToastText"></p>
+    <button type="button" id="tripToastUndo" data-i18n="tripUndo">Undo</button>
+  </div>
+
   <footer class="foot">
     <p data-i18n="footerDisclaimer">General information, not legal or travel-booking advice. Always check opening hours and tickets on official sites.</p>
     <p class="footLinks"><a href="resources.html" data-i18n="navResources">Resources</a> · <a href="how-it-works.html" data-i18n="navHowItWorks">How it works</a> · <a href="agents.html" data-i18n="footerAgents">Agent team</a> · <a href="https://github.com/Samanthachurion/travelapp" target="_blank" rel="noopener noreferrer" aria-label="Source code on GitHub (opens in a new tab)" data-i18n="footerSourceLabel" data-i18n-attr="aria-label"><span data-i18n="footerSource">Source code on GitHub</span> ↗</a></p>
