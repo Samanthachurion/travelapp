@@ -318,4 +318,13 @@ See `docs/personalization.md` for all of the user's preferences.
   Places (New) when the traveler plans days, and kept in memory, never saved (Places policies, checked
   2026-12-05; see `docs/design/trips-and-days/places-and-maps.md`). Stops found through the free OpenStreetMap
   searches use OSM opening hours when present, and show "Hours unknown" otherwise.
-- **Still open:** a cap on hour lookups per trip, to keep the Google bill small.
+- **Cost guard (recommended, owner unsure 2026-12-05):** hours are looked up only when the traveler taps
+  "Plan my days", at most once per stop per planning session, and at most 60 stops per trip per session. The
+  real safety net is in Google Cloud: a budget alert and a daily request quota on Places API (New) for the
+  site's key, so a mistake can never run up a bill. Revisit with real usage numbers.
+
+## 2026-12-05: A stop can have a fixed time
+
+- **Decision (owner):** a stop can be pinned to a day and a time (a client meeting, a booked ticket, a tour).
+  Pinned stops never move when the app plans or re-plans days; other stops are planned around them.
+- **Why:** Dani's client visits and timed tickets (Vatican Museums, Ghibli Museum) have fixed times.
