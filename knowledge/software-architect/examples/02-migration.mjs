@@ -1,6 +1,8 @@
-// A safe migration: read the old shape, convert, write the new key, and only then remove the old key.
+// HISTORICAL example of a safe migration: read the old shape, convert, write the new key, and keep the old key.
 // Example case: stops saved by the reverted "My trips" feature under "italy-itinerary-trips"
-// are merged back into "italy-itinerary-stops" without duplicates or data loss.
+// are merged into a list without duplicates or data loss. The real migration now lives in store.js
+// (Store.migrate, tested in 03-trips-store.mjs). Rule from data-model.md: italy-itinerary-stops and
+// italy-itinerary-trips are never deleted, so a rollback or a later fix can still read them.
 import { ok, done } from "../../_tools/app.mjs";
 
 function migrate(storage) {
@@ -16,18 +18,19 @@ function migrate(storage) {
     if (!seen.has(key)) { seen.add(key); stops.push(s); }
   }
   try { storage.setItem(NEW, JSON.stringify(stops)); } catch { return "could not write; old data kept"; }
-  storage.removeItem(OLD);               // only after the new data is safely written
+  // The old key is kept on purpose (never removeItem it); duplicates are skipped, so a rerun is harmless.
   return `migrated, ${stops.length} stops`;
 }
 
 const store = new Map();
-const storage = { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, v), removeItem: (k) => store.delete(k) };
+const removed = [];
+const storage = { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, v), removeItem: (k) => { removed.push(k); store.delete(k); } };
 const colosseo = { name: "Colosseum", city: "Roma", lat: 41.8902, lng: 12.4922 };
 const rialto = { name: "Ponte di Rialto", city: "Venezia", lat: 45.438, lng: 12.3359 };
 store.set("italy-itinerary-stops", JSON.stringify([colosseo]));
 store.set("italy-itinerary-trips", JSON.stringify([{ name: "Summer", stops: [colosseo, rialto] }]));
 ok(migrate(storage) === "migrated, 2 stops", "merges trip stops without duplicating the Colosseum");
-ok(!store.has("italy-itinerary-trips"), "old key removed after a successful write");
-ok(migrate(storage) === "nothing to migrate", "running again is harmless");
+ok(store.has("italy-itinerary-trips") && removed.length === 0, "old key kept after a successful write");
+ok(migrate(storage) === "migrated, 2 stops", "running again is harmless (no duplicates)");
 store.set("italy-itinerary-trips", "{broken"); ok(migrate(storage).includes("left untouched") && store.has("italy-itinerary-trips"), "unreadable old data is never deleted");
 done();

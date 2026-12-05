@@ -1,6 +1,6 @@
 # My trips: data model, migration and Store API
 
-Vittorio (`software-architect`), 2026-12-05. Status: **design, not built**.
+Vittorio (`software-architect`), 2026-12-05. Status: **Store layer built** (2026-12-05, `store.js`); UI not yet switched over.
 
 This covers Phase 0 of `docs/ideas.md` ("My trips") and leaves room for Phase 1 (dates, days, hotels,
 opening hours, neighborhoods). It goes with `ux.md` (Wren) and `places-and-maps.md` (Marco) in this folder,
@@ -149,11 +149,14 @@ These functions are added to `store.js`. They are plain functions that never thr
 | `Store.onTripsChanged(fn)` | callback | none | Wraps the `storage` event, which fires only in **other** tabs. Calls `fn({ id, deleted })` for a trip key, or `fn({ id: null })` when storage was cleared. |
 | `Store.newId()` | none | id string | none |
 
-`reason` is `"full"` (QuotaExceededError), `"unavailable"` (private mode or blocked), `"newer"` (4.3) or
-`"unreadable"` (migration only). `app.js` turns it into one message with `t()`.
+`reason` is `"full"` (QuotaExceededError), `"unavailable"` (private mode or blocked), `"newer"` (4.3),
+`"unreadable"` (migration only) or `"bad"` (a trip object without a valid id; a programming error, never
+expected in use). `app.js` turns it into one message with `t()`; `"bad"` can share the "can't save" message.
 
-**Removed:** `Store.loadStops()` and `Store.saveStops(stops)` with one argument. Only `app.js` calls them
-today. `KEYS.stops` and `KEYS.oldTrips` stay, read only by `migrate()`.
+**Removed when app.js switches:** `Store.loadStops()` and `Store.saveStops(stops)` with one argument (an
+array). Built 2026-12-05, they still work so today's `app.js` keeps running; `saveStops` tells the two calls
+apart by its first argument. The change that switches `app.js` to trips removes them. `KEYS.stops` and
+`KEYS.oldTrips` stay, read only by `migrate()`. Tested in `knowledge/software-architect/examples/03-trips-store.mjs`.
 
 ### 3.2 What changes in app.js (shape only)
 
