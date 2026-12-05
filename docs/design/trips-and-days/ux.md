@@ -1,0 +1,462 @@
+# My trips and day-by-day plans: UX design
+
+By Wren. Date: 2026-12-05. Sources: `docs/ideas.md`, `docs/personalization.md`, `docs/decisions.md`, `index.html`,
+`app.js`, `i18n.js`, `store.js`, and `knowledge/ux-designer-apple-hig/`.
+
+Who and when: Dani (or any traveler) has several trips: her own, a client visit, a team retreat. On the train or
+in a hotel lobby she wants the right trip in one tap. Everything below serves that.
+
+Part A is concrete and ready to build. Part B is a plan to estimate from; nothing in it is built yet.
+
+---
+
+## Part A: My trips (Phase 0)
+
+### A1. The flow, step by step
+
+**First visit (nothing saved)**
+1. Opens the site. Sees **My trips** with an empty state and one button, **Create your first trip**.
+2. Taps it. A sheet asks only for **Trip name**. She types "Mexico City, March" and taps **Create trip**.
+3. The planner opens for that trip, empty, with the cursor in **Place name**. Status line: Created "Mexico City, March". Add your first place.
+
+**Returning visitor with stops already saved (before this change)**
+1. Opens the site. Sees **My trips** with one card, named after her cities (A4). A notice above the cards says what happened.
+2. Taps the card. The planner opens with all her stops, exactly as before.
+
+**Returning visitor with trips**
+1. Opens the site, sees her trips, most recently changed first.
+2. Taps a card. Planner opens for that trip. **My trips** at the top-left takes her back.
+
+**Create more:** **New trip** (top right of the list) opens the same sheet, then opens the new trip.
+**Rename:** the card's edit button (or **Edit trip** in the planner) opens the sheet with the name filled in. **Save**.
+**Delete:** inside that sheet, **Delete trip** (red text, bottom). Rules in A5.
+
+### A2. Page layout
+
+One page, `index.html`, two views. Only one shows at a time.
+
+**Site header** (as today): brand, nav (How it works, Resources, Agents), Sign in. Change: the brand text stops
+being the `h1` and becomes a link to the trips list (`<a href="index.html">`), so each view has exactly one `h1`.
+The long subtitle ("Add a place and its address...") moves into the empty trip state (A6).
+
+**Trips list view**
+
+```
+Phone (one column, 16px side margins)         Desktop (>= 820px, content max ~960px, centered)
+
+[ site header ]                               [ site header ]
+My trips                    [ + New trip ]    My trips                          [ + New trip ]
+(notice, if migrated)                         (notice, if migrated)
++---------------------------------+           +----------------+ +----------------+ +--------------+
+| ▮▮▮▮▮▮  (cover strip)           |           | cover strip    | | cover strip    | | cover strip  |
+| Mexico City, March          [⋯] |           | Mexico City..[⋯]| | Nashville..[⋯] | | Client visit |
+| 12 stops · 3 cities             |           | 12 stops·3 cit | | 4 stops·1 city | | No stops yet |
+| Ciudad de México, Coyoacán +1   |           | CDMX, Coyoac+1 | | Nashville      | |              |
++---------------------------------+           +----------------+ +----------------+ +--------------+
++---------------------------------+           grid: repeat(auto-fill, minmax(260px, 1fr)), 16px gap
+| ...                             |
++---------------------------------+
+[ footer ]
+```
+
+- The list is a `<ul>` of cards. The **trip name is the link** (`<a href="?trip=ID">`), and its tap area
+  stretches over the whole card (a `::after` overlay). The edit button sits above the overlay.
+- Tab order per card: trip link, then edit button. One tab stop to open, one to edit.
+- New trip is the single primary action. On phones it is at least 44 px high, in the title row.
+- Names wrap (`overflow-wrap: anywhere`), never clip, never cause horizontal scroll at 320 px or 200% text.
+
+**Trip card content (top to bottom)**
+
+| Row | Shows | Notes |
+|---|---|---|
+| Cover | A strip of the trip's city colors (the same colors as the map markers), one block per city, up to 8 | No images, no Maps request, works offline. An empty trip gets a neutral strip. Sable styles it. |
+| Name | Trip name, `h2` | Wraps to as many lines as needed |
+| Dates | "Mar 10-16, 2027", only when the trip has dates | Phase 0 has no dates: the row is absent. Built with `Intl.DateTimeFormat` in the app language. |
+| Counts | "12 stops · 3 cities" or "No stops yet" | Plural-aware, both languages |
+| Cities | "Roma, Firenze, Pisa +4 more" (first 3 in travel order) | Hidden for an empty trip |
+| Edit button | "⋯" icon, 44x44, `aria-label` "Edit Mexico City, March" | Icon is a line icon, not an emoji |
+
+The color strip carries no information that isn't also in the text (cities line), so it is decoration
+(`aria-hidden`).
+
+**Sort order:** most recently changed first (a change is a new or removed stop, or a rename). A new trip is first.
+Phase 1 changes this to Upcoming, then Undated, then Past (B1).
+
+**Planner view** (today's screen, plus a trip bar under the site header)
+
+```
+[ site header ]
+‹ My trips                                   (link, left, 44px high)
+Mexico City, March                [ Edit trip ]   (h1; button is text, not icon only)
+12 stops in 3 cities                         (today's #summary, moved up)
+[ 1. Add a stop ] [ Import a Google Maps list ] [ 2. Your trip ] [ Google Maps key ]   (as today)
+[ map ]
+```
+
+- `‹ My trips` is a real link to `index.html` (no query). It is the first thing after the site header, so it is
+  the first tab stop in the page content. Its accessible name is "Back to My trips".
+- The trip name is the `h1`. `document.title` becomes "Mexico City, March · Trip Itinerary".
+- The browser's Back button also returns to the list (A3).
+- The rest of the planner is unchanged: same cards, same order, same map. Only the stops of this trip show.
+- "Clear all" now clears this trip's stops only. Its confirmation text is unchanged ("Remove all stops from your itinerary?")
+  and does not need the trip name, because the trip name is the page title.
+
+### A3. URL shape and history
+
+| URL | View |
+|---|---|
+| `index.html` (and `/`) | My trips |
+| `index.html?trip=<id>` | Planner for that trip |
+| `index.html?trip=<unknown>` | "We can't find that trip" state (A6) with a link to My trips |
+
+Why a query and not a hash: the hash is likely needed by Supabase sign-in callbacks and by the future
+"link to a copy" share link (a hash carries the whole trip). A query keeps both free. It also works with
+`python3 -m http.server` and Netlify with no redirect rules.
+
+Behavior (for Nico/Vittorio to build):
+- One router function reads `location.search` and shows one view. It runs on load and on `popstate`.
+- Opening a card or **My trips** uses `history.pushState` (no reload). Create uses `pushState` to the new trip.
+  Rename and delete use `replaceState` when they change the current URL. Back and Forward then work, and a
+  bookmark of `?trip=<id>` opens that trip on the same device.
+- The links are real `href`s, so middle-click, "Open in new tab" and no-JS fallbacks work.
+- Keep any other query parameters (sign-in callbacks) when the app rewrites the URL. **Livia: please confirm**
+  `auth.js` only strips its own parameters.
+- Trip ids are the opaque random ids the app makes (like stop ids). A trip id is not a secret, and the link only
+  works on the device where the trip is saved. Wording in A6 says so.
+- Focus on navigation: after a route change, move focus to the new view's `h1` (`tabindex="-1"`) and update
+  `document.title`. When returning to the list, move focus to the card just left (if it still exists).
+
+**Performance and cost:** load the Google Maps script only when the planner view opens, not on the list.
+The list needs no map, loads faster, and avoids a billed map load. (Marco: confirm the map and markers reset
+cleanly when switching from one trip to another without a reload.)
+
+### A4. People who already have stops saved
+
+On first load of the new version, if there are saved stops and no trips yet:
+1. Make one trip from them. Keep the stops and their ids as they are.
+2. Name it from the cities, in the language of the app at that moment, and store it as plain text:
+   - One city: "Trip to Roma" / "Viaje a Roma"
+   - Two or more: "Trip to Roma and 6 more" / "Viaje a Roma y 6 más" (first city in today's travel order)
+   - No cities known: "My first trip" / "Mi primer viaje"
+3. Show a notice above the cards on the list, with a **Got it** button: `We saved your 59 stops as "Trip to Roma and 6 more". Rename it any time.`
+   It shows once (remember the dismissal), and it is `role="status"`-friendly plain text, not a modal.
+4. Never delete the old saved stops (key `italy-itinerary-stops`). Leave them in place as a safety copy so a
+   revert of this feature loses nothing. The keys keep their `italy-itinerary-` prefix (decision 2026-12-04).
+5. The older key `italy-itinerary-trips` was left by a reverted "My trips" attempt. Its shape is unknown. Do not
+   read it as trips without checking, do not overwrite it, do not delete it. **Vittorio decides** (see Questions).
+6. People with no saved stops and no trips are first-time visitors (A1).
+
+### A5. Create, rename, delete
+
+All three use one `<dialog class="sheet">` (the app already uses this for sign-in), opened with `showModal()`.
+That gives the focus trap and Esc to close for free; focus returns to the button that opened it.
+
+**Create sheet:** title **New trip**. Field **Trip name** (placeholder "e.g. Mexico City, March", max 60 characters,
+`autocomplete="off"`, 16px text, `enterkeyhint="done"`). Buttons: **Create trip** (primary), **Cancel**.
+Enter in the field submits. Empty or spaces only: inline error under the field, `role="alert"`, "Give your trip a
+name.", focus stays in the field. Two trips may share a name; we don't block it.
+
+**Edit sheet:** title **Edit trip**, same field filled in, buttons **Save**, **Cancel**. At the bottom, separated,
+a destructive text button **Delete trip**. (Phase 1 adds the two date fields here.) After save, status "Renamed to
+"X"." in the page's `role="status"`.
+
+**Delete:**
+- Trip has stops: an alert (second `<dialog>`, `role="alertdialog"`).
+  Title: `Delete "Mexico City, March"?` Message: "Its 12 stops will be removed from this device. This can't be undone."
+  Buttons: **Cancel** (default focus), **Delete** (destructive). Cancel is on the leading side, Delete on the trailing side.
+  This follows HIG Alerts: an uncommon destructive action that can't be undone gets an alert.
+- Trip has no stops: no alert. It is deleted at once and a toast says `Deleted "Client visit". Undo` for 15 seconds.
+  The toast pauses while it has hover or focus, and also appears in the `role="status"` region so VoiceOver reads it.
+  **Undo** restores the trip with the same id and name.
+- After either delete: if the user was in the planner, go to the list (`replaceState`). Focus goes to the next
+  card, or **New trip** if none are left. If none are left, show the empty state.
+
+**Not designed in Phase 0:** reorder trips, duplicate a trip, archive, search. With fewer than about 10 trips they
+aren't needed. Duplicate ("Copy this trip") is a good Phase 1 idea for repeat client visits.
+
+### A6. States
+
+| State | What people see | Notes |
+|---|---|---|
+| First visit, no trips | `h1` My trips. Title "No trips yet". Text: "Make a trip for each plan: your own getaway, a client visit, a team retreat." Button **Create your first trip**. | Primary button inside the empty state; the header **New trip** is hidden here so there is one primary action |
+| Migrated | One card and the notice from A4 | |
+| Empty trip (card) | "No stops yet", no cities row | |
+| Empty trip (planner) | Today's empty text: "No stops yet. Add your first place above." and the long hint "Add a place and its address. Stops are grouped by city and put in an easy walking order." | The hint moves from the site header to here |
+| Trip not found | `h1` "We can't find that trip". Text: "It may have been deleted, or the link came from another device. Trips are saved on the device where you made them." Link **Go to My trips**. | `document.title` also says so |
+| Saving fails (storage full or blocked) | A persistent banner at the top of either view: "Couldn't save. This browser's storage is full or blocked, so changes may be lost when you close the page." | `Store` already returns false; show it on the first failure |
+| Saved trips unreadable | "We couldn't read your saved trips. Nothing was deleted." with **Try again** (reloads) | Only if `Store` finds data it can't parse |
+| Offline | Both views work (everything is local). The existing offline messages stay on search and import. | |
+| Delete undone | Status: `Restored "Client visit".` | |
+| Signed in | No change. The sign-in dialog text changes "trip" to "trips" (strings below). | Trips stay on this device |
+
+### A7. Accessibility checklist (WCAG 2.2 AA)
+
+- One `h1` per view; cards are `h2`; the list is a real `<ul>`.
+- Everything is reachable with Tab; visible focus ring (3:1) on cards, on the edit button and in sheets.
+- The card's tap area is large, but the link text is the trip name. No "Click here".
+- Touch targets at least 44x44 (edit button, **My trips**, **New trip**, sheet buttons).
+- Icons have text names (`aria-label`). The edit button's label includes the trip name so a list of buttons is
+  not "Edit, Edit, Edit".
+- Status messages (created, renamed, deleted, restored) go in a `role="status"` region that exists before the
+  message is set. Errors in the sheet use `role="alert"`.
+- Color alone never says anything: the cover strip repeats the cities as text.
+- Works at 200% zoom and 320 px, light and dark, with `prefers-reduced-motion` (no sliding between views; a
+  short fade at most) and `prefers-reduced-transparency` (Sable provides solid fallbacks).
+- Tess: VoiceOver on iPhone and Mac, a keyboard-only run of create, rename, delete, undo, Back and Forward.
+
+### A8. Every new and changed string
+
+Add to `i18n.js`, `en` and `es`. Keys follow the `trip` prefix. Functions take the values shown. Spanish uses
+"viaje" for trip and "parada" for stop. Quotes in Spanish are «».
+
+**New**
+
+| Key | English | Spanish |
+|---|---|---|
+| `tripsTitle` | My trips | Mis viajes |
+| `tripsNew` | New trip | Nuevo viaje |
+| `tripsEmptyTitle` | No trips yet | Aún no tienes viajes |
+| `tripsEmpty` | Make a trip for each plan: your own getaway, a client visit, a team retreat. | Crea un viaje para cada plan: tu escapada, la visita a un cliente, el retiro del equipo. |
+| `tripsCreateFirst` | Create your first trip | Crea tu primer viaje |
+| `tripsMigrated` `({n, name})` | We saved your {n} stops as "{name}". Rename it any time. | Guardamos tus {n} paradas como «{name}». Puedes cambiarle el nombre cuando quieras. |
+| `tripsGotIt` | Got it | Entendido |
+| `tripNameOne` `({city})` | Trip to {city} | Viaje a {city} |
+| `tripNameMore` `({city, n})` | Trip to {city} and {n} more | Viaje a {city} y {n} más |
+| `tripNameFallback` | My first trip | Mi primer viaje |
+| `tripCounts` `({stops, cities})` | {stops} stop(s) · {cities} cit(y/ies) | {stops} parada(s) · {cities} ciudad(es) |
+| `tripNoStops` | No stops yet | Sin paradas |
+| `tripCitiesMore` `({names, n})` | {names} +{n} more | {names} y {n} más |
+| `tripEditNamed` `({name})` | Edit {name} | Editar {name} |
+| `tripEditTitle` | Edit trip | Editar viaje |
+| `tripNewTitle` | New trip | Nuevo viaje |
+| `tripNameLabel` | Trip name | Nombre del viaje |
+| `tripNamePlaceholder` | e.g. Mexico City, March | p. ej. Ciudad de México, marzo |
+| `tripNeedName` | Give your trip a name. | Ponle un nombre al viaje. |
+| `tripCreate` | Create trip | Crear viaje |
+| `tripSave` | Save | Guardar |
+| `tripCancel` | Cancel | Cancelar |
+| `tripDelete` | Delete trip | Eliminar viaje |
+| `tripDeleteTitle` `({name})` | Delete "{name}"? | ¿Eliminar «{name}»? |
+| `tripDeleteBody` `({n})` | Its {n} stop(s) will be removed from this device. This can't be undone. | Sus {n} parada(s) se quitarán de este dispositivo. No se puede deshacer. |
+| `tripDeleteConfirm` | Delete | Eliminar |
+| `tripCreated` `({name})` | Created "{name}". Add your first place. | Creado «{name}». Añade tu primer lugar. |
+| `tripRenamed` `({name})` | Renamed to "{name}". | Ahora se llama «{name}». |
+| `tripDeleted` `({name})` | Deleted "{name}". | Eliminado «{name}». |
+| `tripUndo` | Undo | Deshacer |
+| `tripRestored` `({name})` | Restored "{name}". | Restaurado «{name}». |
+| `tripBack` | My trips | Mis viajes |
+| `tripBackLabel` | Back to My trips | Volver a Mis viajes |
+| `tripPageTitle` `({name})` | {name} · Trip Itinerary | {name} · Trip Itinerary |
+| `tripNotFoundTitle` | We can't find that trip | No encontramos ese viaje |
+| `tripNotFound` | It may have been deleted, or the link came from another device. Trips are saved on the device where you made them. | Puede que se haya eliminado, o que el enlace venga de otro dispositivo. Los viajes se guardan en el dispositivo donde los creaste. |
+| `tripGoToList` | Go to My trips | Ir a Mis viajes |
+| `tripSaveFailed` | Couldn't save. This browser's storage is full or blocked, so changes may be lost when you close the page. | No se pudo guardar. El almacenamiento de este navegador está lleno o bloqueado, así que los cambios pueden perderse al cerrar la página. |
+| `tripsUnreadable` | We couldn't read your saved trips. Nothing was deleted. | No pudimos leer tus viajes guardados. No se borró nada. |
+| `tripTryAgain` | Try again | Reintentar |
+
+Plural forms (English `1 stop`, `2 stops`; Spanish `1 parada`, `2 paradas`; `1 city`/`1 ciudad`) follow the
+existing pattern in `tripSummary` and `importAdded`.
+
+**Changed** (so the words match "trips")
+
+| Key | Now | Becomes (en) | Becomes (es) |
+|---|---|---|---|
+| `navTrip` | Trip / Viaje | My trips | Mis viajes |
+| `authSignedOut` | ...Your trip is still saved on this device. | You're signed out. Your trips are still saved on this device. | Cerraste sesión. Tus viajes siguen guardados en este dispositivo. |
+| `index.html` sign-in dialog, two lines | "Your trip stays saved on this device either way." and "Your trip is saved on this device. Signing in doesn't copy it anywhere yet." | "Your trips stay saved on this device either way." and "Your trips are saved on this device. Signing in doesn't copy them anywhere yet." | Same meaning in Spanish when those lines move into `i18n.js` |
+
+Text in `index.html` (headings, labels) still has to move into `i18n.js` for the language switch; this design
+adds no new text to `index.html` that isn't in the table above. Also update `how-it-works.html` and `README.md`
+to say trips (Nico/Vittorio with the build).
+
+### A9. What the build needs from the data (for Vittorio)
+
+Not a data model, just what the screens read:
+- A list of trips: `id`, `name`, `created`, `updated`; Phase 1 adds optional `startDate`, `endDate`.
+- Per trip, its stops (same stop shape as today). The cards need only the counts and the city list, in the same
+  travel order `organize()` gives.
+- Phase 1 per-trip data: city days, hotel, day assignment per stop, cached opening hours per stop.
+- Migration as in A4, run once, never destructive.
+
+---
+
+## Part B: Phase 1, from a list to a day-by-day plan (plan only)
+
+Goal: answer "What are we doing on Tuesday, and is it open?" Judge each piece by one test: does it help someone
+abroad with a phone, a weak signal and ten minutes? So everything except the opening-hours lookup must work offline.
+
+### B1. Trip dates (Edit trip sheet and card)
+
+- **Edit trip** sheet gets **Start date** and **End date** (two native `<input type="date">`, optional). Native
+  pickers give each language and country its own date format and a good phone picker for free.
+- Validation, inline: end before start: "The end date is before the start date." A trip over 31 days: allowed,
+  no warning in v1.
+- Cards show "Mar 10-16, 2027" under the name. The list groups into **Upcoming** (today or later, soonest first),
+  **No dates** (most recently changed first) and **Past** (most recent first). Section headings are `h2`;
+  with 3 or fewer trips, skip the headings.
+- Shortening dates after days are planned: stops from removed days go to **Unplanned**, nothing is deleted, and
+  a status says "2 days removed. Their 7 stops are now unplanned."
+
+### B2. Days per city and the first split
+
+New in the planner, shown only when the trip has dates and at least one stop. Under the trip summary, a
+two-option switch **By city** | **By day** (a real radio group or segmented control, not tabs). **By city** is today's list, unchanged.
+
+First time in **By day** (no days planned yet) shows a short setup, not a wall of options:
+
+```
+Plan your days
+Tue, Mar 10 to Sun, Mar 15 · 6 days
+
+How many days in each city?
+  Roma        [ - ]  3  [ + ]    14 stops
+  Firenze     [ - ]  2  [ + ]     9 stops
+  Pisa        [ - ]  1  [ + ]     3 stops
+5 of 6 days used.                       (status; "1 day left", or "1 day too many")
+
+[ Plan my days ]
+```
+
+- Prefilled using the planning rule of thumb from the `trip-planning` skill: about one day per 5 stops, at least 1, then
+  trimmed or grown to match the trip length. Cities in travel order. She can change any number.
+- Steppers are real buttons with labels "Fewer days in Roma" / "More days in Roma" and a number readout.
+- **Plan my days** is enabled when the days used equal the trip's days. If not: text under the button says what to
+  fix ("Add 1 more day or take 1 away."). It never silently drops stops.
+- One-city trips (a client visit) skip this step: all days go to that city.
+- A travel day between cities is not modelled in v1 (open question).
+- The split: within each city, take the nearest-next order the app already computes and cut it into that city's
+  number of days, so each day is one walkable cluster (B5). Runs in the browser, works offline, takes under a second.
+
+### B3. The day view
+
+```
+‹ My trips
+Italy, March                       [ Edit trip ]
+By city | [By day]
+
+Day  [ ‹ ]  Tue, Mar 10 · Roma  [ ›  ]      (native select under it lists all days + "Unplanned (3)")
+Start: Hotel Raphael  [change]               (B4)
+[ Open this day in Google Maps ↗ ]           (B7)
+
+1  Colosseum              ⚠ none            
+   ↓ 12 min walk
+2  Roman Forum
+   ↓ 4 min walk
+3  Pantheon               ⚠ Closed Mondays. Moved to Tue.   [ Keep on Mon ]
+...
+Move to another day: each stop has a "Move" button -> a menu of days.
+```
+
+- A **day picker** (previous, next, and a select) replaces tabs. It never scrolls sideways, works at 320 px and
+  200% zoom, and VoiceOver reads it as ordinary controls. (Open question: Sable may prefer day tabs on desktop.)
+- The select also has **All days** (a list of every day in order, headings per day) and **Unplanned**.
+- The map shows only the chosen day's stops, numbered 1..n for that day, plus the hotel marker. **All days** shows all.
+  Every stop on the map is also in the list.
+- **Move**: each stop row gets a **Move** button (not drag-and-drop in v1, since drag is hard on a phone and not
+  keyboard-friendly). It opens a menu: "Move to Wed, Mar 11", ...,"Unplanned". After the move: status `Moved Pantheon to Wed, Mar 11.` with **Undo**.
+- Stop numbers reset each day. The `h2` per day is `Tue, Mar 10 · Roma`.
+- A day with no stops: "Nothing planned for this day. Move a stop here, or add one." (**Add a stop** scrolls to the form.)
+- A city whose days differ: a day belongs to one city in v1.
+
+### B4. Hotel as the start of the day
+
+- Per city, a card "Where are you staying in Roma?" with the same **Place name** suggestions field and
+  **Add hotel**. Optional; asked once, shown in a collapsed section "Hotel" in the day view until set.
+- Saved as a hotel for that city (not counted in "12 stops" and not on **By city**'s stop list).
+- Each day shows a first row **Start: Hotel Raphael** and the first walk "↓ 9 min walk"; a last row **Back to Hotel Raphael**.
+- Map: the hotel gets a different marker shape (a house), not a number.
+- Changing hotel mid-city (two hotels in one city) is not in v1.
+
+### B5. Neighborhood groups and walking time
+
+- Within a day, if the stops' addresses give a neighborhood (Google `neighborhood` or `sublocality`), show a small
+  heading when it changes: "Trastevere · 3 stops". No neighborhood data (Photon, Nominatim, address-only
+  stops): no headings. Never invent a name.
+- Between stops, the row `↓ 1.2 km` becomes `↓ 1.2 km · about 15 min walk`. It is an estimate from straight-line distance
+  (about 1.3 x the line, at 4.8 km/h); the word "about" always shows. No Directions API in v1.
+- Gaps over 25 minutes get a flag with an icon and text (not color alone): "Far apart: about 32 min walk. Consider a taxi or metro."
+- A day with more than 7 stops: "This day has 9 stops. Most people manage 4 to 6." Not blocking; links to **Move**.
+
+### B6. Opening hours and closed-day warnings
+
+When: only when she taps **Plan my days** (or **Check opening hours** later), never on every add. This keeps the
+paid lookup rare and in her hands. Hours are fetched once per stop and saved with it.
+
+1. Progress in place: "Checking opening hours… 12 of 40" (same pattern as import).
+2. Stops open every day of their assigned day stay put. A stop closed on its day is moved to the nearest day in
+   the same city that it is open; the stop row says **Closed Mondays. Moved to Tuesday.** with **Keep on Monday**
+   (undo) and the day summary says how many moved ("2 stops moved because they're closed").
+3. A stop closed on every day she's in that city: stays where it is, flagged "Closed on all your days in Roma. Check your dates."
+4. Stops with no hours (no Google key, address only, or Google has none): "Hours unknown" in secondary text, no
+   warning, and a link **Check on Google Maps ↗** (decision 2026-11-29: link out for details).
+5. Footer note once per trip, not on every row: "Hours can change, and holidays aren't included. Check before you go."
+6. Failure: offline: "You're offline. Connect to check opening hours." The days still plan without hours. Partial:
+   "Couldn't check hours for 3 places. They show Hours unknown." with **Try again**.
+7. A Google Maps key is required for this (Photon and Nominatim have no hours). Without one: a short line in the
+   day setup, "Opening hours need a Google Maps key." linking to the key section.
+
+Wording list (en; Spanish to be written with the build): `Closed {days}. Moved to {day}.`, `Keep on {day}`,
+`Hours unknown`, `Checking opening hours… {n} of {total}`, `Closed on all your days in {city}. Check your dates.`,
+`{n} stops moved because they're closed.`
+
+### B7. Open this day in Google Maps
+
+- Button at the top of each day: **Open this day in Google Maps ↗** (opens a new tab, `rel="noopener"`, like today's link).
+- The walking route runs hotel, stop 1, ..., last stop, hotel (if there is a hotel).
+- Google Maps links take a limited number of waypoints, so a long day splits into **Open part 1 of 2 ↗**,
+  **Open part 2 of 2 ↗**. **Marco: confirm the current limit** in the Maps URLs documentation. Today's per-city
+  link has no cap and needs the same check.
+- One stop: opens that place instead of a route (as today).
+- The existing per-city **Open in Google Maps** stays in **By city**.
+
+### B8. Empty and error states in Phase 1
+
+| State | What people see |
+|---|---|
+| No dates yet | In the planner, under the summary: "Add dates to plan your days." and **Add dates** (opens the Edit trip sheet). **By day** is disabled with that text. |
+| No stops yet | "Add some places first, then plan your days." |
+| Stops changed after planning | A new stop goes to **Unplanned**; a status: "Added Trevi Fountain in Roma. It's unplanned." with **Move**. Removing a stop just renumbers the day. |
+| Days don't add up | The count status under the steppers (B2). |
+| Offline | Day plan, move, walking times and **Open in Google Maps** work as far as their data is saved; only the hours check needs a connection. |
+
+### B9. Estimate
+
+| Piece | Size | Needs |
+|---|---|---|
+| B1 dates, card dates, list sections | Small | Vittorio: trip fields |
+| B2 setup and split | Medium | Vittorio: day assignments; Chiara: rule check on Italy and Japan trips |
+| B3 day view, move, map by day | Medium to large | Marco: markers per day; Sable: day picker |
+| B4 hotel | Small | Marco: suggestions reuse |
+| B5 neighborhoods, walking time | Small | Marco: neighborhood field from Places |
+| B6 hours | Medium | Marco: `regularOpeningHours`, cost check; Tess: tests with time zones |
+| B7 day link | Small | Marco: waypoint limit |
+
+Suggested order: B1, B2 + B3 (with B5 walking time), B7, B4, then B6 (it has a cost and the most edge cases).
+
+### B10. Open questions
+
+1. **Time zones:** "Closed Mondays" must use the place's local day, not the phone's. Does the Places data give a
+   usable offset? (Marco)
+2. **Travel days between cities:** does a day get its own "Travel day" row (train or car, per `personalization.md`),
+   or are these days counted to a city? Chiara.
+3. **Opening hours cost:** the lookup costs more than an address and uses the owner's key. Is that acceptable, and
+   a cap per trip? Owner and Marco.
+4. **Times inside a day:** do we show opening and closing times ("Open 9:00-17:00 today") and warn about late
+   arrival, or only closed days? v1 here: closed days only.
+5. **Fixed-time items:** client meetings, tickets, reservations ("Tickets at 10:00" lives in Note). Should a stop
+   have a time that fixes its slot? Probably Phase 1.5; Dani's client visits need it. Chiara.
+6. **Several hotels in one city, and rented homes with no street name.** Not in v1.
+7. **Day picker or tabs on desktop.** Sable and Tess to compare once built.
+8. **Group trips (team retreat):** one hotel, many travelers. Out of this design (ideas.md "Later").
+9. **Share link to a copy** (decision 2026-11-29): does it carry days and hours too? Vittorio and Bruno.
+
+---
+
+## Questions for decision before building Part A
+
+1. **Sort and open:** is "most recently changed first" right, and should the app open straight into the planner
+   when there is only one trip? I recommend no: the list is the home page and one tap away, so it's predictable.
+2. **Old key `italy-itinerary-trips`:** what, if anything, is in it? (Vittorio)
+3. **Auth callback:** does `auth.js` keep unrelated URL parameters? (Livia)
+4. **Recently deleted:** a trip with stops is gone for good after the alert. Is that enough, or do you want a
+   30-day "Recently deleted" (more storage and a screen)? I recommend the alert for now.
