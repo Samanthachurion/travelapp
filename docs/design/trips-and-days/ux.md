@@ -6,7 +6,7 @@ By Wren. Date: 2026-12-05. Sources: `docs/ideas.md`, `docs/personalization.md`, 
 Who and when: Dani (or any traveler) has several trips: her own, a client visit, a team retreat. On the train or
 in a hotel lobby she wants the right trip in one tap. Everything below serves that.
 
-Part A is concrete and ready to build. Part B is a plan to estimate from; nothing in it is built yet.
+Part A is built (Phase 0). Part B is Phase 1, approved 2026-12-05; where it disagrees with `phase1-contract.md` or `docs/decisions.md`, those win. Every string is in `strings-phase1.md`.
 
 ---
 
@@ -295,7 +295,7 @@ abroad with a phone, a weak signal and ten minutes? So everything except the ope
   **No dates** (most recently changed first) and **Past** (most recent first). Section headings are `h2`;
   with 3 or fewer trips, skip the headings.
 - Shortening dates after days are planned: stops from removed days go to **Unplanned**, nothing is deleted, and
-  a status says "2 days removed. Their 7 stops are now unplanned."
+  a status says "2 days removed. 7 stops are now unplanned." Fixed times on those stops are cleared (a time needs a day) and the status says so (B6a).
 
 ### B2. Days per city and the first split
 
@@ -323,7 +323,7 @@ How many days in each city?
 - **Plan my days** is enabled when the days used equal the trip's days. If not: text under the button says what to
   fix ("Add 1 more day or take 1 away."). It never silently drops stops.
 - One-city trips (a client visit) skip this step: all days go to that city.
-- A travel day between cities is not modelled in v1 (open question).
+- A travel day between cities is not modelled in v1 (B10 #2).
 - The split: within each city, take the nearest-next order the app already computes and cut it into that city's
   number of days, so each day is one walkable cluster (B5). Runs in the browser, works offline, takes under a second.
 
@@ -379,25 +379,111 @@ Move to another day: each stop has a "Move" button -> a menu of days.
 
 ### B6. Opening hours and closed-day warnings
 
-When: only when she taps **Plan my days** (or **Check opening hours** later), never on every add. This keeps the
-paid lookup rare and in her hands. Hours are fetched once per stop and saved with it.
+Decisions that apply (`docs/decisions.md`, 2026-12-05): Google hours are fetched fresh and kept **in memory only,
+never saved**. They are fetched only when she taps **Plan my days** or **Check opening hours**, never on every add,
+at most 60 stops per trip per page session. This keeps the paid lookup rare and in her hands.
 
-1. Progress in place: "Checking opening hours… 12 of 40" (same pattern as import).
-2. Stops open every day of their assigned day stay put. A stop closed on its day is moved to the nearest day in
-   the same city that it is open; the stop row says **Closed Mondays. Moved to Tuesday.** with **Keep on Monday**
-   (undo) and the day summary says how many moved ("2 stops moved because they're closed").
-3. A stop closed on every day she's in that city: stays where it is, flagged "Closed on all your days in Roma. Check your dates."
-4. Stops with no hours (no Google key, address only, or Google has none): "Hours unknown" in secondary text, no
-   warning, and a link **Check on Google Maps ↗** (decision 2026-11-29: link out for details).
-5. Footer note once per trip, not on every row: "Hours can change, and holidays aren't included. Check before you go."
-6. Failure: offline: "You're offline. Connect to check opening hours." The days still plan without hours. Partial:
-   "Couldn't check hours for 3 places. They show Hours unknown." with **Try again**.
-7. A Google Maps key is required for this (Photon and Nominatim have no hours). Without one: a short line in the
-   day setup, "Opening hours need a Google Maps key." linking to the key section.
+**What she sees, in order**
 
-Wording list (en; Spanish to be written with the build): `Closed {days}. Moved to {day}.`, `Keep on {day}`,
-`Hours unknown`, `Checking opening hours… {n} of {total}`, `Closed on all your days in {city}. Check your dates.`,
-`{n} stops moved because they're closed.`
+1. Progress in place: "Checking opening hours… 12 of 40" (same pattern as import). The plan can't be used by
+   mistake while it runs: the button is disabled and says so.
+2. A stop open on its assigned day stays put. A stop closed on its day is moved to the nearest day in the same
+   city where it is open. The row says **Closed on Monday. Moved to Tuesday, Mar 11.** with **Keep on Monday**
+   (undo; it sets `keepDay`, so a later **Plan my days** leaves it there). The day summary says how many moved
+   ("2 stops moved because they're closed").
+3. A stop closed on every day she's in that city stays where it is, flagged "Closed on all your days in Roma.
+   Check your dates."
+4. A stop with no hours (no Google key, address only, Google has none, OSM text we can't read): "Hours unknown" in
+   secondary text, no warning, and a link **Check on Google Maps ↗** (decision 2026-11-29: link out for details).
+5. A footer note once per trip, not on every row: "Hours can change, and holidays aren't included. Check before you go."
+6. Failure. Offline: "You're offline. Connect to check opening hours." The days still plan, without hours.
+   Partial: "Couldn't check hours for 3 places. They show Hours unknown." with **Try again**.
+7. Over the cap: stops past the 60th show Hours unknown, with one line: "Opening hours are checked for up to 60 stops
+   per visit. The rest show Hours unknown."
+8. A Google Maps key is required (Photon and Nominatim have no hours). Without one: "Opening hours need a Google
+   Maps key." in the day setup, linking to the key section. Stops from OSM that carry readable OSM hours still get
+   warnings, with no network call.
+
+**After a reload (the traveler's view)**
+
+Hours live in memory only, so a reload or a new visit forgets them. What stays and what goes:
+
+| Stays (saved) | Goes (needs another check) |
+|---|---|
+| The plan: every stop's day, the order, the hotel | The "Closed on…" warnings and "Moved to…" notes |
+| Fixed times and **Keep on…** choices | The "Hours unknown" labels (they only mean something after a check) |
+| Walking times and **Open in Google Maps** | The "2 stops moved" summary |
+
+In the day view, a quiet line sits under the day picker until she checks again:
+"Opening hours aren't saved. Check again to see warnings." with a **Check opening hours** button. Nothing is
+re-fetched on its own, so the traveler stays in charge of the paid lookup. The plan itself is never changed by a
+reload, and **Check opening hours** only warns; it does not move stops (only **Plan my days** moves them).
+The same line shows right after she first plans without a key or when she is offline.
+
+Why a single line and not a warning on every stop: with no check done, "Hours unknown" on every row would look like a
+problem. Silence plus one honest line is calmer.
+
+Wording list: see `strings-phase1.md` (English and Spanish).
+
+### B6a. Fixed times
+
+For a client meeting, a booked ticket, a tour: Dani knows the day and the hour, and the app must never argue.
+
+**Set a time**
+
+1. Needs trip dates. Without them, **Set time** shows "Add trip dates to fix a time." with **Add dates**.
+2. In **By day**, each stop row has a **Set time** button (accessible name "Set time for Vatican Museums").
+   **By city** shows the badge but has no button (v1 choice: one place to edit keeps it simple).
+3. It opens the app's usual sheet, **Fixed time for Vatican Museums**, with two fields:
+   **Day** (a select of the trip's days, "Tue, Mar 10 · Roma"; preselected when the stop already has a day, else
+   empty) and **Time** (a native `<input type="time">`, so each country gets its own 12 or 24 hour picker).
+   Help text: "This stop stays on this day and time when you plan your days."
+4. Buttons: **Save** (primary), **Cancel**; when a time is already set, **Remove fixed time** (text button, bottom,
+   not red: it's undoable by setting it again).
+5. Empty day or time: inline error under the field, `role="alert"`, "Choose a day." / "Enter a time.". Focus goes to that field.
+6. After save: status "Fixed Vatican Museums at 10:00." The stop moves to its day if it was elsewhere, and focus
+   returns to the stop's **Set time** button (now **Change time**).
+
+**How it shows in the day**
+
+- The row starts with a pin icon and the time in text: **Fixed 10:00**. Icon plus words, never color alone.
+- Fixed stops sit in time order; the other stops are placed nearest-next around them (the planner's rule). There is
+  no visit length in v1, so the app does not promise the other stops fit between two fixed times.
+- Two stops fixed at the same time: a gentle line on both, "Another stop is fixed at the same time: 10:00." No block.
+- Walking minutes between rows work as for any stop.
+
+**It never moves**
+
+- **Plan my days** and **Check opening hours** never change a fixed stop's day or time, and the planner plans
+  around it. This is also why a fixed stop shows no **Keep on…** button: it is already kept.
+- She can still move it herself with **Move**. The time stays and the status says so:
+  "Moved Vatican Museums to Wed, Mar 11. Still fixed at 10:00." with **Undo**. (v1 choice: a manual move keeps the
+  time, because she chose the day; the time is hers to change.)
+- Removing the time (**Remove fixed time**) keeps the stop on its day and lets the planner move it again.
+
+**If the place is closed on that day**
+
+The app can't move it, so it says so and gives one way out:
+
+> Closed on Monday. This stop is fixed, so it didn't move. Pick another day.   **Change day**
+
+- **Change day** opens the same sheet, focused on **Day**, time unchanged.
+- The warning appears only after a check (B6) and uses the same icon-plus-text style as other closed warnings.
+- Not in v1: comparing the fixed **time** with opening times ("Opens at 13:00") or last entry. v1 checks the day only
+  (B10 #4). The footer still says to check before you go.
+- If hours are unknown, the stop shows **Hours unknown** as usual and nothing is claimed.
+
+**When days change under a fixed stop**
+
+Shortening the trip dates so a fixed stop's day disappears: the stop goes to **Unplanned** and its time is cleared,
+because a time needs a day. The status says so ("1 day removed. 3 stops are now unplanned. 1 fixed time was cleared.").
+Nothing else is deleted. Open question 1 below asks whether to confirm first.
+
+**Accessibility**
+
+- The sheet is a `<dialog>` with `showModal()`: focus trap, Esc closes, focus returns to the opener.
+- Visible labels on both fields (no placeholder-only). The time field has a 16px font so iOS doesn't zoom.
+- The pin icon is `aria-hidden`; the text "Fixed 10:00" is what a screen reader reads, inside the stop's row text.
 
 ### B7. Open this day in Google Maps
 
@@ -417,7 +503,8 @@ Wording list (en; Spanish to be written with the build): `Closed {days}. Moved t
 | No stops yet | "Add some places first, then plan your days." |
 | Stops changed after planning | A new stop goes to **Unplanned**; a status: "Added Trevi Fountain in Roma. It's unplanned." with **Move**. Removing a stop just renumbers the day. |
 | Days don't add up | The count status under the steppers (B2). |
-| Offline | Day plan, move, walking times and **Open in Google Maps** work as far as their data is saved; only the hours check needs a connection. |
+| Offline | Day plan, move, fixed times, walking times and **Open in Google Maps** work as far as their data is saved; only the hours check needs a connection. |
+| After a reload | The plan stays. Opening-hours warnings are gone until she taps **Check opening hours** (B6). |
 
 ### B9. Estimate
 
@@ -428,27 +515,40 @@ Wording list (en; Spanish to be written with the build): `Closed {days}. Moved t
 | B3 day view, move, map by day | Medium to large | Marco: markers per day; Sable: day picker |
 | B4 hotel | Small | Marco: suggestions reuse |
 | B5 neighborhoods, walking time | Small | Marco: neighborhood field from Places |
-| B6 hours | Medium | Marco: `regularOpeningHours`, cost check; Tess: tests with time zones |
+| B6 hours (in memory) | Medium | Marco: `regularOpeningHours`, 60-stop cap; Tess: tests with time zones |
+| B6a fixed times | Small to medium | Vittorio: `day` and `time` on the stop; Tess: closed fixed stop, same-time stops |
 | B7 day link | Small | Marco: waypoint limit |
 
 Suggested order: B1, B2 + B3 (with B5 walking time), B7, B4, then B6 (it has a cost and the most edge cases).
 
-### B10. Open questions
+### B10. Open questions, answered or marked
 
-1. **Time zones:** "Closed Mondays" must use the place's local day, not the phone's. Does the Places data give a
-   usable offset? (Marco)
-2. **Travel days between cities:** does a day get its own "Travel day" row (train or car, per `personalization.md`),
-   or are these days counted to a city? Chiara.
-3. **Opening hours cost:** the lookup costs more than an address and uses the owner's key. Is that acceptable, and
-   a cap per trip? Owner and Marco.
-4. **Times inside a day:** do we show opening and closing times ("Open 9:00-17:00 today") and warn about late
-   arrival, or only closed days? v1 here: closed days only.
-5. **Fixed-time items:** client meetings, tickets, reservations ("Tickets at 10:00" lives in Note). Should a stop
-   have a time that fixes its slot? Probably Phase 1.5; Dani's client visits need it. Chiara.
-6. **Several hotels in one city, and rented homes with no street name.** Not in v1.
-7. **Day picker or tabs on desktop.** Sable and Tess to compare once built.
-8. **Group trips (team retreat):** one hotel, many travelers. Out of this design (ideas.md "Later").
-9. **Share link to a copy** (decision 2026-11-29): does it carry days and hours too? Vittorio and Bruno.
+Settled by the owner's decisions (2026-12-05):
+
+3. **Opening hours cost:** accepted, with the guard: hours only on **Plan my days** or **Check opening hours**, at most
+   60 stops per trip per page session, kept in memory only. The rest of the safety net (budget alert, daily quota)
+   is in Google Cloud.
+5. **Fixed-time stops:** yes, in Phase 1 (B6a). A stop can have a day and a time and never moves on its own.
+9. **Saved lists:** kept forever (decision 2026-12-05). Nothing the app saves expires. Google coordinates over 30
+   days old are refreshed from the place ID when the trip opens, never deleted.
+
+Chosen for v1 (change later if real use says so):
+
+1. **Time zones:** "closed on Monday" uses the place's own weekday from the Places data (`day` in place local time),
+   never the phone's. Marco still confirms the data is enough; if not, the warning is skipped, not guessed.
+2. **Travel days between cities:** not modelled. A day belongs to one city. A long move is a note on the stop or
+   the first stop of the next city. Chiara to revisit after real trips.
+4. **Times inside a day:** closed days only (also for fixed stops). No "Open 9:00-17:00", no last-entry warning.
+6. **Several hotels in one city, and rented homes:** one hotel per city. A rented home works if it can be found as a
+   place; if not, it is left out and the day starts at its first stop.
+7. **Day picker or tabs on desktop:** day picker (previous, next, select) everywhere. Sable and Tess compare once built.
+8. **Group trips (team retreat):** not in this design (`ideas.md` "Later").
+
+Still open:
+
+10. **Share link to a copy** (decision 2026-11-29): does it carry days and fixed times? Fixed times are the
+    traveler's own, so I lean yes; hours never (they aren't saved). Vittorio and Bruno.
+11. **Trip with fixed stops and shortened dates:** clear the times with a status (the v1 behavior above), or ask first?
 
 ---
 
