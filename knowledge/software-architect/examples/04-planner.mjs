@@ -250,4 +250,33 @@ ok(!/document\.|window\.|fetch\(|localStorage|XMLHttpRequest|Date\.now|Math\.ran
   ok(Planner.planDays({ startDate: "2027-03-09", endDate: "2027-03-09" }, [], null).days.length === 0 &&
     Planner.dayStops({}, [{ id: "x", name: "bad", city: "Roma", lat: "x", lng: 1, day: "2027-03-09" }], "2027-03-09").length === 0, "no stops or bad stops: empty results, no crash"); }
 
+// ---- snapshot: the Italy plan is byte for byte what planner.js gave before day marks were kept (2026-12-06) ----
+{ const { createHash } = await import("node:crypto");
+  const h = (x) => createHash("sha256").update(JSON.stringify(x)).digest("hex").slice(0, 16);
+  const replan = Planner.planDays({ ...trip, days: plan.days }, Planner.applyPlan(italy, plan), sugg, hours);
+  ok(h(plan) === "47a967886115b186" && h(replan) === "47a967886115b186", "snapshot: Italy plan and its re-plan are unchanged for a trip with no day marks"); }
+
+// ---- Plan my days keeps day trip / overnight marks (orchestrator, 2026-12-06) ----
+{ const t = { startDate: "2027-03-08", endDate: "2027-03-12" };
+  const st = [0, 1, 2, 3, 4, 5].map((i) => stop("Campo " + i, "Venezia", 45.437 + i * 0.002, 12.335))
+    .concat([stop("Sedico", "Sedico", 46.11, 12.1), stop("Belluno", "Belluno", 46.14, 12.22)]);
+  const p = Planner.planDays(t, st, { Venezia: 4, Belluno: 1 });
+  const bd = p.days.find((d) => d.city !== "Venezia");
+  const marked = { ...t, days: p.days.map((d) => (d === bd ? { ...d, type: "dayTrip", host: "Venezia", eachWayMin: 120 } : d)) };
+  const strip = (x) => JSON.stringify({ ...x, days: x.days.map(({ type, host, eachWayMin, ...d }) => d) });
+  const again = Planner.planDays(marked, st, { Venezia: 4, Belluno: 1 });
+  const kept = again.days.find((d) => d.date === bd.date);
+  ok(kept.type === "dayTrip" && kept.host === "Venezia" && kept.eachWayMin === 120 && again.days.filter((d) => d.type).length === 1,
+    "marks: a re-plan keeps the Belluno day's day-trip mark (type, host, eachWayMin) on its date");
+  ok(strip(again) === JSON.stringify(p), "marks: apart from the mark, the re-plan is the same as without it");
+  const night = Planner.planDays({ ...t, days: p.days.map((d) => (d === bd ? { ...d, type: "overnight", host: "x", eachWayMin: 5 } : d)) }, st, { Venezia: 4, Belluno: 1 });
+  ok(JSON.stringify(night.days.find((d) => d.date === bd.date)) === JSON.stringify({ date: bd.date, city: bd.city, type: "overnight" }), "marks: overnight is kept as type only");
+  const moved = Planner.planDays(marked, st, [{ city: "Belluno", days: 1 }, { city: "Venezia", days: 4 }]);
+  ok(moved.days[0].city === bd.city && moved.days[0].type === "dayTrip" && moved.days[0].date !== bd.date && moved.days.filter((d) => d.type).length === 1,
+    "marks: when the town's day moves to another date, the mark goes with it");
+  const gone = Planner.planDays(marked, st, { Venezia: 5, Belluno: 0 });
+  ok(gone.days.every((d) => !d.type), "marks: a town given no day loses its mark (nothing to mark)");
+  const bad = Planner.planDays({ ...t, days: [{ ...bd, type: "party" }, { ...bd, type: "dayTrip", host: "", eachWayMin: -1 }, null] }, st, { Venezia: 4, Belluno: 1 });
+  ok(JSON.stringify(bad.days.find((d) => d.date === bd.date)) === JSON.stringify({ date: bd.date, city: bd.city, type: "dayTrip" }), "marks: a bad type is ignored; a bad host or eachWayMin is left out (as store.js cleans them)"); }
+
 done();

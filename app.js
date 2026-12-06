@@ -143,7 +143,9 @@ function render() {
   const byDay = view === "day";
   $("groups").hidden = byDay;
   $("dayArea").hidden = !byDay;
-  if (byDay) return renderDays(groups);
+  if (byDay) { $("groups").innerHTML = ""; return renderDays(groups); }     // the other view is emptied so ids stay unique
+  $("hotelHolder").append($("hotelBox"));
+  $("dayBody").innerHTML = "";
   renderCity(groups);
   drawMap(groups);
 }
@@ -155,10 +157,12 @@ function renderCity(groups) {
     box.innerHTML = `<p class="empty">${esc(t("emptyTrip"))}</p><p class="sub">${esc(t("emptyTripHint"))}</p>`;
   } else {
     let n = 0;
-    box.innerHTML = groups.map((g) => `
+    suggCompute("city");
+    const top = suggSummaryHtml() + suggMoreHtml() + (undoReady() ? `<div class="dayTools">${undoLastHtml()}</div>` : "");
+    box.innerHTML = top + groups.map((g) => `
       <div class="group">
         <div class="groupHead">
-          <div class="cityName"><span class="dot" style="background:${g.color}"></span>${esc(g.city)}</div>
+          <div class="cityName" data-city="${esc(g.city)}" tabindex="-1"><span class="dot" style="background:${g.color}"></span>${esc(g.city)}</div>
           <a class="go" href="${directionsLink(g.stops)}" target="_blank" rel="noopener">${esc(t("openInGoogleMaps"))}</a>
         </div>
         <ol class="stops">
@@ -169,9 +173,10 @@ function renderCity(groups) {
             <li class="stop" data-id="${esc(s.id)}">
               <span class="num" style="background:${g.color}">${n}</span>
               <div class="stopBody">
-                <div class="stopName">${esc(s.name)}${timeBadge(s)}</div>
+                <div class="stopName">${esc(s.name)}${timeBadge(s)}${mustBadge(s, false)}</div>
                 <div class="stopAddr">${esc(s.formatted)}</div>
                 ${s.note ? `<div class="stopNote">${esc(s.note)}</div>` : ""}
+                ${(() => { const c = stopCard(s.id, ["duplicate"]); return c ? suggCardHtml(c) : ""; })()}
               </div>
               ${delButton(s)}
             </li>`;
@@ -432,7 +437,8 @@ $("add").addEventListener("submit", async (e) => {
     $("name").focus();
     if (hasPlan()) {                                 // a plan exists: the new stop has no day yet
       const text = t("addedUnplanned", { name, city: place.city });
-      message(text, "ok");
+      const dups = dupCountFor(stop.id);
+      message(text + (dups ? " " + t("suggDupFound", { n: dups }) : ""), "ok");
       showToast(text, { label: t("stopMove"), act: () => openMove(stop.id), trip: target });
     } else message(t("stopAdded", { name, city: place.city }), "ok");
     const m = markerById[stop.id];
@@ -573,6 +579,8 @@ $("importBtn").addEventListener("click", async () => {
   const parts = [t("importAdded", { n: added })];
   if (already) parts.push(t("importAlready", { n: already }));
   if (missing.length) parts.push(t("importMissing", { n: missing.length }));
+  const dups = hasPlan() ? suggRaw().list.filter((s) => s.kind === "duplicate").length : 0;
+  if (dups) parts.push(t("suggDupFound", { n: dups }));
   say(parts.join(" "), missing.length ? "err" : "ok");
   $("importMissing").innerHTML = missing.map((n) => `<li>${esc(n)}</li>`).join("");
   $("importMissing").hidden = !missing.length;
@@ -1005,6 +1013,7 @@ Store.onTripsChanged(({ id, deleted }) => {
 });
 
 // ---------- Day by day plan (Phase 1) ----------
+
 // Design: docs/design/trips-and-days/ux.md Part B and ui-phase1.md. The plan (trip.days, each stop's day, time and
 // keepDay) is saved with the trip. Opening hours are NOT: they live in hoursMap for this visit only.
 let view = "city";             // "city" | "day" (kept for this visit only)
@@ -1021,6 +1030,7 @@ function resetDayState() {
   hoursRun?.abort();
   view = "city"; dayShown = null; replanning = false; setup = null;
   hoursMap = new Map(); hoursChecked = false; moveInfo = new Map(); pickerHtml = "";
+  suggMoreOpen = false; lastChange = null;
   $("hoursProgress").hidden = true; $("hoursNotice").hidden = true; $("hoursNote").hidden = true;
   $("hotelName").value = ""; $("hotelMsg").textContent = ""; $("hotelBox").open = false;
   hideHotelSuggest();
@@ -1063,6 +1073,309 @@ function defaultDay(dates) {
 const timeBadge = (s) => (TIME_RE.test(s.time) ? ` <span class="timeBadge"><span class="ico ico-clock" aria-hidden="true"></span><time datetime="${esc(s.time)}">${esc(t("fixedBadge", { time: fmtClock(s.time) }))}</time></span>` : "");
 const delButton = (s) => (trip.readOnly ? "" : `<button class="del" data-del="${esc(s.id)}" title="${esc(t("removeStop"))}" aria-label="${esc(t("removeStopNamed", { name: s.name }))}">×</button>`);
 
+// ---------- Suggestions: the app recommends, the traveler taps (ux.md Part C, ui-phase1.md section 13) ----------
+// Planner.suggest reads the saved plan. Nothing changes until a button is tapped; every tap can be undone.
+// A card replaces the plain note about the same problem; "Not now" brings the note back.
+const SUGG_CAP = 3;            // cards per view; the rest wait behind "Show n more"
+let suggMoreOpen = false;      // "Show n more" is open
+let lastChange = null;         // { undo, after, tripId, id }: the last applied suggestion, until the next change
+let sg = { mode: "city", items: [], hidden: [], shown: new Set(), extra: 0 };   // this render's suggestions
+
+const hashText = (s) => { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36); };
+const suggDomId = (id) => "sg-" + hashText(id);
+const fingerprint = () => JSON.stringify([trip.startDate, trip.endDate, trip.days, trip.dismissed, stops]);
+const undoReady = () => { if (lastChange && (!trip || lastChange.tripId !== trip.id || lastChange.after !== fingerprint())) lastChange = null; return !!lastChange; };
+const fmtNum = (n) => new Intl.NumberFormat(LANG, { maximumFractionDigits: 1 }).format(n);
+const shortDate = (d) => fmtDate(d, { month: "short", day: "numeric" });
+const nameList = (a) => (a.length <= 2 ? listOf(a) : t("tripCitiesMore", { names: listOf(a.slice(0, 2)), n: a.length - 2 }));
+
+// Every suggestion for the plan on screen (empty without a finished plan, on a read-only trip, or if the planner fails).
+function suggRaw() {
+  if (!trip || trip.readOnly || !hasPlan() || replanning) return { list: [], hid: [] };
+  try {
+    const h = hoursRun ? new Map() : hoursMap;      // no opening-hours cards while the check runs
+    return { list: Planner.suggest(trip, stops, null, h), hid: Planner.hiddenSuggestions(trip, stops, null, h) };
+  } catch { return { list: [], hid: [] }; }
+}
+
+// mode "city": only duplicates, in the By city list. mode "day": everything that has a day, ranked.
+function suggCompute(mode) {
+  sg = { mode, items: [], hidden: [], shown: new Set(), extra: 0 };
+  const { list, hid } = suggRaw();
+  if (!list.length && !hid.length) return sg;
+  const order = mode === "city" ? organize().flatMap((g) => g.stops.map((s) => s.id))
+    : plannedDays().flatMap((d) => Planner.dayStops(trip, stops, d.date).map((s) => s.id));
+  const place = (s) => {
+    if (s.kind === "duplicate") {          // under the first of the pair, in the order she reads
+      const at = s.where.stopIds.filter((id) => order.includes(id)).sort((a, b) => order.indexOf(a) - order.indexOf(b))[0];
+      return at ? { s, date: stopById(at)?.day || null, stop: at } : null;
+    }
+    if (mode === "city") return null;
+    return { s, date: s.where.date, stop: ["closedAll", "fixedClosed"].includes(s.kind) ? s.where.stopIds[0] : null };
+  };
+  const ok = (x) => x && (mode === "city" || (x.date && plannedDays().some((d) => d.date === x.date)));
+  sg.items = list.map(place).filter(ok);
+  sg.hidden = hid.map(place).filter(ok);
+  const scope = mode === "city" ? sg.items : /^\d{4}-/.test(dayShown || "") ? sg.items.filter((x) => x.date === dayShown) : [];
+  sg.extra = Math.max(0, scope.length - SUGG_CAP);
+  (suggMoreOpen ? scope : scope.slice(0, SUGG_CAP)).forEach((x) => sg.shown.add(x.s.id));
+  return sg;
+}
+const shownWhere = (pred) => sg.items.filter((x) => sg.shown.has(x.s.id) && pred(x));
+const dayCards = (date) => shownWhere((x) => x.date === date && ["cityOver", "farTown", "dayFull"].includes(x.s.kind));
+const stopCard = (id, kinds) => shownWhere((x) => x.stop === id && kinds.includes(x.s.kind))[0];
+const legCard = (a, b) => shownWhere((x) => x.s.id === `far:${a}-${b}`)[0];
+
+function suggMsg(s) {
+  const p = s.params;
+  switch (s.kind) {
+    case "cityOver": return t("planOver", { city: p.city, needed: p.needed, given: p.given });
+    case "dayFull": return t("suggDayFull", { hours: fmtNum(p.hours), n: p.n });
+    case "farTown": return t("suggFarTown", { town: p.town, host: p.host, h: fmtNum(p.h) });
+    case "closedAll": return t("suggClosedAll", { stop: p.stop, city: p.city });
+    case "fixedClosed": return t("suggFixedClosed", { stop: p.stop, day: dayShort(p.date), time: fmtClock(p.time) });
+    case "farApart": return t("suggFar", { min: p.min });
+    default: return t("suggDupMsg", { a: p.a, b: p.b });
+  }
+}
+
+// The label and the small text of one option (strings-phase1.md section 11).
+function suggOpt(s, o) {
+  const p = o.params || {}, h = o.hint || {}, hint = [];
+  const unplanned = () => { if (h.unplanned?.length) hint.push(t("suggHintUnplanned", { names: nameList(h.unplanned) })); };
+  const ends = () => { if (h.endDate) hint.push(t("suggHintEndMoves", { date: shortDate(h.endDate) })); };
+  const frees = () => { if (h.frees) hint.push(t("suggHintFrees", { city: h.frees })); };
+  let label = "";
+  switch (o.id) {
+    case "useDay": label = t("suggUseDay", { donor: p.donor }); unplanned(); break;
+    case "unplan":
+      if (s.kind === "cityOver") { label = t("suggMoveNUnplanned", { n: p.n }); unplanned(); }
+      else if (s.kind === "farTown") { label = t("moveToUnplanned"); unplanned(); frees(); }
+      else if (s.kind === "closedAll") label = t("moveToUnplanned");
+      else label = t("suggMoveStopUnplanned", { stop: p.stop });
+      break;
+    case "addDay": label = t("suggAddDay"); ends(); break;
+    case "moveToDay": label = t("suggMoveStopTo", { stop: p.stop, day: dayShort(p.day) }); break;
+    case "dayTrip": label = t("suggDayTripFrom", { host: p.host }); hint.push(t("suggCostDays", { n: 0 })); break;
+    case "overnight": label = t("suggStayNight", { town: p.town }); hint.push(t("suggCostDays", { n: 1 })); break;
+    case "joinHost": label = t("suggAddToHost", { host: p.host }); frees(); break;
+    case "addOpenDay": label = t("suggAddOpenDay", { date: dayShort(p.date) }); ends();
+      if (h.startDate) hint.push(t("suggHintStartMoves", { date: shortDate(h.startDate) })); break;
+    case "keep": label = t("suggKeepIt"); hint.push(t("suggHintKeepClosed")); break;
+    case "setTime": label = t("suggChangeTimeTo", { time: fmtClock(p.time) }); break;
+    case "checkHours": label = t("suggCheckHours"); break;
+    case "unpin": label = t("suggUnpinMove", { day: dayShort(p.day) }); hint.push(t("suggHintTicket")); break;
+    case "transit": label = t("suggUseTransit"); break;
+    case "merge": label = t("suggMerge", { name: p.name }); hint.push(t("suggHintMerge")); break;
+    default: label = t("suggKeepBoth"); hint.push(t("suggHintKeepBoth"));
+  }
+  return { label, hint: hint.join(" ") };
+}
+
+function suggActionsHtml(s) {
+  const btns = s.options.map((o) => {
+    const v = suggOpt(s, o), cls = `${o.primary ? "btnPrimary" : "btnSecondary"} suggBtn`;
+    const hint = v.hint ? `<span class="sr">. </span><span class="suggBtnHint">${esc(v.hint)}</span>` : "";
+    if (o.apply?.type === "link") {
+      const stop = stopById(o.apply.stopId);
+      return `<a class="${cls}" href="${esc(stop ? placeLink(stop) : "#")}" target="_blank" rel="noopener noreferrer"><span class="suggBtnLabel">${esc(v.label)} <span aria-hidden="true">↗</span><span class="sr">${esc(t("footerNewTab"))}</span></span></a>`;
+    }
+    return `<button type="button" class="${cls}" data-opt="${esc(o.id)}"><span class="suggBtnLabel">${esc(v.label)}</span>${hint}</button>`;
+  }).join("");
+  return `<div class="suggActions">${btns}<button type="button" class="link suggNot">${esc(t("suggNotNow"))}</button></div>`;
+}
+
+function suggCardHtml(x) {
+  const s = x.s, dom = suggDomId(s.id), dup = s.kind === "duplicate";
+  const compare = dup ? `<ul class="suggCompare">${s.where.stopIds.map(stopById).filter(Boolean).map((o) =>
+    `<li><strong>${esc(o.name)}</strong><span>${esc(o.formatted)}</span></li>`).join("")}</ul>` : "";
+  const both = dup && s.params.bothFixed ? `<p class="suggDetail">${esc(t("suggDupBothFixed"))}</p>` : "";
+  return `<div class="notice suggCard${dup ? " suggDup" : ""}" id="${dom}" role="group" aria-labelledby="${dom}-l ${dom}-m" tabindex="-1" data-sugg="${esc(s.id)}" data-kind="${esc(s.kind)}">
+    <p class="suggEyebrow" id="${dom}-l">${esc(t(dup ? "suggDupTitle" : "suggLabel"))}</p>
+    <p class="suggMsg" id="${dom}-m">${esc(suggMsg(s))}</p>${compare}${both}${suggActionsHtml(s)}</div>`;
+}
+
+function suggLegHtml(x) {
+  const dom = suggDomId(x.s.id);
+  return `<li class="hop walk far suggLeg" id="${dom}" role="group" aria-labelledby="${dom}-m" tabindex="-1" data-sugg="${esc(x.s.id)}" data-kind="far">
+    <span class="ico ico-warn" aria-hidden="true"></span><span id="${dom}-m">${esc(suggMsg(x.s))}</span>${suggActionsHtml(x.s)}</li>`;
+}
+
+function transitLegHtml(a, b) {
+  const link = `https://www.google.com/maps/dir/?api=1&travelmode=transit&origin=${a.lat},${a.lng}&destination=${b.lat},${b.lng}`;
+  return `<li class="hop walk transit"><span>${esc(t("legTransit", { min: Planner.RULES.transitMin }))}</span>
+    <a class="rowBtn" href="${esc(link)}" target="_blank" rel="noopener noreferrer" aria-label="${esc(t("legDirectionsNamed", { from: a.name, to: b.name }))}">${esc(t("legDirections"))} <span aria-hidden="true">↗</span><span class="sr">${esc(t("footerNewTab"))}</span></a>
+    ${trip.readOnly ? "" : `<button type="button" class="rowBtn" data-act="walk" data-a="${esc(a.id)}" data-b="${esc(b.id)}" aria-label="${esc(t("legWalkNamed", { from: a.name, to: b.name }))}">${esc(t("legWalkInstead"))}</button>`}</li>`;
+}
+
+function suggSummaryHtml() {
+  const n = sg.items.length, h = sg.hidden.length;
+  if (!n && !h) return "";
+  return `<div id="suggSummary" class="suggSummary"><div class="suggSummaryRow">
+    <p id="suggCount" class="suggCount">${esc(n ? t(sg.mode === "city" ? "suggDupCount" : "suggCount", { n }) : t("suggNone"))}</p>
+    <button type="button" id="suggReview" class="btnSecondary" aria-label="${esc(t("suggReviewLabel"))}"${n ? "" : " hidden"}>${esc(t("suggReview"))}</button></div>
+    ${n ? `<p class="suggIntro muted">${esc(t("suggIntro"))}</p>` : ""}
+    ${h ? `<button type="button" id="suggShowHidden" class="link">${esc(t("suggHidden", { n: h }))}</button>` : ""}</div>`;
+}
+const suggMoreHtml = () => (sg.extra ? `<p class="suggMoreRow"><button type="button" id="suggMore" class="link" aria-expanded="${suggMoreOpen}">${esc(suggMoreOpen ? t("suggFewer") : t("suggMore", { n: sg.extra }))}</button></p>` : "");
+const undoLastHtml = () => `<button type="button" id="undoLastBtn" class="btnSecondary"${undoReady() ? "" : " hidden"}>${esc(t("suggUndoLast"))}</button>`;
+
+// ---- tapping ----
+function writePlan(nextTrip, nextStops) {
+  const patch = Planner.tripPatch(nextTrip);
+  noteSave(Store.updateTrip(trip, patch), trip);
+  Object.assign(trip, patch);
+  setStops(nextStops);
+  save();
+}
+
+function focusCard(id, firstButton = false) {
+  const el = [...document.querySelectorAll(".suggCard, .suggLeg")].find((c) => c.dataset.sugg === id);
+  if (!el) return false;
+  (firstButton ? el.querySelector(".suggBtn") || el : el).focus();
+  return true;
+}
+function focusHeading(city) {
+  if (view === "city") ([...$("groups").querySelectorAll(".cityName[data-city]")].find((e) => e.dataset.city === city) || $("groups").querySelector(".cityName[data-city]"))?.focus();
+  else $("dayBody").querySelector(".dayHeading")?.focus();
+}
+const leftText = () => (sg.items.length ? t("suggLeft", { n: sg.items.length }) : t("suggAllDone"));
+const newSuggText = (before) => { const n = sg.items.filter((x) => !before.has(x.s.id)).length; return n ? " " + t("suggNew", { n }) : ""; };
+
+// What the tap did, in the traveler's words (strings-phase1.md "Results").
+function suggResult(s, o, r) {
+  const p = o.params || {}, byId = (id) => r.stops.find((x) => x.id === id) || stops.find((x) => x.id === id);
+  const moved = r.unplanned.length ? t("suggMovedUnplanned", { n: r.unplanned.length, names: nameList(r.unplanned.map((id) => byId(id)?.name || "")) }) : "";
+  const end = r.trip.endDate;
+  switch (o.id) {
+    case "useDay": return [t("suggDoneUseDay", { donor: p.donor, city: p.city }), moved].filter(Boolean).join(" ");
+    case "addDay": return end && end !== trip.endDate ? t("suggDoneAddDayEnd", { city: p.city || s.params.city, date: shortDate(end) }) : t("suggDoneAddDay", { city: p.city || s.params.city });
+    case "unplan": return moved || t("movedUnplanned", { name: p.stop || "" });
+    case "moveToDay": return t("moved", { name: p.stop, date: dayLong(p.day) });
+    case "dayTrip": return t("suggDoneDayTrip", { town: p.town, host: p.host });
+    case "overnight": return t("suggDoneNight", { town: p.town });
+    case "joinHost": return t("suggDoneToHost", { town: s.params.town, host: p.host });
+    case "addOpenDay": return t("suggDoneOpenDay", { date: dayShort(p.date), city: p.city, stop: p.stop });
+    case "keep": return t("suggDoneKeep", { stop: p.stop });
+    case "setTime": return t("fixedSaved", { name: p.stop, time: fmtClock(p.time) });
+    case "unpin": return t("suggDoneUnpin", { stop: p.stop, day: dayShort(p.day) });
+    case "transit": return t("suggDoneTransit");
+    case "merge": return t("suggDoneMerge", { gone: p.drop, kept: p.keep });
+    default: return t("suggDoneKeepBoth");
+  }
+}
+
+function applySugg(id, optId, card) {
+  if (!trip || trip.readOnly) return;
+  const cur = suggRaw().list.find((s) => s.id === id);
+  if (!cur) { announce(t("suggStale")); render(); return; }
+  const o = optId === "notNow" ? null : cur.options.find((x) => x.id === optId);
+  if (optId !== "notNow" && !o) { announce(t("suggStale")); render(); return; }
+  card?.querySelectorAll("button").forEach((b) => { b.disabled = true; });
+  const host = sg.items.find((x) => x.s.id === id);
+  const city = (host?.stop && stopById(host.stop)?.city) || cur.where.city;
+  let r;
+  try { r = Planner.applySuggestion(trip, stops, cur, optId, hoursMap); } catch { r = { ok: false }; }
+  if (!r.ok) {
+    card?.querySelectorAll("button").forEach((b) => { b.disabled = false; });
+    if (card && !card.querySelector(".suggErr")) card.querySelector(".suggActions").insertAdjacentHTML("beforebegin", `<p class="fieldErr suggErr" role="alert">${esc(t("suggFailed"))}</p>`);
+    return;
+  }
+  const text = o ? suggResult(cur, o, r) : "";
+  writePlan(r.trip, r.stops);
+  lastChange = o ? { undo: r.undo, tripId: trip.id, after: fingerprint(), id } : null;
+  for (const sid of [...r.unplanned, ...r.removed]) moveInfo.delete(sid);
+  render();
+  focusHeading(city);
+  if (o) {
+    announce(`${text} ${leftText()}`);
+    showToast(text, { act: undoLast, trip: trip.id });
+  } else { hideToast(); announce(`${t("suggDismissed")} ${leftText()}`); }
+}
+
+function undoLast() {
+  const c = lastChange;
+  if (!c || !undoReady()) { hideToast(); lastChange = null; if (trip) render(); return; }
+  writePlan(c.undo.trip, c.undo.stops);
+  lastChange = null; hideToast();
+  render();
+  if (!focusCard(c.id, true)) focusHeading();
+  announce(t("suggUndone"));
+}
+
+function suggClick(e) {
+  if (!trip) return false;
+  const btn = e.target.closest("button");
+  if (!btn) return false;
+  const card = btn.closest(".suggCard, .suggLeg");
+  if (card && btn.classList.contains("suggBtn")) { applySugg(card.dataset.sugg, btn.dataset.opt, card); return true; }
+  if (card && btn.classList.contains("suggNot")) { applySugg(card.dataset.sugg, "notNow", card); return true; }
+  if (btn.id === "suggReview") {
+    const first = sg.items[0];
+    if (!first) return true;
+    if (sg.mode === "day") { dayShown = first.date; suggMoreOpen = false; }
+    render();
+    focusCard(first.s.id);
+    return true;
+  }
+  if (btn.id === "suggMore") { suggMoreOpen = !suggMoreOpen; render(); $("suggMore")?.focus(); return true; }
+  if (btn.id === "undoLastBtn") { undoLast(); return true; }
+  if (btn.id === "suggShowHidden") {
+    const patch = Planner.tripPatch(Planner.showHidden(trip));
+    noteSave(Store.updateTrip(trip, patch), trip);
+    Object.assign(trip, patch);
+    render();
+    announce(sg.items.length ? t("suggCount", { n: sg.items.length }) + "." : t("suggNone"));
+    const first = sg.items[0];
+    if (!(first && focusCard(first.s.id))) $("suggReview")?.focus();
+    return true;
+  }
+  return false;
+}
+$("groups").addEventListener("click", suggClick);
+
+// "Walk instead": puts a leg back on foot
+function walkInstead(a, b) {
+  if (!trip || trip.readOnly) return;
+  const patch = Planner.tripPatch(Planner.setTransit(trip, a, b, false));
+  noteSave(Store.updateTrip(trip, patch), trip);
+  Object.assign(trip, patch);
+  render();
+  if (!focusCard(`far:${a}-${b}`)) focusHeading();
+}
+
+// Must-see: a stop she has marked is never moved by a suggestion
+function toggleMust(id) {
+  const s = stopById(id);
+  if (!s || trip.readOnly) return;
+  const on = s.must !== true, next = { ...s };
+  if (on) next.must = true; else delete next.must;
+  replaceStop(next); save(); render();
+  announce(t(on ? "mustOn" : "mustOff", { name: s.name }));
+  focusRow(id, "must");
+}
+const mustBadge = (s, hide) => (s.must === true ? ` <span class="mustBadge"${hide ? ' aria-hidden="true"' : ""}><span class="ico ico-star-fill" aria-hidden="true"></span>${esc(t("mustLabel"))}</span>` : "");
+const mustButton = (s) => `<button type="button" class="rowBtn mustBtn" data-act="must" data-id="${esc(s.id)}" aria-pressed="${s.must === true}" aria-label="${esc(t("mustNamed", { name: s.name }))}"><span class="ico ${s.must === true ? "ico-star-fill" : "ico-star"}" aria-hidden="true"></span>${esc(t("mustLabel"))}</button>`;
+
+// How many suggestions a stop she just added is part of (for the status line)
+const dupCountFor = (id) => suggRaw().list.filter((s) => s.kind === "duplicate" && s.where.stopIds.includes(id)).length;
+
+// Day trip and night away labels (ux.md C7)
+function dayTypeHtml(d, i) {
+  const days = plannedDays();
+  if (d.type === "dayTrip") {
+    return `<p class="dayTag dayTrip">${esc(t("dayTripTag", { host: d.host }))}</p>
+      <p class="dayNote"><span>${esc(t("dayTripMeta", { h: fmtNum((d.eachWayMin || 0) / 60), time: fmtClock("08:30") }))}</span></p>`;
+  }
+  if (d.type === "overnight") {
+    return `<p class="dayTag dayNight"><span class="ico ico-house" aria-hidden="true"></span>${esc(t("nightTag", { town: d.city }))}</p>
+      <p class="dayNote"><span>${esc(t("nightHotel"))}</span></p>`;
+  }
+  if (days[i + 1]?.type === "overnight") return `<p class="dayNote"><span>${esc(t("nightBefore", { town: days[i + 1].city }))}</span></p>`;
+  if (days[i - 1]?.type === "overnight") return `<p class="dayNote"><span>${esc(t("nightAfter"))}</span></p>`;
+  return "";
+}
+
 // ---- the By city | By day switch ----
 function renderSwitch() {
   const hasDates = tripDateList().length > 0, can = hasDates && stops.length > 0;
@@ -1076,7 +1389,7 @@ function renderSwitch() {
 
 document.querySelectorAll('input[name="planView"]').forEach((r) => r.addEventListener("change", () => {
   if (!r.checked) return;
-  view = r.value; replanning = false;
+  view = r.value; replanning = false; suggMoreOpen = false;
   render();
 }));
 $("addDatesBtn").addEventListener("click", () => { if (trip) { openTripDialog("edit", trip.id); $("tripStartInput").focus(); } });
@@ -1173,6 +1486,7 @@ async function planFlow() {
   $("dayBody").querySelector(".dayHeading")?.focus();
   const parts = [t("planDone", { n: plan.days.length })];
   if (plan.unplanned.length) parts.push(t("planPlanned", { n: plan.unplanned.length }));
+  if (sg.items.length) parts.push(t("suggCount", { n: sg.items.length }) + ".");
   announce(parts.join(" "));
 }
 
@@ -1250,6 +1564,8 @@ const rowBtn = (act, s, label, aria, extra = "") => `<button type="button" class
 
 function stopHoursHtml(s) {
   if (!hoursChecked || !s.day) return "";
+  const card = stopCard(s.id, ["closedAll", "fixedClosed"]);     // a suggestion replaces the plain warning
+  if (card) return suggCardHtml(card);
   const entry = hoursMap.get(s.id);
   if (!entry) {
     return `<p class="stopHours">${esc(t("hoursUnknown"))} <a href="${esc(placeLink(s))}" target="_blank" rel="noopener noreferrer">${esc(t("hoursCheckGoogle"))} <span aria-hidden="true">↗</span><span class="sr">${esc(t("footerNewTab"))}</span></a></p>`;
@@ -1286,6 +1602,11 @@ function dayRowsHtml(list, { stay = null, color, showStay = false }) {
     <span class="anchorText">${esc(label)}</span>${withBtn && !ro ? `<button type="button" class="rowBtn" id="changeHotelBtn" aria-label="${esc(t("hotelChangeNamed", { name: stay.name }))}">${esc(t("hotelChange"))}</button>` : ""}</li>`;
   const walk = (a, b) => {
     const d = fmtKm(km(a, b)), min = Planner.walkMinutes(a, b);
+    if (a.id && b.id) {
+      if (Planner.isTransit(trip, a.id, b.id)) { out.push(transitLegHtml(a, b)); return; }
+      const card = legCard(a.id, b.id);
+      if (card) { out.push(suggLegHtml(card)); return; }
+    }
     if (km(a, b) > RIDE_KM) {                       // a day trip or a hop between towns: not a walk
       out.push(`<li class="hop walk far"><span class="ico ico-warn" aria-hidden="true"></span><span>${esc(t("rideLeg", { km: d, min: fmtMinutes(legMinutes(a, b)) }))}</span></li>`);
       return;
@@ -1318,15 +1639,15 @@ function dayStopHtml(s, num, color, dayList) {
     ? `<p class="stopHours"><span class="ico ico-walk" aria-hidden="true"></span>${esc(t("dayTripTo", { city: s.city }))}</p>` : "";
   const same = TIME_RE.test(s.time) && dayList.some((o) => o.id !== s.id && o.time === s.time && o.day === s.day)
     ? `<p class="stopHours">${esc(t("fixedSameTime", { time: fmtClock(s.time) }))}</p>` : "";
-  const btns = ro ? "" : `<div class="stopActions">${rowBtn("move", s, t("stopMove"), t("stopMoveNamed", { name: s.name }), ' aria-haspopup="dialog"')}${
+  const btns = ro ? "" : `<div class="stopActions">${unp ? "" : mustButton(s)}${rowBtn("move", s, t("stopMove"), t("stopMoveNamed", { name: s.name }), ' aria-haspopup="dialog"')}${
     unp ? "" : rowBtn("time", s, t(TIME_RE.test(s.time) ? "fixedChange" : "fixedSet"), t(TIME_RE.test(s.time) ? "fixedChangeNamed" : "fixedSetNamed", { name: s.name }))}</div>`;
   return `<li class="stop dayStop${unp ? " unplanned" : ""}" data-id="${esc(s.id)}">
     ${unp ? "" : `<span class="num" style="background:${esc(color)}">${num}</span>`}
     <div class="stopBody">
-      <div class="stopName">${esc(s.name)}${unp ? "" : timeBadge(s)}</div>
+      <div class="stopName">${esc(s.name)}${unp ? "" : timeBadge(s)}${mustBadge(s, !unp && !ro)}</div>
       <div class="stopAddr">${esc(s.formatted)}</div>
       ${s.note ? `<div class="stopNote">${esc(s.note)}</div>` : ""}
-      ${trippy}${unp ? "" : stopHoursHtml(s)}${same}
+      ${trippy}${unp ? "" : stopHoursHtml(s)}${same}${(() => { const c = unp ? null : stopCard(s.id, ["duplicate"]); return c ? suggCardHtml(c) : ""; })()}
       ${btns}
     </div>
     ${delButton(s)}
@@ -1351,7 +1672,7 @@ function renderDayView() {
   const col = (c) => colors.get(c) || COLORS[0];
 
   // picker (options rebuilt only when they change)
-  const opts = days.map((d) => `<option value="${esc(d.date)}">${esc(t("dayHeading", { date: dayShort(d.date), city: d.city }))}</option>`).join("")
+  const opts = days.map((d) => `<option value="${esc(d.date)}">${esc(t(d.type === "dayTrip" ? "dayOptDayTrip" : d.type === "overnight" ? "dayOptNight" : "dayHeading", { date: dayShort(d.date), city: d.city }))}</option>`).join("")
     + `<option value="all">${esc(t("dayAll"))}</option><option value="unplanned">${esc(t("dayUnplanned", { n: unplanned.length }))}</option>`;
   if (opts !== pickerHtml) { $("daySelect").innerHTML = opts; pickerHtml = opts; }
   $("daySelect").value = dayShown;
@@ -1360,7 +1681,8 @@ function renderDayView() {
   $("dayNext").disabled = at < 0 || at >= dates.length - 1;
 
   $("hotelHolder").append($("hotelBox"));         // park it so the body can be rebuilt
-  let html = hoursChecked ? "" : `<p class="dayNote"><span class="ico ico-clock" aria-hidden="true"></span><span>${esc(t("hoursNotSaved"))}</span></p>`;
+  suggCompute("day");
+  let html = suggSummaryHtml() + (hoursChecked ? "" : `<p class="dayNote"><span class="ico ico-clock" aria-hidden="true"></span><span>${esc(t("hoursNotSaved"))}</span></p>`);
   const drawn = [], hotels = [];
   let restart = true;
   if (dayShown === "unplanned") {
@@ -1372,7 +1694,8 @@ function renderDayView() {
     const shown = dayShown === "all" ? days : days.filter((d) => d.date === dayShown);
     const over = Planner.planDays(trip, stops, perCityCounts(days)).over || [];
     const cities = new Set(shown.map((d) => d.city));
-    html += over.filter((o) => cities.has(o.city)).map(overHtml).join("");
+    const carded = new Set(dayCards(dayShown).filter((x) => x.s.kind === "cityOver").map((x) => x.s.params.city));
+    html += over.filter((o) => cities.has(o.city) && !carded.has(o.city)).map(overHtml).join("");
     shown.forEach((d) => {
       const list = Planner.dayStops(trip, stops, d.date), stay = stayFor(d.city), single = dayShown !== "all";
       html += dayBlockHtml(d, dates.indexOf(d.date), dates.length, list, stay, col(d.city), single);
@@ -1413,8 +1736,11 @@ function perCityCounts(days) {
 function dayBlockHtml(d, i, n, list, stay, color, single) {
   const heading = t("dayHeading", { date: dayShort(d.date), city: d.city });
   const moved = list.filter((s) => moveInfo.get(s.id)?.to === d.date).length;
+  const cards = single ? dayCards(d.date) : [], cardFull = cards.some((x) => x.s.kind === "dayFull");
+  const mine = sg.items.filter((x) => x.date === d.date).length;
   let h = `<div class="dayBlock"><h3 class="dayHeading" tabindex="-1"><span class="dot" style="background:${esc(color)}"></span>${esc(heading)}</h3>
-    <p class="dayMeta">${esc(t("dayPosition", { i: i + 1, n }) + " · " + t("stopsCount", { n: list.length }))}</p>`;
+    ${dayTypeHtml(d, i)}<p class="dayMeta">${esc(t("dayPosition", { i: i + 1, n }) + " · " + t("stopsCount", { n: list.length }) + (!single && mine ? " · " + t("suggCount", { n: mine }) : ""))}</p>
+    ${single ? suggMoreHtml() : ""}${cards.map((x) => suggCardHtml(x)).join("")}`;
   if (single && list.length) {
     const wide = window.matchMedia("(min-width: 700px)").matches;
     const links = Hours.dayLinks(list, stay, wide ? { maxWaypoints: Hours.MAX_WAYPOINTS.other } : {});
@@ -1423,8 +1749,8 @@ function dayBlockHtml(d, i, n, list, stay, color, single) {
   }
   if (moved) h += `<p class="dayNote warn"><span class="ico ico-warn" aria-hidden="true"></span><span>${esc(t("hoursMovedCount", { n: moved }))}</span></p>`;
   const mins = dayLoad(list);
-  if (mins > Planner.RULES.dayMin) h += `<p class="dayNote warn"><span class="ico ico-clock" aria-hidden="true"></span><span>${esc(t("dayFull", { h: Math.round(mins / 60) }))}</span></p>`;
-  if (list.length > 6) h += `<p class="dayNote warn"><span class="ico ico-warn" aria-hidden="true"></span><span>${esc(t("dayBusy", { n: list.length }))}</span></p>`;
+  if (!cardFull && mins > Planner.RULES.dayMin) h += `<p class="dayNote warn"><span class="ico ico-clock" aria-hidden="true"></span><span>${esc(t("dayFull", { h: Math.round(mins / 60) }))}</span></p>`;
+  if (!cardFull && list.length > 6) h += `<p class="dayNote warn"><span class="ico ico-warn" aria-hidden="true"></span><span>${esc(t("dayBusy", { n: list.length }))}</span></p>`;
   const unknown = hoursChecked ? list.filter((s) => !hoursMap.has(s.id)).length : 0;
   if (unknown > 1) h += `<p class="dayNote"><span>${esc(t("hoursUnknownCount", { n: unknown }))}</span></p>`;
   h += list.length
@@ -1433,14 +1759,14 @@ function dayBlockHtml(d, i, n, list, stay, color, single) {
   if (single) {
     h += `<div data-hotel-slot data-city="${esc(d.city)}"></div>
       <div class="dayTools"><button type="button" id="checkHoursBtn" class="btnSecondary" data-act="check">${esc(t("hoursCheck"))}</button>
-      <button type="button" id="replanBtn" class="btnSecondary" data-act="replan">${esc(t("planAgain"))}</button></div>`;
+      <button type="button" id="replanBtn" class="btnSecondary" data-act="replan">${esc(t("planAgain"))}</button>${undoLastHtml()}</div>`;
   }
   return h + "</div>";
 }
 
 // The day picker
 function selectDay(v) {
-  dayShown = v;
+  dayShown = v; suggMoreOpen = false;
   render();
   const d = plannedDays().find((x) => x.date === v);
   $("dayStatus").textContent = d ? `${t("dayHeading", { date: dayShort(v), city: d.city })}, ${t("stopsCount", { n: Planner.dayStops(trip, stops, v).length })}`
@@ -1458,7 +1784,7 @@ $("dayPrev").addEventListener("click", () => stepDay(-1));
 $("dayNext").addEventListener("click", () => stepDay(1));
 
 $("dayBody").addEventListener("click", (e) => {
-  if (stopClick(e)) return;
+  if (suggClick(e) || stopClick(e)) return;
   const b = e.target.closest("[data-act], #changeHotelBtn");
   if (!b || !trip) return;
   const act = b.dataset.act;
@@ -1466,6 +1792,8 @@ $("dayBody").addEventListener("click", (e) => {
   else if (act === "move") openMove(b.dataset.id);
   else if (act === "time") openTime(b.dataset.id, b.dataset.focus === "day");
   else if (act === "keep") keepOnDay(b.dataset.id, b.dataset.day);
+  else if (act === "must") toggleMust(b.dataset.id);
+  else if (act === "walk") walkInstead(b.dataset.a, b.dataset.b);
   else if (act === "check") checkHours();
   else if (act === "replan") { replanning = true; setup = null; render(); $("planDaysBtn")?.focus(); }
   else if (act === "addstop") { $("add").scrollIntoView({ block: "center" }); $("name").focus(); }
@@ -1515,7 +1843,7 @@ $("moveCancel").addEventListener("click", () => moveDlg.close());
 function doMove(id, date) {
   const s = stopById(id);
   if (!s || !trip || trip.readOnly) return;
-  const before = { ...s };
+  const before = { ...s }, seen = new Set(sg.items.map((x) => x.s.id));
   let next;
   if (date) next = { ...s, day: date, keepDay: true };          // a hand move is never undone by a re-plan
   else { const { day, time, keepDay, ...rest } = s; next = rest; }   // Unplanned: a time needs a day, so it goes too (Undo brings it back)
@@ -1524,7 +1852,7 @@ function doMove(id, date) {
   const text = !date ? t("movedUnplanned", { name: s.name })
     : TIME_RE.test(s.time) ? t("fixedMovedKeeps", { name: s.name, date: dayLong(date), time: fmtClock(s.time) })
     : t("moved", { name: s.name, date: dayLong(date) });
-  announce(text);
+  announce(text + newSuggText(seen));
   showToast(text, { act: () => undoMove(before), trip: trip.id });
   focusRow(id, "move");
 }

@@ -113,6 +113,8 @@ async function open({ seed = {}, path = "/", width = 390, height = 844, key = "T
 const trip = (page, id) => page.evaluate((k) => JSON.parse(localStorage.getItem(k)), T(id));
 const txt = (page, sel) => page.evaluate((s) => document.querySelector(s)?.textContent.replace(/\s+/g, " ").trim() ?? null, sel);
 const all = (page, sel) => page.$$eval(sel, (l) => l.map((e) => e.textContent.replace(/\s+/g, " ").trim()));
+// Phase 1b: a suggestion card replaces the plain note about the same problem; "Not now" brings the note back
+const dismissAll = async (pg) => { for (let n = 0; n < 14 && await pg.locator(".suggNot").count(); n++) await pg.locator(".suggNot").first().click(); };
 const rowOf = (page, id) => page.locator(`#dayBody .stop[data-id="${id}"]`);
 const status = (page) => txt(page, "#msg");
 const sideways = (page) => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
@@ -360,6 +362,7 @@ const { ctx: C, page: P } = await open({ seed: seedMain });
   ok(fixed.time === "10:00" && fixed.day === "2027-03-08", "7g the time is saved with the day");
   ok(/Fixed 10:00/.test(await rowOf(P, "r1").locator(".timeBadge").textContent()), "7h the row shows 'Fixed 10:00'");
   ok((await P.evaluate(() => document.activeElement.dataset.act + ":" + document.activeElement.textContent)) === "time:Change time", "7i focus returns to the stop's button, now 'Change time'");
+  if (await rowOf(P, "r1").locator(".suggNot").count()) await rowOf(P, "r1").locator(".suggNot").click();   // Phase 1b: a suggestion card replaces the plain warning until Not now
   ok(/This stop is fixed, so it didn't move/.test(await rowOf(P, "r1").textContent()) && (await rowOf(P, "r1").locator(".stopWarn button").textContent()) === "Change day", "7j closed that day and fixed: says so and offers Change day");
   ok((await rowOf(P, "r1").locator('[data-act="keep"]').count()) === 0, "7k a fixed stop has no Keep on button");
   await P.click('#dayBody .stop[data-id="r1"] .stopWarn button');
@@ -379,6 +382,7 @@ const { ctx: C, page: P } = await open({ seed: seedMain });
   await P.selectOption("#daySelect", (await trip(P, "t1")).stops.find((s) => s.id === "f1").day);
   await P.locator('#dayBody .stop[data-id="f1"] .stopActions [data-act="time"]').click();
   await P.fill("#timeInput", "08:00"); await P.click("#timeSave");
+  await dismissAll(P);
   const duomo = (await rowOf(P, "f1").textContent()).replace(/\s+/g, " ");
   ok(/Closed at 8:00 AM\. Opens at 1:00 PM\./.test(duomo), "7p fixed at 8:00, opens at 13:00: 'Opens at' warning: " + duomo.slice(0, 140));
   // Day sheet: moving a fixed stop by hand keeps the time
@@ -462,8 +466,9 @@ const { ctx: C, page: P } = await open({ seed: seedMain });
   await P.goto(url + "/?trip=far"); await waitMap(P); await toByDay(P);
   await P.click("#planDaysBtn"); await P.waitForSelector("#dayView:not([hidden])");
   ok((await P.locator("#dayBody .stop").count()) === 2 && (await P.locator("#dayBody .hop.walk").count()) === 1, "10a two stops with one walking row between");
+  await dismissAll(P);
   const walkText = await txt(P, "#dayBody .hop.walk");
-  ok(/about \d+ min walk/.test(walkText) && (await P.locator("#dayBody .hop.walk.far").count()) === 1 && /Far apart: about \d+ min walk\. Consider a taxi or metro\./.test(walkText), "10b far apart: icon row with words: " + walkText);
+  ok(/about \d+ min walk/.test(walkText) && (await P.locator("#dayBody .hop.walk.far").count()) === 1 && /Far apart: about \d+ min walk\./.test(walkText), "10b far apart: icon row with words: " + walkText);
   ok(/^Where are you staying in Roma\?$/.test(await txt(P, "#hotelSummary")) && !(await P.evaluate(() => document.querySelector("#hotelBox").open)), "10c the hotel card asks 'Where are you staying in Roma?', closed");
   ok((await P.locator("#dayBody .dayAnchor").count()) === 0, "10d no hotel yet: no Start row");
   await P.click("#hotelSummary");
@@ -502,6 +507,7 @@ const { ctx: C, page: P } = await open({ seed: seedMain });
   const phone = await open({ seed: { [T("dense")]: dense }, path: "/?trip=dense", width: 390 });
   await waitMap(phone.page); await toByDay(phone.page);
   await phone.page.click("#planDaysBtn"); await phone.page.waitForSelector("#dayView:not([hidden])");
+  await dismissAll(phone.page);
   ok(/This day has 8 stops\. Most people manage 4 to 6\./.test(await txt(phone.page, "#dayBody")), "11a more than 6 stops: 'Most people manage 4 to 6.'");
   ok(/Full day: about \d+ hours planned\./.test(await txt(phone.page, "#dayBody")), "11a2 a day over 450 minutes: 'Full day: about N hours planned.' (icon plus text)");
   const parts = await all(phone.page, "#dayBody .dayLinks a");
@@ -558,6 +564,7 @@ const PLANNED = (extra = {}) => {
   const osm = stop("o1", "Little Museum", "Roma", 41.9, 12.49, 1, { source: "osm", osmHours: "Mo-Fr 09:00-17:00" }); delete osm.placeId;
   const osmTrip = await open({ seed: { [T("osm")]: rec("osm", "Osm", [osm], { startDate: "2027-03-13", endDate: "2027-03-13" }) }, path: "/?trip=osm", key: "" });
   await toByDay(osmTrip.page); await osmTrip.page.click("#planDaysBtn"); await osmTrip.page.waitForSelector("#dayView:not([hidden])");
+  await dismissAll(osmTrip.page);
   ok(/Closed on all your days in Roma/.test(await rowOf(osmTrip.page, "o1").textContent()), "12k OSM hours (Mo-Fr) on a Saturday: closed on all your days, with no network call");
   ok(/OpenStreetMap contributors/.test(await txt(osmTrip.page, "#hoursNote")) && (await osmTrip.page.getAttribute("#hoursNote a", "href")).includes("openstreetmap.org/copyright"), "12l the OSM credit shows where OSM hours appear");
   ok(osmTrip.hits.length === 0, "12m and nothing was asked of Google");
@@ -567,6 +574,7 @@ const PLANNED = (extra = {}) => {
   const closedAll = await open({ seed: { [T("far")]: rec("far", "Far test", [ROMA[0], ROMA[4]], { startDate: "2027-03-08", endDate: "2027-03-08" }) }, path: "/?trip=far" });
   await waitMap(closedAll.page); await toByDay(closedAll.page);
   await closedAll.page.click("#planDaysBtn"); await closedAll.page.waitForSelector("#dayView:not([hidden])");
+  await dismissAll(closedAll.page);
   ok(/Closed on all your days in Roma\. Check your dates\./.test(await rowOf(closedAll.page, "r1").textContent()) && (await rowOf(closedAll.page, "r1").locator('[data-act="keep"]').count()) === 0, "12n closed on every day she is in the city: flagged, not moved, no Keep button");
   await closedAll.ctx.close();
 }
@@ -674,7 +682,7 @@ const PLANNED = (extra = {}) => {
   await page.evaluate(() => { picked = { formatted: "Trevi, Roma", city: "Roma", lat: 41.9009, lng: 12.4833, source: "osm", located: Date.now() }; });
   await page.click("#addBtn");
   await page.waitForFunction(() => /unplanned/.test(document.querySelector("#msg").textContent));
-  ok((await status(page)) === "Added Trevi Fountain in Roma. It's unplanned.", "16b a stop added after planning is unplanned: " + (await status(page)));
+  ok((await status(page)).startsWith("Added Trevi Fountain in Roma. It's unplanned."), "16b a stop added after planning is unplanned: " + (await status(page)));
   ok((await txt(page, "#tripToastUndo")) === "Move" && !(await page.isHidden("#tripToast")), "16c the toast offers Move");
   await page.click("#tripToastUndo");
   ok(await page.isVisible("#moveDialog") && (await txt(page, "#moveDialogTitle")) === "Move Trevi Fountain", "16d Move opens the day list for the new stop");

@@ -39,6 +39,15 @@ in the same colors as the map, how many stops and cities it has, and which citie
   also uses them to move a closed stop to a day it is open. Hours are asked for only when you tap one of those buttons (up to
   60 stops per visit), kept in memory and never saved, so after a reload the warnings are gone until you check again. Some
   hours come from OpenStreetMap contributors.
+- **Suggestions.** When the finished plan has a problem (a city short of days, a packed day, a far town that fills a day, a
+  stop closed on every day you are there, a fixed stop on a closed day or outside its hours, a far walk, a likely duplicate)
+  the app shows a card with one to three buttons and **Not now**. Nothing changes until you tap. Every tap can be undone:
+  from the **Undo** line, or **Undo last change** (it stays until your next change). The card replaces the plain note about
+  the same problem; **Not now** brings the note back and **Show hidden** restores the cards. A day shows at most 3 cards
+  (**Show n more**); **Review** jumps to the most important one. **By city** shows only duplicates ("Same place?": **Merge**
+  or **Keep both**). A far walk can become **Transit** (with **Directions** and **Walk instead**). A whole day can be marked
+  **Day trip from** a base city or a **Night in** a town. **Must-see** (a star on each stop in By day) keeps a stop where
+  it is. Fixed stops are never moved by a suggestion. Suggestions work offline; **Check the hours** is a link and needs a connection.
 - Everything except the hours check works offline.
 
 ## Import a Google Maps list

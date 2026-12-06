@@ -99,6 +99,7 @@ ok(!opt(fo, "addDay"), "A: 'Add a day' is not offered: it would move the booked 
 const un = opt(fo, "unplan");
 ok(un && fo.options.indexOf(un) === 1 && un.hint.unplanned.length === un.apply.stopIds.length && un.apply.stopIds.every((x) => italy.find((s) => s.id === x).city !== "Roma"),
   `A: button 2 moves the ${un?.hint.unplanned.length} lowest-priority Firenze stops (${un?.hint.unplanned.join(", ")}), shops first`);
+ok(!un.hint.unplanned.includes("Tower of Pisa"), "A: the Tower of Pisa is not picked as 'farthest': Pisa is why that day trip exists");
 { const r = Planner.applySuggestion(trip, stops, fo, "useDay");
   const fDays = r.trip.days.filter((d) => d.city === "Firenze").map((d) => d.date);
   const moved = r.stops.filter((s) => J(s) !== J(stops.find((x) => x.id === s.id)));
@@ -120,7 +121,30 @@ ok(J(town.options.map((o) => o.id)) === J(["dayTrip", "unplan", "overnight"]) &&
   ok(r.ok && d.type === "dayTrip" && d.host === "Venezia" && d.eachWayMin === 120 && J(r.stops) === J(stops), "C applied: the day is a day trip from Venezia (stops unchanged, the day was already next to Venezia)");
   ok(!Planner.suggest(r.trip, r.stops).some((s) => s.kind === "farTown"), "C applied: the card does not come back for a day the traveler marked");
   const o = Planner.applySuggestion(trip, stops, town, "overnight");
-  ok(o.ok && o.trip.days.find((x) => x.date === town.where.date).type === "overnight", "C: 'Stay a night' marks the day overnight"); }
+  ok(o.ok && o.trip.days.find((x) => x.date === town.where.date).type === "overnight", "C: 'Stay a night' marks the day overnight");
+  // Plan my days again: the mark stays on the town's day, so the card stays gone.
+  for (const [label, x] of [["day trip", r], ["overnight", o]]) {
+    const p2 = Planner.planDays(x.trip, x.stops, Planner.suggestDays(x.trip, x.stops));
+    const t2 = { ...x.trip, days: p2.days }, s2 = Planner.applyPlan(x.stops, p2);
+    const d2 = p2.days.find((dd) => dd.type);
+    ok(d2 && d2.city === town.where.city && d2.type === x.trip.days.find((dd) => dd.type).type && p2.days.filter((dd) => dd.type).length === 1 &&
+      !Planner.suggest(t2, s2).some((s) => s.kind === "farTown"), `C, then Plan my days: the ${label} mark is kept and the far-town card does not come back`);
+  } }
+// C skips the trip's first and last day (confirmed): the traveler arrives or leaves there anyway.
+{ const ve = [0, 1, 2].map((i) => stop("Campo " + i, "Venezia", 45.437 + i * 0.002, 12.335)), bl = [stop("Sedico", "Sedico", 46.11, 12.1), stop("Belluno", "Belluno", 46.14, 12.22)];
+  const at = (cities) => { const days = cities.map((city, i) => ({ date: `2027-03-${String(8 + i).padStart(2, "0")}`, city }));
+    const t = { startDate: days[0].date, endDate: days.at(-1).date, days };
+    const st = [...ve.map((s) => ({ ...s, day: days.find((d) => d.city === "Venezia").date })), ...bl.map((s) => ({ ...s, day: days.find((d) => d.city === "Sedico").date }))];
+    return Planner.suggest(t, st).filter((s) => s.kind === "farTown").length; };
+  ok(at(["Venezia", "Sedico", "Venezia"]) === 1 && at(["Venezia", "Venezia", "Sedico"]) === 0 && at(["Sedico", "Venezia", "Venezia"]) === 0,
+    "C: the Belluno-area day mid-trip gets the card; as the trip's first or last day it does not"); }
+// Rule 8: a satellite town's stop is never the 'farthest' one on a packed day, and does not pull the day's centre.
+{ const fi = [["Piazza della Signoria", 43.7696, 11.2558], ["Ponte Vecchio", 43.768, 11.2531], ["Duomo", 43.7731, 11.256], ["Santa Croce", 43.7686, 11.2623],
+    ["Mercato Centrale", 43.7764, 11.2531], ["Uffizi", 43.7678, 11.2553], ["Palazzo Pitti", 43.7652, 11.25], ["Piazzale Michelangelo", 43.7629, 11.265]].map(([nm, la, ln]) => stop(nm, "Firenze", la, ln, { day: "2027-03-09" }));
+  const pisa = stop("Tower of Pisa", "Pisa", 43.723, 10.396, { day: "2027-03-09" });
+  const t = { startDate: "2027-03-08", endDate: "2027-03-10", days: ["Firenze", "Firenze", "Firenze"].map((city, i) => ({ date: `2027-03-${String(8 + i).padStart(2, "0")}`, city })) };
+  const full = Planner.suggest(t, [...fi, pisa]).find((s) => s.kind === "dayFull");
+  ok(full && opt(full, "unplan")?.params.stop === "Piazzale Michelangelo", `rule 8: on a packed Firenze day the farthest Florence stop goes, not the Tower of Pisa (${opt(full, "unplan")?.params.stop})`); }
 
 // B. The Colosseum day is packed; the Ancient Rome bundle and the booking never move.
 const colDay = sugg.find((s) => s.kind === "dayFull" && s.where.date === "2027-03-18");

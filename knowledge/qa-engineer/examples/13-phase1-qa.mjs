@@ -454,11 +454,13 @@ const notDone = (page) => page.waitForFunction(() => document.querySelector("#ho
   // fixed stop closed: pin the Colosseum on Monday at 10:00 (closed Mondays) -> it says so and does not move
   await page.selectOption("#daySelect", "2027-03-08");
   await rowOf(page, "r1").locator('.stopActions [data-act="time"]').click(); await page.fill("#timeInput", "10:00"); await page.click("#timeSave");
+  if (await rowOf(page, "r1").locator(".suggNot").count()) await rowOf(page, "r1").locator(".suggNot").click();   // Phase 1b: the card replaces the plain warning until Not now
   ok(/This stop is fixed, so it didn't move/.test(await rowOf(page, "r1").textContent()), "3v a fixed stop on a closed day is warned, not moved");
   // time-level: Duomo opens 13:00, fix at 08:00
   const fday = (await trip(page, "t1")).stops.find((s) => s.id === "f1").day;
   await page.selectOption("#daySelect", fday);
   await rowOf(page, "f1").locator('.stopActions [data-act="time"]').click(); await page.fill("#timeInput", "08:00"); await page.click("#timeSave");
+  if (await rowOf(page, "f1").locator(".suggNot").count()) await rowOf(page, "f1").locator(".suggNot").click();
   ok(/Closed at 8:00 AM\. Opens at 1:00 PM\./.test(await rowOf(page, "f1").textContent()), "3w time-level warning for a fixed stop: " + (await rowOf(page, "f1").textContent()).replace(/\s+/g, " ").slice(0, 120));
   await rowOf(page, "f1").locator('.stopActions [data-act="time"]').click(); await page.fill("#timeInput", "14:00"); await page.click("#timeSave");
   ok(!/Closed at|Opens at/.test(await rowOf(page, "f1").textContent()), "3x fixed at 14:00 (open 13:00-18:00): no warning");
@@ -643,7 +645,7 @@ const wp = (u) => { const q = new URL(u).searchParams.get("waypoints"); return q
   const d = await open({ seed: { [T("d1")]: oneDay(near) }, path: "/?trip=d1", width: 390 }); await waitMap(d.page); await toByDay(d.page);
   const hops = await all(d.page, "#dayBody .hop.walk");
   const farHops = await d.page.locator("#dayBody .hop.walk.far").count();
-  ok(hops.length === 2 && farHops === 1 && /^[\d.]+ ?k?m · about 1\d min walk$/.test(hops[0]) && /Far apart: about 2\d min walk\. Consider a taxi or metro\./.test(hops[1]), "5g about 15 min is a plain walk, about 24 min is flagged with words: " + hops.join(" | "));
+  ok(hops.length === 2 && farHops === 1 && /^[\d.]+ ?k?m · about 1\d min walk$/.test(hops[0]) && /Far apart: about 2\d min walk\./.test(hops[1]), "5g about 15 min is a plain walk, about 24 min is flagged with words: " + hops.join(" | "));
   await d.ctx.close();
 }
 

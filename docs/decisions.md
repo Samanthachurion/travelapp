@@ -378,3 +378,22 @@ See `docs/personalization.md` for all of the user's preferences.
   Tests: `knowledge/qa-engineer/examples/12-day-plan.mjs`, `13-phase1-qa.mjs`, software-architect 04, maps 04 and 05.
 - **Not in this release:** suggestion cards. `planner.js` already has the logic (`Planner.suggest`), but nothing calls
   it yet; it ships with its UI after its own QA and security review.
+
+## 2026-12-06: Suggestion cards: the app recommends what to do
+
+- **Built (owner's request "the app should recommend me what to do"; rules in
+  `docs/design/trips-and-days/recommendations.md`, design in `ux.md` Part C):** after **Plan my days**, the app shows a
+  card for each problem it finds (a city short of days, a packed day, a far town, a stop closed on all its days,
+  a fixed time when a place is closed, a long walk, a likely duplicate). Each card offers up to 3 one-tap options,
+  ordered to protect booked stops first, then must-see stops, then the trip dates. Nothing changes until the
+  traveler taps; every option undoes exactly (toast, plus a persistent "Undo last change" until the next change).
+- **Choices:** at most 3 cards per view; a card replaces the plain note about the same problem and "Not now" brings
+  the note back; "Keep both" for duplicates is permanent; a must-see star (By day) keeps a stop out of every move
+  option; a day trip mark survives re-planning; the Undo toast stays 15 seconds (the persistent button covers
+  WCAG 2.2.1).
+- Reviews: security pass with follow-ups (a stale day move is refused; a throw shows "Couldn't make that change"),
+  QA pass. Tests: software-architect 05, qa-engineer 14 and 15.
+- **Follow-ups:** a toast Undo that no longer applies should say so; put "Undo last change" near the top for keyboard
+  users; "Move N stops to Unplanned" ranks a major sight (Uffizi) before a gelato shop: the rule should weigh how
+  important a place is, not only how far it is (Chiara and Vittorio); planner guardrails if the planner is ever fed
+  from outside the page; keep "Keep both" and transit choices apart from the 200 "Not now" entries.

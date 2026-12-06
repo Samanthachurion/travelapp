@@ -49,6 +49,8 @@ const Planner = (() => {
     maxDays: 366,         // a guard against bad dates, not a product limit
   });
 
+  const DAY_TYPES = ["dayTrip", "overnight"];   // trip.days[].type: a day trip from a host city, or a night away
+
   // Visit time by kind of place, guessed from the name (traveler-rules.md §2). Unknown: 1 h. Never guess big.
   // The first row that matches wins, so specific names come before the general words.
   const VISIT = [
@@ -157,6 +159,7 @@ const Planner = (() => {
       const main = g.cities.reduce((b, c) => (c.n > b.n ? c : b));
       g.city = main.city;
       g.cities = [main.city, ...g.cities.map((c) => c.city).filter((c) => c !== main.city)];
+      g.base = g.cities.slice();                           // the group's own cities, before any satellite town joins
       for (const sat of g.satellites || []) { g.stops = g.stops.concat(sat.stops); g.cities.push(...sat.cities.map((c) => c.city)); }
       delete g.satellites;
     }
@@ -379,7 +382,25 @@ const Planner = (() => {
       const order = hotel ? nearestFrom(hotel, here) : here.length ? [here[0], ...nearestFrom(here[0], here.slice(1))] : [];
       plan.load[d.date] = order.reduce((t, s, k) => t + stopLoad(s) + leg(k ? order[k - 1] : hotel, s), 0);
     });
+
+    // 6. A day the traveler marked (day trip, night away) keeps its mark while its group still has a day.
+    keepMarks(trip, groups, groupOf, plan.days);
     return plan;
+  }
+
+  // The mark goes to the same date if the group still has it, else to the group's first unmarked day. Only checked
+  // values are copied (as store.js cleans them), so a re-plan never writes a mark the store would drop.
+  function keepMarks(trip, groups, groupOf, days) {
+    for (const d of Array.isArray(trip?.days) ? trip.days : []) {
+      if (!d || typeof d.city !== "string" || !DAY_TYPES.includes(d.type)) continue;
+      const g = groups.find((x) => x.cities.includes(d.city));
+      const idx = days.map((x, i) => (g && groupOf[i] === g && !x.type ? i : -1)).filter((i) => i >= 0);
+      if (!idx.length) continue;
+      const i = idx.find((j) => days[j].date === d.date) ?? idx[0], mark = { type: d.type };
+      if (d.type === "dayTrip" && typeof d.host === "string" && d.host.length > 0 && d.host.length <= 120) mark.host = d.host;
+      if (d.type === "dayTrip" && Number.isInteger(d.eachWayMin) && d.eachWayMin >= 0 && d.eachWayMin <= 1440) mark.eachWayMin = d.eachWayMin;
+      days[i] = { ...days[i], ...mark };
+    }
   }
 
   // The hotel for a city (trip.stays, one per city in v1), or null.
@@ -443,7 +464,6 @@ const Planner = (() => {
   const RANK = ["fixedClosed", "cityOver", "farTown", "closedAll", "dayFull", "duplicate", "farApart"]; // ux.md C4
   const SEVERITY = { fixedClosed: "high", cityOver: "high", farTown: "medium", closedAll: "medium", dayFull: "medium",
     duplicate: "low", farApart: "low" };
-  const DAY_TYPES = ["dayTrip", "overnight"];
   const MAX_DISMISSED = 200;
   const CHAIN = /mcdonald|starbucks|burger king|\bkfc\b|subway|domino'?s|pizza hut|dunkin|five guys/i;
   const SHOP = /\bshop|\bstore\b|boutique|outlet|bottega|negozio|tienda|leather|souvenir|\bmall\b/i;
@@ -490,12 +510,25 @@ const Planner = (() => {
       over: groups.map((g) => measureGroup(g.city).over).filter(Boolean) };
   }
 
+  // Not part of its day's cluster: a stop outside the base cities of the day's group (a satellite town such as the
+  // Tower of Pisa on a Firenze day, or a booked stop from another city), or any stop on a day held by a town (marked
+  // day trip or overnight, or a small group's only day: Sedico and Belluno). Town stops are why that day exists.
+  function townStop(cx, s) {
+    const day = cx.days.find((d) => d.date === s.day);
+    if (!day) return false;
+    const g = cx.groups.find((x) => x.city === cx.key(day.city));
+    if (!g || DAY_TYPES.includes(day.type) || !g.base.includes(s.city)) return true;
+    return g.stops.length <= RULES.satelliteStops && cx.block(g.city).length === 1;
+  }
+
   // Lowest priority first (recommendations.md rule 8): duplicates, chain food, shops, then the stop farthest from
   // its day's other stops, then the shortest visit. Only stops a suggestion may move (no fixed, must-see or bundle).
+  // Town stops are left out of "farthest" (on both sides): they are why that day trip exists.
   function byPriority(cx, cands, dupDrop) {
     const tier = (s) => (dupDrop.has(s.id) ? 0 : CHAIN.test(s.name) ? 1 : SHOP.test(s.name) ? 2 : 3);
     const spread = (s) => {
-      const o = cx.list.filter((x) => x !== s && x.day === s.day);
+      if (townStop(cx, s)) return 0;
+      const o = cx.list.filter((x) => x !== s && x.day === s.day && !townStop(cx, x));
       return o.length ? km(s, { lat: o.reduce((t, x) => t + x.lat, 0) / o.length, lng: o.reduce((t, x) => t + x.lng, 0) / o.length }) : 0;
     };
     return cands.map((s) => [s, tier(s), spread(s), visitMinutes(s)])
@@ -857,6 +890,8 @@ const Planner = (() => {
         let i = t.days.findIndex((d) => d.date === a.date);
         if (i < 0 || !DAY_TYPES.includes(a.dayType)) return false;
         if (a.move) {
+          const ok = (n) => Number.isInteger(n) && n >= 0 && n < t.days.length;
+          if (!ok(a.move.from) || !ok(a.move.to)) return false; // a stale or forged move changes nothing
           const dates = t.days.map((d) => d.date), moved = t.days.slice(), [day] = moved.splice(a.move.from, 1);
           moved.splice(a.move.to, 0, day);
           mapDays(list, new Map(moved.map((d, n) => [d.date, dates[n]])));
