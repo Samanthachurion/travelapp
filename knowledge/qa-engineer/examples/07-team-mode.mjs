@@ -702,6 +702,9 @@ await section("5", async () => {
     const c = await page.evaluate(() => window.__speech.cancels);
     await page.click("#micBtn");
     ok(await page.evaluate(() => window.__speech.cancels) > c, "mic: starting to dictate stops any speech (the mic must not hear the speaker)");
+    // The fake fires onstart on a timer, as a browser does. Wait for it: a browser never sends onerror or onend before
+    // onstart, and a late onstart would put "Listening" back over the error message.
+    await page.waitForFunction(() => document.getElementById("micBtn").getAttribute("aria-pressed") === "true");
     // Errors in plain words.
     await page.evaluate(() => { const r = window.__speech.recogs.at(-1); r.onerror({ error: "not-allowed" }); });
     ok(/microphone is blocked/.test(await page.textContent("#chatStatus")), "mic: a blocked microphone is explained in the status line");
@@ -878,8 +881,14 @@ await section("8", async () => {
   { const { context, page, log } = await readyConsole({ lang: "es", speech: {} });
     ok(await page.getAttribute("#msgInput", "placeholder") === "Pregunta a todo el equipo…" && /Intro para enviar, Mayús\+Intro para una línea nueva/.test(await page.textContent("#keyHint")) && /Leer las respuestas en voz alta/.test(await page.textContent("#voiceBar")), "Spanish ready: the placeholder, the key hint and the read-aloud switch");
     const es0 = stubs.log.claude.length;
+    // The stand-in answers /api/team-route at once, so "choosing" can be gone before a read: record the status line and
+    // the Cancel button at every change of the status instead, and check the first one.
+    await page.evaluate(() => { const st = document.getElementById("chatStatus"), cb = document.getElementById("cancelBtn"); window.__es = [];
+      new MutationObserver(() => window.__es.push({ text: st.textContent, label: cb.getAttribute("aria-label"), shown: !cb.hidden })).observe(st, { childList: true, characterData: true, subtree: true }); });
     await ask(page, "bigdecision ¿debemos usar cuentas?");
-    ok(/está eligiendo especialistas/.test(await page.textContent("#chatStatus")) && await page.getAttribute("#cancelBtn", "aria-label") === "Dejar de esperar al equipo", "Spanish run: the status and the Cancel label");
+    await page.waitForFunction(() => window.__es.length > 0);
+    const es1 = (await page.evaluate(() => window.__es))[0];
+    ok(/está eligiendo especialistas/.test(es1.text) && es1.shown && es1.label === "Dejar de esperar al equipo", `Spanish run: the status and the Cancel label (${JSON.stringify(es1)})`);
     await teamDone(page);
     const t = await page.textContent("#teamRun");
     ok(/Respuesta de Giulia/.test(t) && /Cómo llegó el equipo a esto/.test(t) && /Plan de Giulia/.test(t) && /Prueba de estrés de Vittorio/.test(t) && /Listo/.test(t), "Spanish run: the final title, the parts heading, the plan, the stress test and the part status");
