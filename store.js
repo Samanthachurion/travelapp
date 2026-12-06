@@ -10,7 +10,10 @@
 //   Store.loadTrip(id)             -> checked trip + readOnly, or null
 //   Store.createTrip(name)         -> { ok, reason?, trip }   (trip is returned even when it couldn't be saved)
 //   Store.saveStops(trip, stops)   -> { ok } | { ok:false, reason }
-//   Store.updateTrip(trip, patch)  -> { ok } | { ok:false, reason }   (only name, startDate, endDate, days, stays)
+//   Store.updateTrip(trip, patch)  -> { ok } | { ok:false, reason }   (only name, startDate, endDate, days, stays, dismissed;
+//                                     each checked: a bad value is ignored, null clears it)
+// Stops may carry the Phase 1 fields day, time, keepDay, must, placeId, source, located, country, area, osmHours
+// (phase1-contract.md). Each is checked on load and save; a bad value drops that field, never the stop.
 //   Store.deleteTrip(id)           -> boolean
 //   Store.restoreTrip(trip)        -> { ok } | { ok:false, reason }
 //   Store.loadTripsNotice() / Store.saveTripsNotice(seen), Store.onTripsChanged(fn), Store.newId()
@@ -38,7 +41,7 @@ const Store = (() => {
 
   const VERSION = 1;                 // trip format version this code understands (data-model.md 4.3)
   const ID = /^[a-z0-9-]{1,40}$/;    // trip ids; also the key suffix and the ?trip= value
-  const PATCHABLE = ["name", "startDate", "endDate", "days", "stays"];
+  const PATCHABLE = ["name", "startDate", "endDate", "days", "stays", "dismissed"];
 
   // ---- small helpers ----
 
@@ -63,13 +66,57 @@ const Store = (() => {
   const isStop = (s) => !!s && typeof s === "object" && typeof s.name === "string" && typeof s.city === "string" &&
     Number.isFinite(s.lat) && Number.isFinite(s.lng) && Math.abs(s.lat) <= 90 && Math.abs(s.lng) <= 180;
 
+  // Phase 1 fields (phase1-contract.md). A real calendar date "YYYY-MM-DD" ("2027-02-30" is not) and "HH:MM".
+  const isDate = (d) => typeof d === "string" && /^\d{4}-\d{2}-\d{2}$/.test(d) &&
+    new Date(Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8))).toISOString().slice(0, 10) === d;
+  const isTime = (t) => typeof t === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(t);
+  const str = (max) => (v) => typeof v === "string" && v.length > 0 && v.length <= max;
+  // Optional stop fields: a value of the wrong shape is dropped, never the whole stop. (time needs day.)
+  const STOP_FIELDS = { day: isDate, keepDay: (v) => v === true, placeId: str(1000), source: str(20),
+    located: Number.isFinite, must: (v) => v === true, country: (v) => typeof v === "string" && /^[A-Z]{2}$/.test(v), area: str(120), osmHours: str(255) };
+
+  function cleanFields(s) {
+    const out = { ...s };
+    for (const [k, ok] of Object.entries(STOP_FIELDS)) if (k in out && !ok(out[k])) delete out[k];
+    if ("time" in out && !(isTime(out.time) && isDate(out.day))) delete out.time;
+    return out;
+  }
+
   // Bad stops are dropped in memory only. Unknown fields are kept, so data from newer code survives a save.
   const cleanStops = (list) => (Array.isArray(list) ? list.filter(isStop) : []).map((s, i) => ({
-    ...s, id: typeof s.id === "string" && s.id ? s.id : "s" + i, added: Number.isFinite(s.added) ? s.added : i }));
+    ...cleanFields(s), id: typeof s.id === "string" && s.id ? s.id : "s" + i, added: Number.isFinite(s.added) ? s.added : i }));
+
+  // Trip days: [{ date, city, type?, host?, eachWayMin? }] (type "dayTrip" with host and eachWayMin, or "overnight";
+  // a bad type drops the three, a bad host or eachWayMin drops only itself).
+  // stays (hotels): [{ city, name, formatted, lat, lng, placeId?, source, located }].
+  const cleanDay = (d) => {
+    const out = { ...d };
+    if ("type" in out && !["dayTrip", "overnight"].includes(out.type)) { delete out.type; delete out.host; delete out.eachWayMin; }
+    if ("host" in out && !str(120)(out.host)) delete out.host;
+    if ("eachWayMin" in out && !(Number.isInteger(out.eachWayMin) && out.eachWayMin >= 0 && out.eachWayMin <= 1440)) delete out.eachWayMin;
+    return out;
+  };
+  const cleanDays = (list) => (Array.isArray(list) ? list : [])
+    .filter((d) => d && typeof d === "object" && isDate(d.date) && typeof d.city === "string")
+    .map(cleanDay);
+  // Suggestions hidden with "Not now", "keep:<a>-<b>" pairs and "transit:<a>-<b>" legs (planner.js): short strings,
+  // the newest 200 kept. Only ever compared, never shown.
+  const cleanDismissed = (list) => (Array.isArray(list) ? list : []).filter(str(300)).slice(-200);
+  const cleanStays = (list) => (Array.isArray(list) ? list : [])
+    .filter((x) => isStop({ ...x, name: typeof x?.name === "string" ? x.name : "" }))
+    .map((x) => cleanFields({ ...x, name: name80(x.name), formatted: typeof x.formatted === "string" ? x.formatted : "" }));
+
+  // On read, a bad date or list is left out of the trip in memory (the stored text changes at the next save).
+  function cleanTripFields(t) {
+    const out = { ...t };
+    for (const k of ["startDate", "endDate"]) if (k in out && !isDate(out[k])) delete out[k];
+    for (const [k, clean] of [["days", cleanDays], ["stays", cleanStays], ["dismissed", cleanDismissed]]) if (k in out) out[k] = clean(out[k]);
+    return out;
+  }
 
   function cleanTrip(t, id) {
     if (!t || typeof t !== "object" || Array.isArray(t) || t.id !== id) return null;
-    return { ...t, name: name80(t.name),
+    return { ...cleanTripFields(t), name: name80(t.name),
       created: Number.isFinite(t.created) ? t.created : 0, updated: Number.isFinite(t.updated) ? t.updated : 0,
       stops: cleanStops(t.stops), readOnly: Number.isFinite(t.v) && t.v > VERSION };
   }
@@ -117,14 +164,26 @@ const Store = (() => {
   }
 
   // saveStops(trip, stops) saves a trip's stops.
+  // The optional fields are checked on the way in too, so a bad day or time never reaches storage.
   function saveStops(trip, stops) {
-    return putTrip(trip, { stops: Array.isArray(stops) ? stops : [] });
+    return putTrip(trip, { stops: (Array.isArray(stops) ? stops : []).map((s) => (s && typeof s === "object" ? cleanFields(s) : s)) });
   }
 
+  // name is cut to 80. Dates: a valid "YYYY-MM-DD", or null / "" to clear; anything else is ignored.
+  // days, stays and dismissed: a list (bad entries left out), or null to clear; anything else is ignored.
   function updateTrip(trip, patch) {
     const p = {};
     if (patch && typeof patch === "object") for (const k of PATCHABLE) if (k in patch) p[k] = patch[k];
     if ("name" in p) p.name = name80(String(p.name ?? ""));
+    for (const k of ["startDate", "endDate"]) if (k in p) {
+      if (p[k] === null || p[k] === "") p[k] = undefined;   // undefined is left out by JSON.stringify: cleared
+      else if (!isDate(p[k])) delete p[k];
+    }
+    for (const [k, clean] of [["days", cleanDays], ["stays", cleanStays], ["dismissed", cleanDismissed]]) if (k in p) {
+      if (p[k] === null) p[k] = undefined;
+      else if (Array.isArray(p[k])) p[k] = clean(p[k]);
+      else delete p[k];
+    }
     return putTrip(trip, p);
   }
 

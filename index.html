@@ -68,6 +68,7 @@
       <button type="button" id="newTripBtn" class="btnPrimary" data-i18n="tripsNew">New trip</button>
     </div>
     <ul id="tripList" class="tripList"></ul>
+    <div id="tripSections" class="tripSections" hidden></div>
     <section id="tripsEmpty" class="tripState" hidden>
       <h2 data-i18n="tripsEmptyTitle">No trips yet</h2>
       <p data-i18n="tripsEmpty">Make a trip for each plan: your own getaway, a client visit, a team retreat.</p>
@@ -84,7 +85,7 @@
   <!-- The planner for one trip -->
   <div id="plannerView" class="plannerView" hidden>
   <div class="tripBar">
-    <a class="tripBack" href="index.html" data-i18n="tripBack" data-i18n-attr="aria-label" aria-label="Back to My trips"><span data-i18n="tripBack">My trips</span></a>
+    <a class="tripBack" href="index.html" data-i18n="tripBackLabel" data-i18n-attr="aria-label" aria-label="Back to My trips"><span data-i18n="tripBack">My trips</span></a>
     <div class="tripBarRow">
       <h1 id="tripName" tabindex="-1"></h1>
       <button type="button" id="editTripBtn" class="tripEditBtn" data-i18n="tripEditTitle">Edit trip</button>
@@ -131,7 +132,63 @@
           <h2>2. Your trip</h2>
           <button id="clear" class="link" type="button">Clear all</button>
         </div>
+        <fieldset id="viewSwitch" class="viewSwitch" aria-describedby="viewSwitchNote">
+          <legend class="sr" data-i18n="viewLabel">View</legend>
+          <div class="segs">
+            <label class="seg"><input type="radio" name="planView" value="city" checked><span data-i18n="viewByCity">By city</span></label>
+            <label class="seg"><input type="radio" name="planView" value="day"><span data-i18n="viewByDay">By day</span></label>
+          </div>
+        </fieldset>
+        <div id="viewSwitchNote" class="viewSwitchNote" hidden>
+          <p id="viewSwitchNoteText"></p>
+          <button type="button" id="addDatesBtn" class="btnSecondary" data-i18n="planAddDates">Add dates</button>
+        </div>
         <div id="groups"></div>
+        <div id="dayArea" hidden>
+          <section id="daySetup" class="daySetup" aria-labelledby="daySetupTitle" hidden></section>
+          <section id="dayView" class="dayView" aria-labelledby="dayViewLabelId" hidden>
+            <p id="dayViewLabelId" class="sr" data-i18n="dayViewLabel">Day plan</p>
+            <div id="dayPicker" class="dayPicker" role="group" aria-label="Choose a day" data-i18n="dayChoose" data-i18n-attr="aria-label">
+              <button type="button" id="dayPrev" class="dayNav" aria-label="Previous day" data-i18n="dayPrev" data-i18n-attr="aria-label"><span class="ico ico-prev" aria-hidden="true"></span></button>
+              <div class="daySelectWrap">
+                <label for="daySelect" class="sr" data-i18n="daySelectLabel">Day</label>
+                <select id="daySelect" class="daySelect"></select>
+              </div>
+              <button type="button" id="dayNext" class="dayNav" aria-label="Next day" data-i18n="dayNext" data-i18n-attr="aria-label"><span class="ico ico-next" aria-hidden="true"></span></button>
+            </div>
+            <p id="dayStatus" class="sr" role="status"></p>
+            <div id="dayBody"></div>
+          </section>
+          <div id="hoursProgress" class="hoursProgress" hidden>
+            <div class="hoursRow">
+              <p id="hoursProgressText" role="status"></p>
+              <button type="button" id="hoursCancel" class="link" data-i18n="hoursCancel">Cancel</button>
+            </div>
+            <progress id="hoursBar" max="1" value="0" aria-hidden="true"></progress>
+          </div>
+          <div id="hoursNotice" class="notice" role="status" hidden>
+            <p id="hoursNoticeText"></p>
+            <button type="button" id="hoursRetry" data-i18n="tripTryAgain" hidden>Try again</button>
+          </div>
+          <p id="hoursNote" class="hoursNote" hidden></p>
+        </div>
+      </div>
+      <!-- The hotel box is moved into the day on screen (it keeps what was typed) -->
+      <div id="hotelHolder" hidden>
+        <details id="hotelBox" class="hotelBox">
+          <summary id="hotelSummary"></summary>
+          <form id="hotelForm" class="hotelForm" novalidate>
+            <label for="hotelName" id="hotelNameLabel" data-i18n="hotelPlace">Place name</label>
+            <div class="field">
+              <input id="hotelName" type="text" placeholder="Start typing, e.g. Hotel Raphael" data-i18n="hotelPlaceholder" data-i18n-attr="placeholder" autocomplete="off"
+                     role="combobox" aria-autocomplete="list" aria-controls="hotelSuggest" aria-expanded="false" />
+              <ul id="hotelSuggest" class="suggest" role="listbox" hidden></ul>
+            </div>
+            <button type="submit" id="hotelAddBtn" data-i18n="hotelAdd">Add place to stay</button>
+            <button type="button" id="hotelRemoveBtn" class="link" data-i18n="hotelRemove" hidden>Remove hotel</button>
+            <p id="hotelMsg" class="msg" role="status"></p>
+          </form>
+        </details>
       </div>
 
       <details id="keyBox" class="card">
@@ -159,6 +216,21 @@
       <input id="tripNameInput" type="text" maxlength="60" autocomplete="off" enterkeyhint="done"
              placeholder="e.g. Mexico City, March" data-i18n="tripNamePlaceholder" data-i18n-attr="placeholder" aria-describedby="tripNameErr" />
       <p id="tripNameErr" class="fieldErr" role="alert" hidden></p>
+      <div id="tripDates" hidden>
+        <div class="dateRow">
+          <div class="dateField">
+            <label for="tripStartInput" data-i18n="tripStartLabel">Start date</label>
+            <input id="tripStartInput" type="date" autocomplete="off" aria-describedby="tripDateErr tripDatesHint" />
+          </div>
+          <div class="dateField">
+            <label for="tripEndInput" data-i18n="tripEndLabel">End date</label>
+            <input id="tripEndInput" type="date" autocomplete="off" aria-describedby="tripDateErr tripDatesHint" />
+          </div>
+        </div>
+        <p id="tripDateErr" class="fieldErr" role="alert" hidden></p>
+        <p id="tripDatesHint" class="muted" data-i18n="tripDatesHint">Optional. Add dates to plan day by day.</p>
+        <button type="button" id="tripClearDates" class="link" data-i18n="tripClearDates">Clear dates</button>
+      </div>
       <div class="sheetActions">
         <button type="button" id="tripCancel" class="secondary" data-i18n="tripCancel">Cancel</button>
         <button type="submit" id="tripSubmit">Create trip</button>
@@ -179,6 +251,45 @@
     </div>
   </dialog>
 
+  <!-- Shorter dates would remove a day that holds a fixed-time stop: ask first -->
+  <dialog id="fixedAlert" class="sheet alert" role="alertdialog" aria-labelledby="fixedAlertTitle" aria-describedby="fixedAlertBody">
+    <h2 id="fixedAlertTitle" data-i18n="datesFixedTitle">Clear fixed times?</h2>
+    <p id="fixedAlertBody"></p>
+    <div class="sheetActions">
+      <button type="button" id="fixedAlertCancel" class="secondary" autofocus data-i18n="tripCancel">Cancel</button>
+      <button type="button" id="fixedAlertOk" class="btnDanger" data-i18n="datesFixedConfirm">Clear times and save</button>
+    </div>
+  </dialog>
+
+  <!-- Move a stop to another day -->
+  <dialog id="moveDialog" class="sheet" aria-labelledby="moveDialogTitle">
+    <div class="sheetHead"><h2 id="moveDialogTitle"></h2></div>
+    <ul id="moveList" class="moveList"></ul>
+    <button type="button" id="moveUnplanned" class="moveItem unplannedItem" data-day=""><span class="moveDay" data-i18n="moveToUnplanned">Move to Unplanned</span></button>
+    <div class="sheetActions"><button type="button" id="moveCancel" class="secondary" data-i18n="tripCancel">Cancel</button></div>
+  </dialog>
+
+  <!-- A fixed day and time for one stop -->
+  <dialog id="timeDialog" class="sheet" aria-labelledby="timeDialogTitle">
+    <div class="sheetHead"><h2 id="timeDialogTitle"></h2></div>
+    <form id="timeForm" class="tripForm" novalidate>
+      <label for="timeDay" data-i18n="fixedDayLabel">Day</label>
+      <select id="timeDay" aria-describedby="timeDayErr"></select>
+      <p id="timeDayErr" class="fieldErr" role="alert" hidden></p>
+      <label for="timeInput" data-i18n="fixedTimeLabel">Time</label>
+      <input id="timeInput" type="time" aria-describedby="timeHelp timeErr" />
+      <p id="timeErr" class="fieldErr" role="alert" hidden></p>
+      <p id="timeHelp" class="muted" data-i18n="fixedHelp">This stop stays on this day and time when you plan your days.</p>
+      <div class="sheetActions">
+        <button type="button" id="timeCancel" class="secondary" data-i18n="tripCancel">Cancel</button>
+        <button type="submit" id="timeSave" data-i18n="tripSave">Save</button>
+      </div>
+      <div id="timeRemoveRow" class="sheetDanger" hidden>
+        <button type="button" id="timeRemoveBtn" class="link" data-i18n="fixedRemove">Remove fixed time</button>
+      </div>
+    </form>
+  </dialog>
+
   <!-- Undo after deleting an empty trip -->
   <div id="tripToast" class="toast" hidden>
     <p id="tripToastText"></p>
@@ -193,6 +304,8 @@
   <script src="config.js"></script>
   <script src="i18n.js"></script>
   <script src="store.js"></script>
+  <script src="planner.js"></script>
+  <script src="hours.js"></script>
   <script src="app.js"></script>
   <script src="auth.js"></script>
 </body>

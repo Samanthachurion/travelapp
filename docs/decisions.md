@@ -357,3 +357,24 @@ See `docs/personalization.md` for all of the user's preferences.
   Nominatim (OpenStreetMap) have no 30-day limit.
 - **Open:** stops saved before this change have no place ID. They will be matched again by name and address once,
   then refreshed the same way. Cost and limits follow the opening-hours cost guard above.
+
+## 2026-12-06: Phase 1 is built: a day by day plan
+
+- **Built (design in `docs/design/trips-and-days/`, contract in `phase1-contract.md`):** trip dates; days per city
+  (setup with steppers; nearby small towns share a city's days, e.g. "Firenze + Pisa", "Sedico + Belluno");
+  **Plan my days** splits each city into walkable days by estimated visit time (at most 8 stops a full day, 5 a
+  short day); the day view (picker, All days, Unplanned, Move with Undo, remove); fixed times; a place to stay as
+  each day's start and end; walking time between stops, with legs over 3 km shown as a ride; "Open this day in
+  Google Maps" (3 stops in between on phones, 9 on wide screens, as Google documents); opening hours checked
+  only on **Plan my days** or **Check opening hours**, kept in memory, at most 60 lookups per trip per page session.
+- **Choices made while building:** a stop moved by hand keeps its day on re-plan (`keepDay`); shortening dates past
+  a fixed-time stop asks first; a fixed-time stop gets a time-level hours check ("Opens at 13:00"); the app says
+  when a city needs more days than given and when a day is full.
+- **Google data refresh:** Google-found stops and places to stay are looked up again from their place ID after 25
+  days (location, address, neighborhood, country; never the city, which holds the plan). Refresh only happens when
+  the trip is opened with a working key, at most 60 places per visit, so a trip left unopened keeps older
+  coordinates until it's opened. Nothing is deleted (decision of 2026-12-05).
+- Reviews: security pass with follow-ups (all applied), QA pass after one fix (long legs counted as walks).
+  Tests: `knowledge/qa-engineer/examples/12-day-plan.mjs`, `13-phase1-qa.mjs`, software-architect 04, maps 04 and 05.
+- **Not in this release:** suggestion cards. `planner.js` already has the logic (`Planner.suggest`), but nothing calls
+  it yet; it ships with its UI after its own QA and security review.

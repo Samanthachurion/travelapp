@@ -142,7 +142,7 @@ These functions are added to `store.js`. They are plain functions that never thr
 | `Store.loadTrip(id)` | id string | the checked trip, plus `readOnly: boolean` (4.3), or `null` | `null` for a bad id, a missing key, unreadable JSON, or a record whose `id` doesn't match its key. |
 | `Store.createTrip(name)` | string | `{ ok, reason?, trip }` | On failure `trip` is still returned, so the planner can work in memory with the "can't save" message. |
 | `Store.saveStops(trip, stops)` | the open trip, the whole stops array | `{ ok:true }` or `{ ok:false, reason }` | Reads the stored record fresh, replaces **only** `stops`, sets `updated`, writes. If the key has just gone (deleted in another tab a moment before), it writes the trip again, so the edit in hand is never lost. |
-| `Store.updateTrip(trip, patch)` | the open trip; a patch with only `name`, `startDate`, `endDate`, `days`, `stays` | `{ ok, reason? }` | Same read-fresh-then-write as `saveStops`. Any other field in `patch` is ignored. |
+| `Store.updateTrip(trip, patch)` | the open trip; a patch with only `name`, `startDate`, `endDate`, `days`, `stays`, `dismissed` | `{ ok, reason? }` | Same read-fresh-then-write as `saveStops`. Any other field in `patch` is ignored. |
 | `Store.deleteTrip(id)` | id | `true` / `false` | `false` only if storage is blocked. Deleting a missing trip returns `true`. |
 | `Store.restoreTrip(trip)` | the trip object kept by the Undo toast (`ux.md` A5) | `{ ok, reason? }` | Writes it back under the same id and name. |
 | `Store.loadTripsNotice()` / `saveTripsNotice(seen)` | none / boolean | boolean / boolean | Same as the existing flag helpers. |
@@ -224,8 +224,9 @@ On the **trip**:
 | Field | Shape | From `ux.md` |
 |---|---|---|
 | `startDate`, `endDate` | `"YYYY-MM-DD"` | B1 Edit trip |
-| `days` | `[{ date: "YYYY-MM-DD", city }]`, one entry per trip day, in order | B2: the result of **Plan my days** (days per city). "A day belongs to one city in v1." `city` matches `stop.city`. Shortening the dates removes entries; their stops become unplanned (B1). |
+| `days` | `[{ date: "YYYY-MM-DD", city, type?, host?, eachWayMin? }]`, one entry per trip day, in order. `type` (2026-12-06, Rule C): `"dayTrip"` with `host` (the base city) and `eachWayMin` (travel each way, as the card said), or `"overnight"` (a night away). A bad `type` drops all three. Re-planning (**Plan my days**) writes plain days, so the mark goes and the card can come back | B2: the result of **Plan my days** (days per city). "A day belongs to one city in v1." `city` matches `stop.city`. Shortening the dates removes entries; their stops become unplanned (B1). |
 | `stays` | `[{ city, name, formatted, lat, lng, placeId?, source, located }]`, one per city in v1 | B4 hotel per city. A list keyed by city, so "two hotels in one city" can add `from`/`to` later without a new version. Not counted as stops. |
+| `dismissed` | `[string]`, newest 200 kept | Suggestions (`recommendations.md`, `ux.md` Part C). Three kinds of entry: a suggestion id hidden with **Not now** (an id is the problem's signature, e.g. `over:Firenze:2:3`, so the card returns only when that problem changes); `keep:<stopId>-<stopId>` for **Keep both** on a duplicate pair (permanent); `transit:<fromId>-<toId>` for a leg taken by transit (Rule F; **Walk instead** removes it). **Show hidden** clears only the first kind (`Planner.showHidden`). Only ever compared, never shown. |
 
 On a **stop** (new fields next to today's):
 
@@ -233,6 +234,7 @@ On a **stop** (new fields next to today's):
 |---|---|---|
 | `day` | `"YYYY-MM-DD"` | Set by **Plan my days** and **Move** (B2, B3). Absent, or not one of `trip.days`, means **Unplanned**. A new stop added after planning has none, so it is unplanned (B8). |
 | `keepDay` | `true` | Set by **Keep on Monday** (B6), so the next hours check doesn't move it again. |
+| `must` | `true` | Must-see (2026-12-06, `ux.md` C8). Suggestions never move a must-see stop to another day or to Unplanned. Any other value is dropped. |
 | `placeId` | string | Google place ID. May be stored indefinitely. It is how hours are fetched (decision 2026-12-05). |
 | `source` | `"google"` \| `"osm"` \| `"user"` | Where `lat`, `lng` and `formatted` came from. Needed for Google's 30-day rule on coordinates (open item for `security` in `places-and-maps.md`). |
 | `located` | ms | When the coordinates were fetched. If absent, use `added`. |

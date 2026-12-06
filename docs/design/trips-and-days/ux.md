@@ -6,7 +6,7 @@ By Wren. Date: 2026-12-05. Sources: `docs/ideas.md`, `docs/personalization.md`, 
 Who and when: Dani (or any traveler) has several trips: her own, a client visit, a team retreat. On the train or
 in a hotel lobby she wants the right trip in one tap. Everything below serves that.
 
-Part A is built (Phase 0). Part B is Phase 1, approved 2026-12-05; where it disagrees with `phase1-contract.md` or `docs/decisions.md`, those win. Every string is in `strings-phase1.md`.
+Part A is built (Phase 0). Part B is Phase 1, approved 2026-12-05; where it disagrees with `phase1-contract.md` or `docs/decisions.md`, those win. Part C (suggestions, 2026-12-06) follows Part B. Every string is in `strings-phase1.md`.
 
 ---
 
@@ -361,7 +361,7 @@ Move to another day: each stop has a "Move" button -> a menu of days.
 ### B4. Hotel as the start of the day
 
 - Per city, a card "Where are you staying in Roma?" with the same **Place name** suggestions field and
-  **Add hotel**. Optional; asked once, shown in a collapsed section "Hotel" in the day view until set.
+  **Add place to stay**. Optional; asked once, shown in a collapsed section "Hotel" in the day view until set.
 - Saved as a hotel for that city (not counted in "12 stops" and not on **By city**'s stop list).
 - Each day shows a first row **Start: Hotel Raphael** and the first walk "↓ 9 min walk"; a last row **Back to Hotel Raphael**.
 - Map: the hotel gets a different marker shape (a house), not a number.
@@ -389,7 +389,7 @@ at most 60 stops per trip per page session. This keeps the paid lookup rare and 
    mistake while it runs: the button is disabled and says so.
 2. A stop open on its assigned day stays put. A stop closed on its day is moved to the nearest day in the same
    city where it is open. The row says **Closed on Monday. Moved to Tuesday, Mar 11.** with **Keep on Monday**
-   (undo; it sets `keepDay`, so a later **Plan my days** leaves it there). The day summary says how many moved
+   (undo; it sets `keepDay`, so a later **Plan my days** leaves it there. A manual **Move** also sets `keepDay`). The day summary says how many moved
    ("2 stops moved because they're closed").
 3. A stop closed on every day she's in that city stays where it is, flagged "Closed on all your days in Roma.
    Check your dates."
@@ -469,15 +469,14 @@ The app can't move it, so it says so and gives one way out:
 
 - **Change day** opens the same sheet, focused on **Day**, time unchanged.
 - The warning appears only after a check (B6) and uses the same icon-plus-text style as other closed warnings.
-- Not in v1: comparing the fixed **time** with opening times ("Opens at 13:00") or last entry. v1 checks the day only
-  (B10 #4). The footer still says to check before you go.
+- Fixed stops also get a time-level check once hours are known (orchestrator decision 3): "Closed at 8:00 AM. Opens at 1:00 PM." with **Change time**. Last entry is not checked. The footer still says to check before you go.
 - If hours are unknown, the stop shows **Hours unknown** as usual and nothing is claimed.
 
 **When days change under a fixed stop**
 
 Shortening the trip dates so a fixed stop's day disappears: the stop goes to **Unplanned** and its time is cleared,
 because a time needs a day. The status says so ("1 day removed. 3 stops are now unplanned. 1 fixed time was cleared.").
-Nothing else is deleted. Open question 1 below asks whether to confirm first.
+Nothing else is deleted. Decision 2: the app asks first ("Clear fixed times?") and never clears a time quietly.
 
 **Accessibility**
 
@@ -549,6 +548,249 @@ Still open:
 10. **Share link to a copy** (decision 2026-11-29): does it carry days and fixed times? Fixed times are the
     traveler's own, so I lean yes; hours never (they aren't saved). Vittorio and Bruno.
 11. **Trip with fixed stops and shortened dates:** clear the times with a status (the v1 behavior above), or ask first?
+
+---
+
+## Part C: Suggestions ("suggest, don't just warn")
+
+By Wren, 2026-12-06. Rules and tap effects: `recommendations.md` (Chiara), shortened here only in wording. Markup:
+`ui-phase1.md` section 13. Words: `strings-phase1.md` sections 9 to 14. Vittorio builds `Planner.suggest()` and
+`applySuggestion()`; this part is only what the traveler sees and does.
+
+Who and when: Dani has planned her days and the app has found a problem (Firenze needs 3 days and has 2). She is on a
+train with ten minutes. She wants to know what is wrong, see the cheapest fix in one line, and tap it, or ignore it
+without being nagged. Three promises: **nothing changes until she taps**, **every tap can be undone**, **no stop is
+ever dropped without saying which**.
+
+### C1. The flow, step by step (the owner's Firenze example)
+
+1. She taps **Plan my days**. The plan appears. Under the day picker a quiet line says "3 suggestions. Nothing changes
+   until you choose." with **Review**.
+2. She taps **Review**. The picker moves to the day that has the most important suggestion, and focus lands on its card.
+3. The card on Firenze's first day reads "Firenze needs about 3 days. You gave it 2." Three buttons, the first one
+   filled: **Use Belluno's day** (small text: "Unplanned: Sedico and Belluno."), **Add a day to Firenze**, **Move 5
+   stops to Unplanned** (small text names two and says "+3 more"). Under them, a plain **Not now**.
+4. She taps **Use Belluno's day**. The plan changes at once. The card is gone. A line at the bottom of the screen says
+   "Gave Belluno's day to Firenze. Moved 2 stops to Unplanned: Sedico and Belluno." with **Undo**. A screen reader says
+   the same, then "2 suggestions left."
+5. Focus goes to the heading of that day, so she is not dropped at the top of the page.
+6. If she taps **Undo** (in the line, or **Undo last change** at the bottom of the day), the plan is exactly as it was
+   and the card is back, with focus on its first button.
+7. If instead she taps **Not now**, the card hides. The count drops by one and a link "Show 1 hidden suggestion"
+   appears in the summary. The plain note ("Firenze needs about 3 days...") stays visible, so the problem is still
+   told, only without buttons.
+
+Principle behind every choice below: the traveler's list and plan are the content; a suggestion is a guest in it. It
+sits where the problem is, speaks once, and leaves when asked.
+
+### C2. The card
+
+```
++------------------------------------------------------------+
+| Suggestion                                                  |   small label (so it is clear this is optional)
+| Firenze needs about 3 days. You gave it 2.                  |   one line of message
+|                                                            |
+| [ Use Belluno's day                       ]  filled        |   primary: keeps the most
+|   Unplanned: Sedico and Belluno.                            |   small text inside the button
+| [ Add a day to Firenze                    ]  plain         |
+| [ Move 5 stops to Unplanned               ]  plain         |
+|   Fiaschetteria and 4 more                                  |
+|                                                    Not now |   text button, trailing
++------------------------------------------------------------+
+```
+
+- **Message:** one sentence, what is wrong in the traveler's words. No "Warning", no exclamation mark, no red.
+- **Buttons:** 1 to 3, in the order Chiara set (the option that keeps the most booked stops, then must-see stops,
+  then the dates, then all stops). The first is filled; the others are plain. A button that does nothing to the plan
+  (**Check the hours**) is a link and opens a new tab with "(opens in a new tab)" for screen readers.
+- **Button text:** a verb and the thing it acts on ("Add a day to Firenze", not "Yes"). Long stop names wrap; they are
+  never cut off.
+- **Small text inside a button (the hint):** says the cost or the consequence *before* the tap, so she never learns it
+  from the Undo line. Used for: the cost in days ("No extra days", "About 1 extra day"), which stops go to Unplanned,
+  "The end date moves to Mar 17." when the trip has dates, "You'll need to change your ticket." and "Frees a day for
+  Firenze." One short line each. A button with nothing to warn about has no hint.
+- **Not now:** always last, always the same words. It hides this card for this problem until the plan changes
+  (remembered per trip). It is not red and not a Cancel.
+- **While applying:** the card's buttons are disabled for the instant it takes, so a double tap cannot apply twice.
+- **If the plan changed under the card** (rare: another tab, or an Undo): "The plan changed, so we updated the
+  suggestions." and the cards redraw. Nothing is applied.
+- **If applying fails:** "Couldn't make that change. Nothing was changed." in the card, buttons enabled again.
+
+### C3. Where cards appear
+
+A card sits **next to the thing it is about**, and replaces the plain note about the same thing. If she taps **Not now**,
+the plain note comes back, so a warning is never lost.
+
+| Rule (recommendations.md) | Placement | Replaces this plain text |
+|---|---|---|
+| A. City needs more days | City level: under the city's row in **Plan your days** (setup, reopened with **Plan days again**) and, in the day view, directly under the heading and meta line of that city's first day | `planOver` note |
+| B. Day is too full | Day level: under the day heading, after the meta line and any city card | `dayBusy` and `dayFull` notes |
+| C. Far town needs a whole day | Day level, on the day that holds the town (or city level when the town has no day yet) | none |
+| D. Stop closed on all the city's days | Stop level: inside the stop's row, after its warning | `hoursClosedAll` warning |
+| E. Fixed stop is closed | Stop level, same place | `fixedClosed` warning and its **Change day** button (both come back if she taps **Not now**) |
+| F. Far apart | Leg level: the far walking row itself grows the buttons; its text becomes the card's message | the longer `walkFar` text |
+| G. Duplicates | Stop level, under the first of the two stops in list order, in **By city** and **By day**. Both names and addresses are shown, so she can compare | none |
+
+- **By city** shows only duplicate cards (the other rules need days). **By day** shows all. **All days** and
+  **Unplanned** show no cards, only the summary and a "1 suggestion" mention in each day's meta line, so she can see
+  which days have one.
+- No card is a popup, a modal or a banner pinned to the screen. Cards scroll with the content. Nothing covers the map.
+
+### C4. Order and how many at once
+
+**Order**, most at stake first: (1) a fixed stop that looks closed (E), (2) a city short of days (A), (3) a far town
+that fills a day (C), (4) a stop closed on all the city's days (D), (5) a packed day (B), (6) possible duplicates (G),
+(7) a far walk (F). Ties go to the earlier day. This ranking decides which cards show and the order of **Review**; on
+the page each card stays where it belongs (C3).
+
+**How many:** at most **3 cards per view** (one day in **By day**, the whole list in **By city**). More are not
+dropped: a text button under the day's meta line says "Show 2 more suggestions", then "Show fewer". The summary count
+always counts all of them. Three is a ceiling, not a target: most days show none or one.
+
+**Never in the middle of an edit:** no card appears or disappears while a sheet is open or while the hours check runs.
+Cards that depend on opening hours (D, E) only appear after a check, as hours do (B6).
+
+### C5. The summary count
+
+At the top of the day view, below the sticky day picker, one block:
+
+```
+3 suggestions                                [ Review ]
+Nothing changes until you choose.
+Show 1 hidden suggestion
+```
+
+- Shows only when there is something to say: at least one suggestion or at least one hidden one. With none and none
+  hidden, nothing shows (an empty box saying "All good" every time would be noise).
+- Only hidden ones left: "No suggestions." and the **Show 2 hidden suggestions** link.
+- **Review** goes to the first suggestion by the C4 order: it sets the day picker to that day and focuses the card.
+- **Show hidden** brings every hidden card back (it clears "Not now" for this trip).
+- In **By city** the same block counts duplicates only ("2 possible duplicates"). After an add or an import that finds
+  one, the status says so: "Added Trevi Fountain in Roma. 1 possible duplicate." (see `suggDupFound`).
+- The count is not a live region. It is announced only through the status line after an action (C6, C9).
+
+### C6. After a tap: the Undo line
+
+Reuse the toast (`#tripToast`) and the page status (`#pageStatus`); no new component.
+
+- **Text:** what happened, with the names of any stop that moved to Unplanned. Calm, past tense, one or two
+  sentences. Examples: "Added a day to Firenze. The trip now ends Mar 17." / "Moved 5 stops to Unplanned:
+  Fiaschetteria and 4 more." (It names up to two stops, then "+3 more"; the full list is in **Unplanned**.)
+- **Undo button** in the line (`tripUndo`). Undo restores days, Unplanned, fixed times and must-see marks exactly, and
+  brings the card back.
+- **Time:** the line stays 8 seconds (Chiara's rule) and pauses while it has hover or focus, like the delete toast. A
+  timer alone fails WCAG 2.2.1 for people who read slowly or use a screen reader, so the same undo is always available
+  as **Undo last change** (a text button in the day's tools), until the next change or until she leaves the trip.
+- **Status text:** the same sentence goes to `#pageStatus` (polite) so VoiceOver reads it, followed by "2 suggestions
+  left." or "No more suggestions."
+- **After Undo:** status "Undone." Focus returns to the first button of the card that came back (or the day heading if no card).
+- **Focus after a tap:** the tapped button disappears, so focus moves to the heading of the day that held the card (city
+  groups in **By city**). Never to the top of the page and never into the day she did not choose to open.
+- A move to another day that the card caused does **not** switch the picker: she stays on the day she is looking at
+  and the status names the target day.
+
+### C7. Day trip and overnight labels
+
+A day that is a day trip says so in three places, in text (no color or icon alone):
+
+- **Heading:** `Tue, Mar 10 · Belluno area` as always, with a tag under it: **Day trip from Venezia**.
+- **Note under the meta line** (soft, not amber): "About 2 h each way. Leave by 8:30." The time is a hint, not a fixed
+  time; it has no badge.
+- **Day select:** `Tue, Mar 10 · Belluno area · Day trip` (kept short for 320 px).
+
+A night away (Rule C, button 2):
+
+- **Heading tag** on the night's day: **Night in Sedico** with the house icon; note: "Hotel changes tonight."
+- The day before: note "Half day. You sleep in Sedico tonight." The day after: "Half day. You travel this morning."
+- The hotel row of the night's day says the new hotel once she adds one (**Where are you staying in Sedico?** is
+  offered, as for any city).
+
+A stop shown in a satellite town on a base city's day keeps today's `dayTripTo` label; the new tags are for whole days.
+
+A transit leg (Rule F, button 3): the walking row becomes "Transit · about 40 min" with **Directions** (opens Google
+Maps) and **Walk instead** (undoes it for that leg only). No icon for transit in v1; the words say it.
+
+### C8. The must-see toggle
+
+- **Where:** a **Must-see** button in each stop's row in **By day** (next to **Move** and **Set time**), with a star
+  icon. **By city** shows only the result, as with fixed times (B6a). Unplanned stops have no toggle (they only have
+  **Move**).
+- **State:** a real toggle button with `aria-pressed`. On: a filled star and a heavier border. Off: an outline star.
+  The shape and `aria-pressed` carry the state, not color. The button's name stays "Must-see" in both states.
+- **Badge:** when on, a **Must-see** star badge appears beside the stop name in both views. In **By day** it is hidden
+  from screen readers (the button already says "pressed").
+- **Status (not an Undo toast; the toggle undoes itself):** "Marked Colosseum as must-see. Suggestions will leave it where it is." / "Colosseum is no longer a must-see."
+- **What it does:** suggestions never move a must-see stop to Unplanned or another day (Rule 3 and 8). If every stop
+  of a day is must-see and the day is packed, the card's second and third options vanish and only the options that
+  keep stops remain (for example **Add a day**).
+- Nothing else changes. It is not a rating and does not show on the map.
+
+### C9. Duplicates: "Same place?"
+
+```
+Same place?
+Vicus Caprarius - The Water City and Vicolo del Puttarello, 25 look like the same place.
+  Vicus Caprarius - The Water City      Vicolo del Puttarello, 25, Roma
+  Vicolo del Puttarello, 25             Vicolo del Puttarello, 25, Roma
+[ Merge into Vicus Caprarius - The Water City ]   filled
+   The other one is removed. Notes and times are copied.
+[ Keep both ]
+   We won't ask again.
+                                              Not now
+```
+
+- The two names and their addresses are listed so she can check with her own eyes. The kept stop is the one named in
+  **Merge into** (Chiara's rule G chooses it).
+- **Merge** removes one stop, so it is the one card button that deletes something. It is still undoable (Undo line, and
+  the removed stop's name is in the sentence: "Merged Vicolo del Puttarello, 25 into Vicus Caprarius - The Water City."), so no alert.
+- **Keep both** is permanent for that pair (remembered); **Not now** is not. Both are offered because a traveler who is
+  unsure should not have to decide forever.
+- If both stops have a fixed time, only **Keep both** and **Not now** show, with "Both have a fixed time, so we won't merge them."
+- Shown at import and when adding (status line mentions the count, C5), never as a popup in the middle of planning.
+
+### C10. Screen reader and keyboard (WCAG 2.2 AA)
+
+- **Card:** a `div role="group"` named by its label and message ("Suggestion: Firenze needs about 3 days. You gave it
+  2."). Not `role="alert"`, not `aria-live`: a suggestion is never urgent, and a card that appears on its own must not
+  interrupt. Not a `section`, to avoid a landmark per card.
+- **Reading order = visual order:** label, message, buttons in order, **Not now** last. Tab goes through them in that
+  order; no arrow-key menus, no Escape handler (Escape never dismisses a card by accident).
+- **Button names** include the hint (the hint is inside the button), so "Add a day to Firenze. The end date moves to
+  Mar 17." is read as one name. **Not now** is in the card's group, so context names it.
+- **Announcements (polite, one per action, in `#pageStatus` or `#dayStatus`):** the result sentence plus "2 suggestions
+  left."; after **Plan my days**: "Planned 6 days. 3 suggestions." (replaces the plain "Planned 6 days."); after a
+  change she makes that creates one: "Moved Pantheon to Wed, Mar 11. 1 new suggestion." The count block itself is not
+  live, so nothing is announced twice.
+- **Focus:** programmatic only to: the card (from **Review**), the day heading (after a tap), the first button of a
+  restored card (after Undo). The card has `tabindex="-1"` for that; it is not a Tab stop.
+- **Touch and zoom:** every button at least 44 px high, at least 8 px apart; at 320 px or 200% text the buttons are full
+  width and stacked, and the card never scrolls sideways. The hint wraps inside its button.
+- **Contrast:** 4.5:1 for text, 3:1 for the card edge, star and focus ring, in light and dark and on solid fallbacks
+  (`prefers-contrast`, `prefers-reduced-transparency`). The card is solid (content layer, not glass).
+- **Motion:** none required. With `prefers-reduced-motion: no-preference` a 150 ms fade in or out is allowed; never a
+  slide or a height animation.
+- **The map:** nothing about a suggestion appears only on the map. A transit leg and a day trip are in the list text.
+- **Language:** every string exists in English and Spanish (`strings-phase1.md`); times, dates, numbers and lists
+  come from `Intl`.
+
+### C11. States
+
+| State | What she sees |
+|---|---|
+| No plan yet | No cards, no summary. The setup text is unchanged. |
+| Plan with no problems | Nothing extra. No "All good" banner. |
+| All suggestions hidden | "No suggestions." and **Show 2 hidden suggestions** |
+| Last suggestion applied | Status "No more suggestions." and the summary disappears |
+| Hours check running | D and E cards are not shown yet; others stay |
+| No Google key, or offline | Suggestions that need no hours work offline. **Check the hours** is a link and needs the connection like any link. |
+| Trip has no dates | Rules D and E do not trigger; **Add a day** has no end-date hint; **Add dates** (existing) is the way to unlock more |
+| Apply fails or the plan moved | See C2 |
+
+### C12. Not designed here
+
+A "Recently changed" history list; reordering suggestions; suggestions for a whole trip on **My trips**; a per-rule
+setting to turn suggestions off (the summary's hidden link and **Not now** are enough for v1); a trip menu (there is
+none, so the duplicate count lives in the summary).
 
 ---
 

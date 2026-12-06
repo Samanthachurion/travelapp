@@ -193,5 +193,42 @@ const allRemoved = [];
   ok(S.loadTrip("first").stops.map((s) => s.id).join() === "a,b" && JSON.parse(ls.m.get(STOPS)).length === 2, "old tab after deploy: its edit stays in the old key, the trip is untouched");
   allRemoved.push(...ls.removed); }
 
+// 17. Phase 1 fields: good values survive load and save; a bad value drops that field, never the stop.
+{ const good = { ...colosseo, day: "2027-03-10", time: "10:00", keepDay: true, placeId: "ChIJ123", source: "google",
+    located: 1_700_000_000_000, country: "IT", area: "Monti", osmHours: "Mo-Su 09:00-19:00", visitMin: 90 };
+  const bad = { ...trevi, day: "2027-02-30", time: "10:00", keepDay: "yes", placeId: 7, source: "x".repeat(50),
+    located: "now", country: "Italy", area: "", osmHours: { a: 1 } };
+  const badTime = { ...rialto, day: "2027-03-12", time: "25:00" };
+  const noDayTime = { ...rialto, id: "d", time: "09:30" };
+  const ls = seed({ [T("p1")]: { v: 1, id: "p1", name: "P", startDate: "2027-03-10", endDate: "March",
+    days: [{ date: "2027-03-10", city: "Roma" }, { date: "10/03/2027", city: "Roma" }, { date: "2027-03-11" }, null, "x"],
+    stays: [{ city: "Roma", name: "Hotel Raphael", formatted: "Largo Febo 2", lat: 41.9, lng: 12.47, source: "google", placeId: "H1" },
+      { city: "Roma", name: "Nowhere", lat: "x", lng: 1 }, { name: "No city", lat: 1, lng: 1 }],
+    stops: [good, bad, badTime, noDayTime] } });
+  const S = tab(ls); const t = S.loadTrip("p1");
+  const [g, b, bt, nd] = t.stops;
+  ok(t.stops.length === 4 && ["day", "time", "keepDay", "placeId", "source", "located", "country", "area", "osmHours", "visitMin"].every((k) => g[k] === good[k]), "phase 1 stop fields: good values load as stored");
+  ok(["day", "time", "keepDay", "placeId", "source", "located", "country", "area", "osmHours"].every((k) => !(k in b)) && b.name === "Trevi Fountain" && b.lat === trevi.lat, "phase 1 stop fields: bad values dropped, the stop kept");
+  ok(bt.day === "2027-03-12" && !("time" in bt) && !("time" in nd) && !("day" in nd), "a bad time, or a time without a day, is dropped; the day stays");
+  ok(t.startDate === "2027-03-10" && !("endDate" in t) && t.days.length === 1 && t.days[0].city === "Roma", "trip dates and days: bad entries left out on load");
+  ok(t.stays.length === 1 && t.stays[0].name === "Hotel Raphael" && t.stays[0].placeId === "H1", "stays: a hotel without a city or with bad coordinates is left out");
+  ok(S.saveStops(t, [...t.stops, { ...trevi, id: "e", day: "2027-3-1", time: "7:00" }]).ok, "save with the new fields works");
+  const back = JSON.parse(ls.m.get(T("p1")));
+  ok(back.stops[0].time === "10:00" && back.stops[0].keepDay === true && back.stops[0].placeId === "ChIJ123" && !("day" in back.stops[4]) && !("time" in back.stops[4]), "saveStops: fields survive, bad ones are not written");
+  ok(back.endDate === "March" && back.days.length === 5, "saveStops does not rewrite the trip's other fields (only the next update does)");
+
+  S.updateTrip(t, { startDate: "2027-03-11", endDate: "2027-13-01", days: [{ date: "2027-03-11", city: "Roma" }, { date: "bad", city: "Roma" }],
+    stays: [{ city: "Roma", name: "Hotel Raphael", lat: 41.9, lng: 12.47, source: "google", located: 5 }, { city: "Roma", lat: 200, lng: 0 }] });
+  let u = JSON.parse(ls.m.get(T("p1")));
+  ok(u.startDate === "2027-03-11" && u.endDate === "March" && u.days.length === 1 && u.days[0].date === "2027-03-11", "updateTrip: good dates and days saved; a bad date is ignored, bad days left out");
+  ok(u.stays.length === 1 && u.stays[0].formatted === "" && u.stays[0].located === 5, "updateTrip: stays checked (bad hotel left out, missing text made empty)");
+  S.updateTrip(t, { days: "nope", stays: { a: 1 }, endDate: 5 });
+  u = JSON.parse(ls.m.get(T("p1")));
+  ok(u.days.length === 1 && u.stays.length === 1 && u.endDate === "March", "updateTrip: days or stays of the wrong type are ignored, not wiped");
+  S.updateTrip(t, { startDate: null, endDate: "", days: null, stays: null });
+  u = JSON.parse(ls.m.get(T("p1")));
+  ok(!("startDate" in u) && !("endDate" in u) && !("days" in u) && !("stays" in u) && u.v === 1 && u.stops.length === 5, "updateTrip: null or empty clears dates, days and stays; format stays v: 1; stops untouched");
+  allRemoved.push(...ls.removed); }
+
 ok(!allRemoved.includes(STOPS) && !allRemoved.includes(OLD), "across every case: italy-itinerary-stops and italy-itinerary-trips are never removed");
 done();

@@ -101,7 +101,7 @@ Check for the builder: search `i18n.js` for any other `${n}` or `${stops}` place
 |---|---|---|---|
 | `hotelTitle` | Where you're staying | Dónde te alojas | Collapsed section title in the day view |
 | `hotelAsk` (city) | Where are you staying in {city}? | ¿Dónde te alojas en {city}? | Label of the place field, one per city |
-| `hotelAdd` | Add hotel | Añadir hotel | Button (v1 wording; a rented home also works if the lookup finds it) |
+| `hotelAdd` | Add place to stay | Agregar alojamiento | Button (orchestrator decision 4; a rented home also works if the lookup finds it) |
 | `hotelSet` (name) | Hotel set: {name}. | Hotel guardado: {name}. | Status |
 | `hotelChangeNamed` (name) | Change hotel, {name} | Cambiar hotel, {name} | `aria-label` of the **Change** button |
 | `hotelChange` | Change | Cambiar | Visible text of that button |
@@ -158,3 +158,170 @@ weekday names ("los lunes") that Intl doesn't give. In `hoursKeepOn`, `{date}` i
 | `fixedClosed` (days) | Closed on {days}. This stop is fixed, so it didn't move. Pick another day. | Cierra el {days}. Esta parada tiene hora fija, así que no se movió. Elige otro día. | Warning on a fixed stop closed on its day |
 | `fixedChangeDay` | Change day | Cambiar día | Button on that warning (opens the sheet on Day) |
 | `fixedSameTime` (time) | Another stop is fixed at the same time: {time}. | Otra parada tiene la misma hora fija: {time}. | Gentle line on both stops |
+
+## 8. Added while wiring the UI (Nico, 2026-12-06; Wren to review)
+
+| Key | English | Spanish | Where |
+|---|---|---|---|
+| `tripClearDates` | Clear dates | Quitar fechas | Link under the date fields (iOS date inputs can't be emptied) |
+| `datesFixedTitle` / `datesFixedBody` (n, names) / `datesFixedConfirm` | Clear fixed times? / one: "{names} is fixed on a day these dates remove. Its time will be cleared and it will move to Unplanned." other: "...are fixed on days...Their times..." / Clear times and save | ¿Quitar horas fijas? / ... / Quitar horas y guardar | Ask before shortened dates clear a fixed time |
+| `planAgain` | Plan days again | Planificar los días de nuevo | Day view, to reopen the setup |
+| `planOver` (city, needed, given) | {city} needs about {needed} days. You gave it {given}. | {city} necesita unos {needed} días. Le diste {given}. | Calm note when the planner reports `over` |
+| `planDaysIn` (city) | Days in {city} | Días en {city} | Stepper group label |
+| `moveCurrent` | Current day | Día actual | Move sheet, the disabled current day |
+| `dayChoose`, `dayViewLabel` | Choose a day, Day plan | Elige un día, Plan del día | Picker group and day region labels |
+| `hotelPlace`, `hotelPlaceholder`, `hotelNotFound` | Place name, Start typing, e.g. Hotel Raphael, Couldn't find that place... | Nombre del lugar, ... | Hotel field |
+| `hoursOsmCredit` | Some opening hours: © OpenStreetMap contributors | Algunos horarios: © colaboradores de OpenStreetMap | Link to the OSM copyright page where OSM hours are used |
+| `hoursCancel` | Cancel | Cancelar | Cancel the hours check |
+| `fixedOpensAt` (time, opens) / `fixedClosesBefore` (time) | Closed at {time}. Opens at {opens}. / Already closed at {time}. Pick another time. | Cerrado a las {time}. Abre a las {opens}. / Ya está cerrado a las {time}. Elige otra hora. | Time-level check for fixed stops (decision 3) |
+
+Changed: `dayBusy` shows from 7 stops (more than 6), not 8 (orchestrator, with the planner's new limits).
+
+Also added: `dayTripTo` (city) Day trip to {city} / Excursión a {city} (a stop in a satellite town on a base city's day); `dayFull` (h) Full day: about {h} hours planned. / Día completo: unas {h} horas planeadas. (day load over 450 min, icon plus text).
+
+## 9. Suggestions: the card, the count, the status (Wren, 2026-12-06)
+
+Design: `ux.md` Part C. Markup: `ui-phase1.md` section 13. Rules and tap effects: `recommendations.md`. Spanish keeps the
+tú form and the app's infinitives on buttons ("Añadir", "Mover"), as in the sections above. `{names}` is up to 2 stop names
+joined with `Intl.ListFormat`, then the existing `tripCitiesMore` ("{names} +{n} more") when there are more. `{h}` is
+formatted with `Intl.NumberFormat` ("1.5" / "1,5"). Reused as they are, not repeated below: `planOver`, `moved`,
+`moveToUnplanned`, `tripUndo`, `fixedSaved`, `hoursClosed`, `hoursCheckGoogle`, `planDone`, `dayTripTo`, `stopsCount`.
+
+| Key | English | Spanish | Where |
+|---|---|---|---|
+| `suggLabel` | Suggestion | Sugerencia | Small label on top of every card; read first by screen readers |
+| `suggNotNow` | Not now | Ahora no | Last button of every card |
+| `suggCount` (n) | one: 1 suggestion<br>other: {n} suggestions | one: 1 sugerencia<br>other: {n} sugerencias | Summary block; also at the end of a day's meta line in **All days** ("... · 1 suggestion"); after **Plan my days** the status joins `planDone` and `suggCount` with a space ("Planned 6 days. 3 suggestions.", left out when 0) |
+| `suggIntro` | Nothing changes until you choose. | Nada cambia hasta que elijas. | Under the count |
+| `suggReview` | Review | Revisar | Button in the summary (visible text) |
+| `suggReviewLabel` | Review suggestions | Revisar sugerencias | `aria-label` of that button (starts with the visible word) |
+| `suggNone` | No suggestions. | No hay sugerencias. | Summary when only hidden ones are left |
+| `suggHidden` (n) | one: Show 1 hidden suggestion<br>other: Show {n} hidden suggestions | one: Mostrar 1 sugerencia oculta<br>other: Mostrar {n} sugerencias ocultas | Text button in the summary |
+| `suggMore` (n) | one: Show 1 more suggestion<br>other: Show {n} more suggestions | one: Mostrar 1 sugerencia más<br>other: Mostrar {n} sugerencias más | Under a day's meta line when it has more than 3 |
+| `suggFewer` | Show fewer | Mostrar menos | Same button once open |
+| `suggDupCount` (n) | one: 1 possible duplicate<br>other: {n} possible duplicates | one: 1 posible duplicado<br>other: {n} posibles duplicados | Summary in **By city** |
+| `suggDismissed` | Hidden for now. | Oculta por ahora. | Status after **Not now** |
+| `suggLeft` (n) | one: 1 suggestion left.<br>other: {n} suggestions left. | one: Queda 1 sugerencia.<br>other: Quedan {n} sugerencias. | Status after a tap or **Not now** (when n is 1 or more) |
+| `suggAllDone` | No more suggestions. | No hay más sugerencias. | Status after the last one |
+| `suggNew` (n) | one: 1 new suggestion.<br>other: {n} new suggestions. | one: 1 sugerencia nueva.<br>other: {n} sugerencias nuevas. | Added to a status when a change she made creates one |
+| `suggStale` | The plan changed, so we updated the suggestions. | El plan cambió, así que actualizamos las sugerencias. | Status, when a card no longer applies; nothing is applied |
+| `suggFailed` | Couldn't make that change. Nothing was changed. | No se pudo hacer el cambio. No se cambió nada. | Inline error in the card, `role="alert"` |
+| `suggUndone` | Undone. | Deshecho. | Status after **Undo** |
+| `suggUndoLast` | Undo last change | Deshacer el último cambio | Button in the day's tools, until the next change |
+
+## 10. Suggestions: messages (the sentence on the card)
+
+| Key | English | Spanish | Where |
+|---|---|---|---|
+| `planOver` | (existing) {city} needs about {needed} days. You gave it {given}. | (existing) {city} necesita unos {needed} días. Le diste {given}. | Rule A card message |
+| `suggDayFull` (hours, n) | This day is packed: about {hours} h and {n} stops. | Este día está muy lleno: unas {hours} h y {n} paradas. | Rule B. `n` is always 2 or more here, so no singular form |
+| `suggFarTown` (town, host, h) | {town} is about {h} h from {host} each way. It takes a whole day. | {town} está a unas {h} h de {host} por trayecto. Ocupa un día entero. | Rule C |
+| `suggClosedAll` (stop, city) | {stop} is closed on all your days in {city}. | {stop} está cerrado todos los días que estás en {city}. | Rule D. Shorter than the row's `hoursClosedAll`, which it replaces while the card shows |
+| `suggFixedClosed` (stop, day, time) | {stop} is fixed for {day} at {time}, but the hours say it's closed. | {stop} tiene hora fija el {day} a las {time}, pero el horario dice que está cerrado. | Rule E. "Fixed", the word the app uses, not "booked" |
+| `suggFar` (min) | Far apart: about {min} min walk. | Lejos: aprox. {min} min a pie. | Rule F. The message of the far walking row while its card shows |
+| `suggDupTitle` | Same place? | ¿El mismo lugar? | Rule G, instead of the "Suggestion" label |
+| `suggDupMsg` (a, b) | {a} and {b} look like the same place. | {a} y {b} parecen el mismo lugar. | Rule G message |
+| `suggDupBothFixed` | Both have a fixed time, so we won't merge them. | Las dos tienen hora fija, así que no las uniremos. | Rule G when both are fixed (only Keep both shows) |
+| `suggDupFound` (n) | one: 1 possible duplicate.<br>other: {n} possible duplicates. | one: 1 posible duplicado.<br>other: {n} posibles duplicados. | Added to the status after an add or an import that finds some |
+
+## 11. Suggestions: buttons, their small text and the results
+
+Buttons (the first of each rule is the filled one). The small text under a button is its `Hint`; leave it out when "none".
+
+| Key | English | Spanish | Where / Hint |
+|---|---|---|---|
+| `suggUseDay` (donor) | Use {donor}'s day | Usar el día de {donor} | A1. Hint `suggHintUnplanned` only when the donor was a day trip |
+| `suggAddDayTo` (city) | Add a day to {city} | Añadir un día a {city} | A2 (no dates). Hint none |
+| `suggAddDay` | Add a day | Añadir un día | A2b with dates, B3, and the end date moves. Hint `suggHintEndMoves` when the trip has dates |
+| `suggMoveNUnplanned` (n) | one: Move 1 stop to Unplanned<br>other: Move {n} stops to Unplanned | one: Mover 1 parada a Sin planificar<br>other: Mover {n} paradas a Sin planificar | A3. Hint `suggHintUnplanned` with the names |
+| `suggMoveStopTo` (stop, day) | Move {stop} to {day} | Mover {stop} a {day} | B1, F2. Hint none |
+| `suggMoveStopUnplanned` (stop) | Move {stop} to Unplanned | Mover {stop} a Sin planificar | B2. Hint none |
+| `suggDayTripFrom` (host) | Day trip from {host} | Excursión desde {host} | C1. Hint `suggCostDays` (0) |
+| `suggStayNight` (town) | Stay a night in {town} | Dormir una noche en {town} | C2. Hint `suggCostDays` (1) |
+| `suggAddToHost` (host) | Add to {host}'s day | Añadir al día de {host} | C3 |
+| `moveToUnplanned` | (existing) Move to Unplanned | (existing) Mover a Sin planificar | C4, D2. Hint `suggHintUnplanned`, or `suggHintFrees` when another city is over |
+| `suggAddOpenDay` (date) | Add {date}, it's open | Añadir {date}, está abierto | D1. {date} comes with its weekday ("Tue, Mar 10") |
+| `suggKeepIt` | Keep it, I'll check | Dejarlo, lo reviso | D3. Hint: "It shows Closed." (`suggHintKeepClosed`) |
+| `suggCheckHours` | Check the hours | Revisar el horario | E1. A link; opens a new tab (add the "(opens in a new tab)" text) |
+| `suggChangeTimeTo` (time) | Change time to {time} | Cambiar la hora a {time} | E2 |
+| `suggUnpinMove` (day) | Remove time, move to {day} | Quitar la hora y mover a {day} | E3. Hint `suggHintTicket` |
+| `suggReorder` (min) | Reorder to save {min} min | Reordenar y ahorrar {min} min | F1 |
+| `suggUseTransit` | Use transit for this leg | Usar transporte público | F3 |
+| `suggMerge` (name) | Merge into {name} | Unir en {name} | G1. Hint `suggHintMerge` |
+| `suggKeepBoth` | Keep both | Mantener los dos | G2. Hint `suggHintKeepBoth` |
+
+Small texts (hints):
+
+| Key | English | Spanish |
+|---|---|---|
+| `suggHintUnplanned` (names) | Unplanned: {names}. | Sin planificar: {names}. |
+| `suggHintEndMoves` (date) | The end date moves to {date}. | La fecha final cambia al {date}. |
+| `suggCostDays` (n) | zero: No extra days.<br>one: About 1 extra day.<br>other: About {n} extra days. | zero: Sin días extra.<br>one: Aprox. 1 día extra.<br>other: Aprox. {n} días extra. |
+| `suggHintFrees` (city) | Frees a day for {city}. | Libera un día para {city}. |
+| `suggHintKeepClosed` | It shows Closed. | Aparecerá como cerrado. |
+| `suggHintTicket` | You'll need to change your ticket. | Tendrás que cambiar tu entrada. |
+| `suggHintMerge` | The other one is removed. Notes and times are copied. | Se quita la otra. Se copian las notas y las horas. |
+| `suggHintKeepBoth` | We won't ask again. | No volveremos a preguntar. |
+
+Results (the Undo line and the status; each is followed in the status by `suggLeft` or `suggAllDone`):
+
+| Key | English | Spanish | After |
+|---|---|---|---|
+| `suggDoneUseDay` (donor, city) | Gave {donor}'s day to {city}. | Diste el día de {donor} a {city}. | A1, then `suggMovedUnplanned` if stops moved |
+| `suggDoneAddDay` (city) | Added a day to {city}. | Añadiste un día a {city}. | A2, B3 (no dates) |
+| `suggDoneAddDayEnd` (city, date) | Added a day to {city}. The trip now ends {date}. | Añadiste un día a {city}. El viaje ahora termina el {date}. | A2b, B3 with dates |
+| `suggMovedUnplanned` (n, names) | one: Moved {names} to Unplanned.<br>other: Moved {n} stops to Unplanned: {names}. | one: Moviste {names} a Sin planificar.<br>other: Moviste {n} paradas a Sin planificar: {names}. | A3, B2, C4, D2, and A1 when stops moved |
+| `suggDoneDayTrip` (town, host) | {town} is now a day trip from {host}. | {town} ahora es una excursión desde {host}. | C1 |
+| `suggDoneNight` (town) | Set up a night in {town}. Your hotel changes that night. | Preparaste una noche en {town}. Cambias de hotel esa noche. | C2 |
+| `suggDoneToHost` (town, host) | Added {town} to a day in {host}. | Añadiste {town} a un día en {host}. | C3 |
+| `suggDoneOpenDay` (date, city, stop) | Added {date} to {city} and put {stop} there. | Añadiste {date} a {city} y pusiste allí {stop}. | D1 |
+| `suggDoneKeep` (stop) | Kept {stop}. It shows Closed. | Dejaste {stop}. Aparece como cerrado. | D3 (the row then uses `hoursClosed` and `hoursCheckGoogle`) |
+| `fixedSaved` | (existing) Fixed {name} at {time}. | (existing) Fijaste {name}: {time}. | E2 |
+| `suggDoneUnpin` (stop, day) | Removed the time from {stop} and moved it to {day}. Cancel or change your ticket. | Quitaste la hora de {stop} y la moviste a {day}. Cancela o cambia tu entrada. | E3 |
+| `suggDoneReorder` (day, min) | Reordered {day}. About {min} min less walking. | Reordenaste {day}. Unos {min} min menos a pie. | F1 |
+| `suggDoneTransit` | Using transit for that leg. | Usarás transporte público en ese tramo. | F3 |
+| `suggDoneMerge` (gone, kept) | Merged {gone} into {kept}. | Uniste {gone} en {kept}. | G1 |
+| `suggDoneKeepBoth` | Keeping both. We won't ask again. | Se mantienen los dos. No volveremos a preguntar. | G2 |
+
+Transit leg (Rule F, button 3):
+
+| Key | English | Spanish | Where |
+|---|---|---|---|
+| `legTransit` (min) | Transit · about {min} min | Transporte · aprox. {min} min | The walking row after the change |
+| `legDirections` | Directions | Cómo llegar | Link on that row (opens a new tab) |
+| `legDirectionsNamed` (from, to) | Directions from {from} to {to} | Cómo llegar de {from} a {to} | `aria-label` of that link |
+| `legWalkInstead` | Walk instead | Ir a pie | Button on that row (puts the walk back) |
+| `legWalkNamed` (from, to) | Walk from {from} to {to} | Ir a pie de {from} a {to} | `aria-label` of that button |
+
+## 12. Day trip and night away labels
+
+| Key | English | Spanish | Where |
+|---|---|---|---|
+| `dayTripTag` (host) | Day trip from {host} | Excursión desde {host} | Tag under the day heading |
+| `dayTripMeta` (h, time) | About {h} h each way. Leave by {time}. | Unas {h} h por trayecto. Sal antes de las {time}. | Soft note under the tag; {time} from `Intl`, a hint and not a fixed time |
+| `dayOptDayTrip` (date, city) | {date} · {city} · Day trip | {date} · {city} · Excursión | Day select option |
+| `nightTag` (town) | Night in {town} | Noche en {town} | Tag on the night's day (house icon) |
+| `nightHotel` | Hotel changes tonight. | Hoy cambias de hotel. | Note under that tag |
+| `nightBefore` (town) | Half day. You sleep in {town} tonight. | Medio día. Esta noche duermes en {town}. | Note on the day before |
+| `nightAfter` | Half day. You travel this morning. | Medio día. Hoy viajas por la mañana. | Note on the day after |
+| `dayOptNight` (date, city) | {date} · {city} · Night away | {date} · {city} · Noche fuera | Day select option |
+
+## 13. Must-see
+
+| Key | English | Spanish | Where |
+|---|---|---|---|
+| `mustLabel` | Must-see | Imprescindible | Visible text of the toggle and of the badge |
+| `mustNamed` (name) | Must-see: {name} | Imprescindible: {name} | `aria-label` of the toggle (starts with the visible text; the state is `aria-pressed`) |
+| `mustOn` (name) | Marked {name} as must-see. Suggestions will leave it where it is. | Marcaste {name} como imprescindible. Las sugerencias lo dejarán donde está. | Status |
+| `mustOff` (name) | {name} is no longer a must-see. | {name} ya no es imprescindible. | Status |
+
+## 14. Changes to words already in this file (so suggestions and notes don't say it twice)
+
+- `planOver`, `dayBusy`, `dayFull`, `hoursClosedAll`, `fixedClosed`, `walkFar`: still used. A card with the same problem
+  replaces the plain note while it shows; **Not now** brings the note back (`ux.md` C3). No text change.
+- `suggFar` is the short form of `walkFar` (it drops "Consider a taxi or metro", because the buttons now say that).
+- Chiara's wording kept: the rule A, B, C, F and G messages and every button label. Shortened: D and E messages, "Unpin and
+  move to {day}" (now "Remove time, move to {day}"), "Add {date}, it's open" (unchanged), the "(end date moves)" and cost
+  parts of buttons (moved into the small text under the button), "Stay a night in {town}" (unchanged).
+- Spanish `suggFixedClosed` and `suggUnpinMove` use "hora fija" and "quitar la hora", the words the app already uses, and
+  not "reservado".

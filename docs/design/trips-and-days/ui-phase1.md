@@ -208,7 +208,7 @@ Order inside the `ol`: start row, walking row, [neighborhood heading], stop, wal
     <div class="stopWarn"><p><span class="ico ico-warn" aria-hidden="true"></span><span>Closed on all your days in Roma. Check your dates.</span></p></div>
     <div class="stopActions">
       <button type="button" class="rowBtn" data-act="move" data-id="ID" aria-haspopup="dialog" aria-label="Move Colosseum to another day">Move</button>
-      <button type="button" class="rowBtn" data-act="time" data-id="ID" aria-label="Set a time for Colosseum">Set time</button>
+      <button type="button" class="rowBtn" data-act="time" data-id="ID" aria-label="Set time for Colosseum">Set time</button>
     </div>
   </div>
 </li>
@@ -217,7 +217,7 @@ Order inside the `ol`: start row, walking row, [neighborhood heading], stop, wal
 - Walking rows are plain list text: "about" always shows. The far flag has an icon, a left bar and the words.
 - The hours text is secondary grey; the closed-day box is amber with icon and words. A day with a stop open on its day shows no
   hours line (nothing to say). Every row's buttons are 44px high; they wrap under the text at 320px.
-- Stop rows keep today's click-to-focus behaviour (`.stop` hover). Remove from a day is not in Part B, so no `×` here.
+- Stop rows keep today's click-to-focus behaviour (`.stop` hover). Stops can be removed from the day view too (orchestrator decision 6): the same `×` as By city, no confirm.
 - Unplanned row: `<li class="stop dayStop unplanned">` without `.num`, `.timeBadge` or "Set time"; only Move.
 
 ## 7. Hotel card
@@ -325,10 +325,197 @@ Wed, Mar 11." plus **Undo**) and write the same text into `#pageStatus`.
 
 ## 12. Changes to existing rules
 
-None changed. Phase 1 only adds rules at the end of `style.css`. They rely on existing tokens and extend `.hop`, `.stop` and
+None changed (section 13 adds the suggestion classes). Phase 1 only adds rules at the end of `style.css`. They rely on existing tokens and extend `.hop`, `.stop` and
 `.notice` by adding classes (`hop walk`, `stop dayStop`).
 
-## 13. What I checked
+## 13. Suggestions (markup contract, Wren, 2026-12-06)
+
+Flow and wording: `ux.md` Part C and `strings-phase1.md` sections 9 to 14. Sable styles every class marked **new**; the
+rest exist. Same rules as above: `esc()` on every value, `[hidden]` rule on every class that sets `display`, no emoji.
+Text below is placeholder; real text comes from `t(key)`. One new icon: `ico-star` (outline) and `ico-star-fill`
+(filled), as CSS masks like the others.
+
+### 13.1 The card (`.notice.suggCard`)
+
+```html
+<div class="notice suggCard" id="sg-ID" role="group" aria-labelledby="sg-ID-l sg-ID-m" tabindex="-1"
+     data-sugg="ID" data-kind="over">
+  <p class="suggEyebrow" id="sg-ID-l">Suggestion</p>
+  <p class="suggMsg" id="sg-ID-m">Firenze needs about 3 days. You gave it 2.</p>
+  <div class="suggActions">
+    <button type="button" class="btnPrimary suggBtn" data-opt="0">
+      <span class="suggBtnLabel">Use Belluno's day</span><span class="sr">. </span>
+      <span class="suggBtnHint">Unplanned: Sedico and Belluno.</span>
+    </button>
+    <button type="button" class="btnSecondary suggBtn" data-opt="1">
+      <span class="suggBtnLabel">Add a day to Firenze</span>
+    </button>
+    <!-- a link-type option (Check the hours) -->
+    <a class="btnSecondary suggBtn" href="URL" target="_blank" rel="noopener noreferrer">
+      <span class="suggBtnLabel">Check the hours <span aria-hidden="true">↗</span><span class="sr">(opens in a new tab)</span></span>
+    </a>
+    <button type="button" class="link suggNot">Not now</button>
+  </div>
+</div>
+```
+
+- **Reuse `.notice` for border, background and the dark and forced-colour rules, but not its layout:** `.suggCard` is
+  `display:block` (not flex wrap), and `.suggCard .suggBtn` must re-assert the button look, because `.notice button`
+  (transparent, green text) would otherwise beat `.btnPrimary` and `.btnSecondary`. Add `.suggCard[hidden]`.
+- **Not `role="alert"`, not `aria-live`, not a `section`** (no landmark per card). `tabindex="-1"` only so script can
+  focus it; it is not a Tab stop. Ids are built from the suggestion id and escaped.
+- 1 to 3 option buttons, in the order the planner gives. The first is `.btnPrimary`, the others `.btnSecondary`;
+  **Not now** is last, `.link`, trailing. Never more than 3 options plus Not now.
+- `.suggBtn`: full width at 480px and below (stacked, 8px gap), otherwise `flex: 1 1 200px`; at least 44px high; label on
+  top, hint underneath in secondary text, both wrap (`overflow-wrap: anywhere`). The hint is inside the button so it is part
+  of the accessible name; the `.sr` ". " keeps the two apart when read.
+- **Eyebrow** `.suggEyebrow` is small, secondary-colour text. Duplicates replace it with "Same place?" (13.6).
+- While applying, set `disabled` on every button of the card; the next render replaces the card.
+- If apply fails, add `<p class="fieldErr suggErr" role="alert">…</p>` (reuse `.fieldErr`) before `.suggActions`.
+- No icon on the card: it is advice, not a warning, so no `ico-warn` and no amber (`.warn` is not added).
+
+### 13.2 Where each card goes
+
+```html
+<!-- City level, in setup: after the city's li.cityDay content, inside the li -->
+<li class="cityDay"> … <div class="notice suggCard">…</div> </li>
+
+<!-- City and day level, in the day view: after .dayMeta (and .dayTag / .dayNote), before .dayLinks and the ol -->
+<h3 class="dayHeading" tabindex="-1">…</h3>
+<p class="dayMeta">Day 1 of 6 · 5 stops · 1 suggestion</p>
+<div class="notice suggCard" data-kind="over">…</div>          <!-- city card first -->
+<div class="notice suggCard" data-kind="full">…</div>          <!-- then day card -->
+
+<!-- Stop level: inside .stopBody after .stopWarn, before .stopActions -->
+<div class="notice suggCard" data-kind="closedAll">…</div>
+
+<!-- Leg level: the far walking row is the card (13.4) -->
+```
+
+- **A card replaces its plain note.** The renderer leaves out `planOver`'s note, `dayBusy`, `dayFull`, `hoursClosedAll`
+  and `fixedClosed` (and its **Change day** button) while a card for that problem is visible, and puts them back when the
+  card is hidden with **Not now** or is over the cap (see 13.3). A problem is never shown twice.
+- Cap: at most 3 `.suggCard` per rendered view. In **All days** and **Unplanned** render none.
+
+### 13.3 Summary, "Show more" and hidden
+
+```html
+<div id="suggSummary" class="suggSummary" hidden>        <!-- first child of #dayView after #dayStatus; moved into the By city list for duplicates -->
+  <div class="suggSummaryRow">
+    <p id="suggCount" class="suggCount">3 suggestions</p>
+    <button type="button" id="suggReview" class="btnSecondary" aria-label="Review suggestions">Review</button>
+  </div>
+  <p class="suggIntro muted">Nothing changes until you choose.</p>
+  <button type="button" id="suggShowHidden" class="link" hidden>Show 1 hidden suggestion</button>
+</div>
+
+<!-- Under .dayMeta of a day that has more than 3 -->
+<p class="suggMoreRow" hidden>
+  <button type="button" id="suggMore" class="link" aria-expanded="false">Show 2 more suggestions</button>
+</p>
+```
+
+- One `#suggSummary`; the builder moves it between views. `#suggCount` is **not** a live region. Announcements go through
+  `#dayStatus` / `#pageStatus` (13.8). When only hidden suggestions remain, `#suggCount` reads "No suggestions." and
+  `#suggReview` is `hidden`.
+- `#suggMore` toggles `aria-expanded` and its text ("Show fewer"). Add `[hidden]` rules for `.suggSummary`, `.suggMoreRow`.
+- In **All days**, each day's `.dayMeta` ends with "· 1 suggestion" as plain text.
+
+### 13.4 Far apart (leg) and transit leg
+
+```html
+<!-- Far leg with a suggestion: the row is the card; its text is the message -->
+<li class="hop walk far suggLeg" id="sg-ID" role="group" aria-labelledby="sg-ID-m" data-kind="far">
+  <span class="ico ico-warn" aria-hidden="true"></span><span id="sg-ID-m">Far apart: about 32 min walk.</span>
+  <div class="suggActions"> …buttons as 13.1, then Not now… </div>
+</li>
+
+<!-- Same leg after "Use transit for this leg" -->
+<li class="hop walk transit">
+  <span>Transit · about 40 min</span>
+  <a class="rowBtn" href="URL" target="_blank" rel="noopener noreferrer" aria-label="Directions from Pantheon to Trastevere">Directions <span aria-hidden="true">↗</span><span class="sr">(opens in a new tab)</span></a>
+  <button type="button" class="rowBtn" data-act="walk" data-leg="ID" aria-label="Walk from Pantheon to Trastevere">Walk instead</button>
+</li>
+```
+
+`.suggLeg` is a `.hop` that wraps: text first line, `.suggActions` below. If the card is hidden or capped, the row goes
+back to the ordinary `.hop.walk.far` with the longer `walkFar` text. The transit row has no icon (no `ico-` for it in v1).
+
+### 13.5 Undo line
+
+No new markup. Reuse `#tripToast` (`<p>` with the result text, **Undo** button `tripUndo`, 8 s, paused on hover and
+focus) and write the same text into `#pageStatus` followed by the left-count. Add one button to `.dayTools`:
+
+```html
+<div class="dayTools">
+  <button type="button" id="checkHoursBtn" class="btnSecondary">Check opening hours</button>
+  <button type="button" id="undoLastBtn" class="btnSecondary" hidden>Undo last change</button>   <!-- shown after any change until the next one -->
+</div>
+```
+
+Focus after a tap: the day's `h3.dayHeading` (`tabindex="-1"`) or the city group heading in By city. After Undo: the first
+`.suggBtn` of the restored card, else the heading.
+
+### 13.6 Duplicates ("Same place?")
+
+```html
+<div class="notice suggCard suggDup" role="group" aria-labelledby="sg-ID-l sg-ID-m" tabindex="-1" data-kind="dup">
+  <p class="suggEyebrow" id="sg-ID-l">Same place?</p>
+  <p class="suggMsg" id="sg-ID-m">Vicus Caprarius - The Water City and Vicolo del Puttarello, 25 look like the same place.</p>
+  <ul class="suggCompare">
+    <li><strong>Vicus Caprarius - The Water City</strong><span>Via del Puttarello, Roma</span></li>
+    <li><strong>Vicolo del Puttarello, 25</strong><span>Vicolo del Puttarello, 25, Roma</span></li>
+  </ul>
+  <div class="suggActions"> Merge into … (primary, hint "The other one is removed. Notes and times are copied.") · Keep both (hint "We won't ask again.") · Not now </div>
+</div>
+```
+
+If both stops are fixed, render only **Keep both** and **Not now**, plus `<p class="suggDetail">Both have a fixed time, so we won't merge them.</p>` before the buttons.
+Placement: inside `.stopBody` of the first of the pair in list order, in By city and By day.
+
+### 13.7 Day trip, night away, must-see
+
+```html
+<!-- Day trip: under .dayHeading, before .dayMeta -->
+<p class="dayTag dayTrip">Day trip from Venezia</p>
+<p class="dayNote">About 2 h each way. Leave by 8:30.</p>             <!-- soft, no .warn -->
+
+<!-- Night away -->
+<p class="dayTag dayNight"><span class="ico ico-house" aria-hidden="true"></span>Night in Sedico</p>
+<p class="dayNote">Hotel changes tonight.</p>
+<!-- the day before: <p class="dayNote">Half day. You sleep in Sedico tonight.</p>  after: "Half day. You travel this morning." -->
+
+<!-- Day select option text -->
+<option value="2027-03-10">Tue, Mar 10 · Belluno area · Day trip</option>
+
+<!-- Must-see: badge in the name line (both views), button in .stopActions (By day only) -->
+<div class="stopName">Colosseum
+  <span class="mustBadge" aria-hidden="true"><span class="ico ico-star-fill"></span>Must-see</span>   <!-- By city: no aria-hidden, the text is read -->
+</div>
+<div class="stopActions">
+  <button type="button" class="rowBtn mustBtn" data-act="must" data-id="ID" aria-pressed="true" aria-label="Must-see: Colosseum">
+    <span class="ico ico-star-fill" aria-hidden="true"></span>Must-see</button>   <!-- off: aria-pressed="false", ico-star -->
+  <!-- Move, Set time as before -->
+</div>
+```
+
+- `.dayTag`: a small pill, text always present; `.dayTrip` and `.dayNight` differ only by the icon on the night one.
+- The `.mustBtn` pressed state needs more than colour: filled star, 2px border. The accessible name starts with the
+  visible text "Must-see" (label in name). The visible text does not change between states.
+- The day's select option, the heading and the tag give the day's type three times in text; none depends on colour.
+
+### 13.8 Status lines (all polite, written into the existing regions)
+
+| Moment | Region | Text (keys in `strings-phase1.md`) |
+|---|---|---|
+| After **Plan my days** | `#pageStatus` | `planDone` + `suggCount` |
+| After a card button | `#pageStatus` and `#tripToast` | result sentence, then `suggLeft` or `suggAllDone` (status only) |
+| After **Not now** | `#pageStatus` | `suggDismissed` + `suggLeft` |
+| After Undo | `#pageStatus` | `suggUndone` |
+| After a move she made that creates one | `#pageStatus` | `moved…` + `suggNew` |
+| After an add or an import that finds a duplicate | `#msg` / `#importMsg` | add `suggDupFound` |
+
+## 14. What I checked
 
 Preview pages (scratchpad, not in the repo) at 320, 390 and 1200px, light and dark: no sideways scroll; every button, select,
 date/time/hotel input and link-button at least 44px high (the scan flags only Phase 0 items: "Clear all" and the trip name

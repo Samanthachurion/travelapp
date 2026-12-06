@@ -9,7 +9,7 @@ builders share, so they can work in parallel. The full designs are `ux.md` Part 
 - Google opening hours are fetched fresh and kept in memory only, never saved. They are fetched only when the
   traveler taps **Plan my days** or **Check opening hours**, at most 60 stops per trip per page session.
 - A stop can have a fixed time. A stop with `time` is pinned: the planner never moves it to another day.
-- Saved lists are kept forever. Nothing is deleted or expired. Google coordinates older than 30 days are looked
+- Saved lists are kept forever. Nothing is deleted or expired. Google coordinates older than 25 days (Google allows 30) are looked
   up again from the place ID when the trip is opened (with a key), never deleted.
 - `ux.md` B6 "Hours are fetched once per stop and saved with it" is replaced by the first point.
 
@@ -70,4 +70,4 @@ No entry means "Hours unknown".
 - `Hours.dayLinks(stops, hotel)` → `[url, ...]`, a Google Maps walking route split by the documented waypoint
   limit; one stop gives a place link.
 - `Hours.refreshStale(stops)` → `Promise<{ updated: [stop] }>` for `source: "google"` stops whose `located`
-  is over 30 days old; looks up location by `placeId` only.
+  is over 25 days old; looks up location, address and its parts by `placeId` (never the city).

@@ -354,3 +354,269 @@ textarea:focus { outline: 2px solid var(--green); border-color: transparent; }
 /* The site name is a link to My trips */
 a.brand { color: inherit; text-decoration: none; }
 a.brand:hover { text-decoration: underline; text-underline-offset: 4px; }
+
+/* ===== Phase 1: trip dates, By day plan, day picker, hours check =====
+   Contract for the markup: docs/design/trips-and-days/ui-phase1.md. Lists and rows are content, so they stay solid;
+   glass is used on one floating control only, the sticky day picker (solid fallback below). Every class that sets
+   `display` and is shown or hidden by the app has a [hidden] rule. Nothing here changes a Phase 0 rule. */
+:root {
+  --warn-bg: #fff6e0;    /* text (--text) on it: 15:1 */
+  --warn-line: #b8860b;  /* 3:1+ border on --card and --warn-bg */
+  --warn-ico: #8a5a00;   /* icon on --warn-bg: 5.6:1 */
+  --ico-minus: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round'%3E%3Cpath d='M5 12h14'/%3E%3C/svg%3E");
+  --ico-plus: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round'%3E%3Cpath d='M12 5v14M5 12h14'/%3E%3C/svg%3E");
+  --ico-walk: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 4v15M6 13l6 6 6-6'/%3E%3C/svg%3E");
+  --ico-warn: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3.5L22 20.5H2z'/%3E%3Cpath d='M12 10v5M12 18.2v.1'/%3E%3C/svg%3E");
+  --ico-clock: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 7v5l3.5 2'/%3E%3C/svg%3E");
+  --ico-house: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 11l9-8 9 8M5.5 9.5V20h13V9.5M10 20v-6h4v6'/%3E%3C/svg%3E");
+  --ico-check: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7'/%3E%3C/svg%3E");
+}
+@media (prefers-color-scheme: dark) {
+  :root { --warn-bg: #2f2814; --warn-line: #c99a2e; --warn-ico: #f0b84a; }
+}
+.viewSwitch[hidden], .viewSwitchNote[hidden], .daySetup[hidden], .dayView[hidden], .dayState[hidden], .dayPicker[hidden],
+.dayLinks[hidden], .dayNote[hidden], .hotelBox[hidden], .hoursProgress[hidden], .hoursNote[hidden], .dayAnchor[hidden],
+.stopWarn[hidden], .stopHours[hidden], .tripSections[hidden], #groups[hidden], .daySetupFix[hidden], .daySetupKey[hidden] { display: none; }
+
+/* Icons: <span class="ico ico-warn" aria-hidden="true"></span>. The mask takes the text colour. */
+.ico {
+  flex: none; display: inline-block; width: 18px; height: 18px; background: currentColor;
+  -webkit-mask: var(--ico) center / contain no-repeat; mask: var(--ico) center / contain no-repeat;
+}
+.ico-minus { --ico: var(--ico-minus); } .ico-plus { --ico: var(--ico-plus); } .ico-walk { --ico: var(--ico-walk); }
+.ico-warn { --ico: var(--ico-warn); color: var(--warn-ico); } .ico-clock { --ico: var(--ico-clock); }
+.ico-house { --ico: var(--ico-house); } .ico-check { --ico: var(--ico-check); color: var(--green-text); }
+.ico-prev { --ico: var(--ico-chevron); transform: scaleX(-1); } .ico-next { --ico: var(--ico-chevron); }
+
+/* Secondary pill: link or button, 44px high */
+.btnSecondary {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; padding: 0 16px;
+  border-radius: 999px; border: 1px solid var(--line); background: var(--soft); color: var(--text);
+  font: inherit; font-weight: 600; text-decoration: none; cursor: pointer; text-align: center;
+}
+.btnSecondary:hover { filter: none; background: var(--card); border-color: var(--green-text); }
+.btnSecondary:disabled { cursor: not-allowed; }
+/* Small pill inside a row (Move, Set time, Keep on Monday, Change) */
+.rowBtn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; padding: 0 14px;
+  border-radius: 999px; border: 1px solid var(--line); background: var(--soft); color: var(--text);
+  font: inherit; font-size: .92rem; font-weight: 600; cursor: pointer;
+}
+.rowBtn:hover { filter: none; background: var(--card); border-color: var(--green-text); }
+
+/* 1. Trip dates: Edit trip sheet and cards */
+.dateRow { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 0 12px; margin-top: 4px; }
+.dateField { min-width: 0; }
+.sheet input[type="date"], .sheet input[type="time"] { min-height: 44px; min-width: 0; max-width: 100%; margin: 0 0 10px; font-family: inherit; }
+.tripSectionHead { margin: 22px 0 10px; font-size: 1rem; font-weight: 700; letter-spacing: .01em; }
+.tripSection:first-child .tripSectionHead { margin-top: 4px; }
+.tripCard.past .tripCover { opacity: .55; }
+
+/* 2. By city | By day switch: two real radios styled as one segmented control */
+fieldset.viewSwitch { border: 0; margin: 0 0 12px; padding: 0; min-width: 0; }
+.viewSwitch .segs {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 3px; padding: 3px;
+  border: 1px solid var(--line); border-radius: 999px; background: var(--soft);
+}
+.viewSwitch label.seg { position: relative; display: block; margin: 0; min-width: 0; }
+.viewSwitch label.seg input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; padding: 0; opacity: 0; cursor: pointer; z-index: 1; }
+.viewSwitch label.seg span {
+  display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; padding: 0 12px;
+  border-radius: 999px; border: 2px solid transparent; font-weight: 600; text-align: center;
+}
+.viewSwitch label.seg input:checked + span { background: var(--card); border-color: var(--green-text); color: var(--green-text); font-weight: 700; }
+.viewSwitch label.seg input:checked + span::before {
+  content: ""; width: 16px; height: 16px; background: currentColor;
+  -webkit-mask: var(--ico-check) center / contain no-repeat; mask: var(--ico-check) center / contain no-repeat;
+}
+.viewSwitch label.seg input:focus-visible + span { outline: 3px solid var(--focus); outline-offset: 2px; }
+.viewSwitch label.seg input:disabled { cursor: not-allowed; }
+.viewSwitch label.seg input:disabled + span { color: var(--muted); border-style: dashed; border-color: var(--line); }
+.viewSwitchNote { margin: -4px 0 12px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+.viewSwitchNote p { margin: 0; font-size: .92rem; }
+
+/* 3. "Plan your days" setup */
+.daySetup h3 { margin: 4px 0 2px; font-size: 1.15rem; }
+.daySetup .daySetupQ { margin: 14px 0 6px; font-weight: 600; }
+.cityDays { list-style: none; margin: 0; padding: 0; }
+.cityDay {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "name step" "stops step";
+  align-items: center; gap: 0 12px; padding: 8px 0; border-top: 1px solid var(--line);
+}
+.cityDay:first-child { border-top: 0; }
+.cityDay .cityName { grid-area: name; overflow-wrap: anywhere; }
+.cityDay .cityStops { grid-area: stops; padding-left: 20px; font-size: .88rem; color: var(--muted); }
+.stepper { grid-area: step; display: inline-flex; align-items: center; gap: 2px; }
+.stepBtn {
+  width: 44px; height: 44px; padding: 0; border-radius: 50%; display: grid; place-items: center;
+  background: var(--soft); color: var(--text); border: 1px solid var(--line);
+}
+.stepBtn::before {
+  content: ""; width: 18px; height: 18px; background: currentColor;
+  -webkit-mask: var(--ico) center / contain no-repeat; mask: var(--ico) center / contain no-repeat;
+}
+.stepBtn.minus { --ico: var(--ico-minus); } .stepBtn.plus { --ico: var(--ico-plus); }
+.stepBtn:hover { filter: none; background: var(--card); border-color: var(--green-text); }
+.stepBtn:disabled { opacity: .45; cursor: not-allowed; }
+.stepVal { min-width: 36px; text-align: center; font-size: 1.15rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.daySetupCount { display: flex; align-items: center; gap: 8px; margin: 10px 0 2px; font-weight: 600; }
+.daySetupFix, .daySetupKey { margin: 0 0 2px; font-size: .92rem; }
+.daySetupKey { color: var(--muted); }
+.daySetupKey a { color: var(--green-text); }
+#planDaysBtn { width: 100%; margin-top: 12px; }
+#planDaysBtn:disabled { opacity: .5; cursor: not-allowed; }
+
+/* 4. Day picker: previous, select, next. One pattern at every width (see ui-phase1.md). Glass, sticky. */
+.dayPicker {
+  position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5; margin: 0 0 12px;
+  display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; gap: 4px; align-items: center; padding: 4px;
+  background: var(--glass-toast); border: 1px solid rgb(255 255 255 / .6); border-radius: 26px; box-shadow: 0 6px 24px rgb(0 0 0 / .14);
+  -webkit-backdrop-filter: blur(20px) saturate(180%); backdrop-filter: blur(20px) saturate(180%);
+}
+@media (prefers-color-scheme: dark) { .dayPicker { border-color: rgb(255 255 255 / .14); } }
+.dayNav { width: 44px; height: 44px; padding: 0; border-radius: 50%; display: grid; place-items: center; background: var(--card); color: var(--text); border: 1px solid var(--line); }
+.dayNav:hover { filter: none; border-color: var(--green-text); }
+.dayNav:disabled { opacity: .4; cursor: not-allowed; }
+.dayNav .ico { width: 20px; height: 20px; }
+.daySelectWrap { position: relative; min-width: 0; }
+.daySelect {
+  -webkit-appearance: none; appearance: none; width: 100%; min-height: 44px; margin: 0; padding: 0 36px 0 14px;
+  border: 1px solid var(--line); border-radius: 999px; background: var(--card); color: var(--text);
+  font: inherit; font-size: 1rem; font-weight: 600; text-overflow: ellipsis; cursor: pointer;
+}
+.daySelect:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.daySelectWrap::after {
+  content: ""; position: absolute; right: 14px; top: 50%; width: 14px; height: 14px; margin-top: -7px; background: var(--text); pointer-events: none;
+  transform: rotate(90deg); -webkit-mask: var(--ico-chevron) center / contain no-repeat; mask: var(--ico-chevron) center / contain no-repeat;
+}
+@media (max-width: 420px) { .dayPicker { margin-inline: -8px; } }
+
+/* 5. The day: heading, notes, list */
+.dayBlock + .dayBlock { margin-top: 22px; }
+.dayHeading { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; margin: 6px 0 2px; font-size: 1.15rem; overflow-wrap: anywhere; }
+.dayHeading:focus { outline: none; }
+.dayMeta { margin: 0 0 10px; font-size: .9rem; color: var(--muted); }
+.dayLinks { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 12px; }
+.dayLinks .btnSecondary { flex: 1 1 200px; }
+.dayNote {
+  display: flex; align-items: flex-start; gap: 8px; margin: 0 0 12px; padding: 8px 12px; border-radius: 12px;
+  background: var(--soft); border: 1px solid var(--line); font-size: .92rem; overflow-wrap: anywhere;
+}
+.dayNote.warn { background: var(--warn-bg); border-color: var(--warn-line); }
+.dayNote .ico { margin-top: 2px; }
+.dayNote button.link { color: var(--green-text); min-height: 44px; }
+.dayState { padding: 16px; text-align: center; border: 1px dashed var(--line); border-radius: 12px; }
+.dayState p { margin: 0 0 12px; color: var(--muted); }
+.dayState p:last-child { margin-bottom: 0; }
+
+ol.dayList { list-style: none; margin: 0; padding: 0; }
+.dayStop .stopName { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; overflow-wrap: anywhere; }
+.timeBadge {
+  display: inline-flex; align-items: center; gap: 4px; padding: 1px 8px 1px 6px; border-radius: 999px;
+  background: var(--soft); border: 1px solid var(--line); font-size: .82rem; font-weight: 700; color: var(--text); white-space: nowrap;
+}
+.timeBadge .ico { width: 13px; height: 13px; }
+.stopHours { display: flex; flex-wrap: wrap; align-items: center; gap: 0 8px; margin: 2px 0 0; font-size: .85rem; color: var(--muted); }
+.stopHours a { display: inline-flex; align-items: center; min-height: 44px; color: var(--green-text); font-weight: 600; text-underline-offset: 3px; }
+.stopWarn {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; margin: 6px 0 0; padding: 6px 6px 6px 10px;
+  border-radius: 10px; background: var(--warn-bg); border: 1px solid var(--warn-line); font-size: .9rem;
+}
+.stopWarn p { display: flex; align-items: flex-start; gap: 8px; flex: 1 1 180px; margin: 0; overflow-wrap: anywhere; }
+.stopWarn p .ico { margin-top: 2px; }
+.stopActions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+.dayStop.unplanned { align-items: flex-start; }
+.dayStop.unplanned .stopBody { padding-left: 0; }
+
+/* Walking rows (an <li class="hop walk"> between two stops) */
+.hop.walk { display: flex; align-items: center; gap: 6px; padding: 0 0 2px 44px; min-height: 28px; }
+.hop.walk .ico { width: 14px; height: 14px; color: var(--muted); }
+.hop.walk.far {
+  align-items: flex-start; margin: 2px 0 4px 36px; padding: 6px 10px; color: var(--text); font-size: .9rem;
+  background: var(--warn-bg); border-left: 4px solid var(--warn-line); border-radius: 8px;
+}
+.hop.walk.far .ico { width: 16px; height: 16px; margin-top: 2px; color: var(--warn-ico); }
+/* Neighbourhood heading, shown when it changes */
+.areaHead { margin: 12px 0 2px; padding: 0 8px; font-size: .82rem; font-weight: 700; letter-spacing: .02em; color: var(--text); }
+.areaHead h4 { margin: 0; font: inherit; border-bottom: 1px solid var(--line); padding-bottom: 4px; overflow-wrap: anywhere; }
+.areaHead:first-child { margin-top: 0; }
+/* Hotel: the first and last rows of the day */
+.dayAnchor { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 10px; padding: 4px 8px; min-height: 44px; border-radius: 8px; }
+.anchorMark {
+  flex: none; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center;
+  border: 2px solid var(--text); color: var(--text);
+}
+.anchorMark .ico { width: 14px; height: 14px; }
+.anchorText { flex: 1 1 140px; min-width: 0; overflow-wrap: anywhere; }
+.anchorLabel { color: var(--muted); font-size: .85rem; margin-right: 4px; }
+.hotelBox { margin: 12px 0 0; padding: 0 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--soft); }
+.hotelBox[open] { padding-bottom: 12px; }
+.hotelBox .field { margin-top: 4px; }
+.hotelBox label { margin-bottom: 4px; }
+.hotelBox input { min-height: 44px; }
+.hotelBox button[type="submit"] { width: 100%; min-height: 44px; margin-top: 10px; }
+
+/* 6. Opening hours: progress, result notice, footer note */
+.hoursProgress { margin: 0 0 12px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--soft); }
+.hoursProgress .hoursRow { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 12px; }
+.hoursProgress p { margin: 0; font-weight: 600; }
+.hoursProgress button.link { color: var(--green-text); min-height: 44px; }
+.hoursProgress progress {
+  -webkit-appearance: none; appearance: none; display: block; width: 100%; height: 8px; margin-top: 2px;
+  border: 1px solid var(--muted); border-radius: 999px; background: var(--card); overflow: hidden; accent-color: var(--green-btn);
+}
+.hoursProgress progress::-webkit-progress-bar { background: var(--card); }
+.hoursProgress progress::-webkit-progress-value { background: var(--green-btn); }
+.hoursProgress progress::-moz-progress-bar { background: var(--green-btn); }
+.dayTools { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 0; }
+.hoursNote { margin: 12px 0 0; font-size: .88rem; color: var(--muted); }
+
+/* 7. Move and Set time sheets */
+.moveList { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 6px; }
+.moveItem {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 2px 12px; width: 100%; min-height: 48px;
+  padding: 6px 14px; border-radius: 12px; border: 1px solid var(--line); background: var(--soft); color: var(--text);
+  font: inherit; font-weight: 600; text-align: left;
+}
+.moveItem:hover { filter: none; background: var(--card); border-color: var(--green-text); }
+.moveItem .moveCity { font-weight: 400; color: var(--muted); font-size: .9rem; }
+.moveItem[aria-current="true"] { border-style: dashed; cursor: default; }
+.moveItem:disabled { opacity: 1; color: var(--muted); cursor: default; }
+.moveItem.unplannedItem { margin-top: 6px; }
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .btnSecondary, .rowBtn, .stepBtn, .dayNav, .moveItem { transition: background-color .15s ease-out, border-color .15s ease-out; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .dayBlock { animation: dayIn .18s ease-out; }
+  @keyframes dayIn { from { opacity: 0; } }
+}
+
+/* Solid fallbacks and forced colours (same rules as the toast) */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { .dayPicker { background: var(--card); } }
+@media (prefers-contrast: more), (prefers-reduced-transparency: reduce) {
+  .dayPicker { background: var(--card); -webkit-backdrop-filter: none; backdrop-filter: none; border-color: var(--text); }
+  .dayNote, .hoursProgress, .hotelBox, .moveItem, .stopWarn, .timeBadge { border-color: var(--text); }
+}
+@media (forced-colors: active) {
+  .ico, .stepBtn::before, .daySelectWrap::after, .viewSwitch label.seg input:checked + span::before { forced-color-adjust: none; background: CanvasText; }
+  .viewSwitch label.seg input:checked + span { border-color: Highlight; }
+  .dayPicker, .dayNote, .stopWarn, .hop.walk.far, .hotelBox, .hoursProgress, .timeBadge { border: 1px solid CanvasText; }
+  .hop.walk.far { border-left-width: 4px; }
+}
+
+/* ===== Phase 1 additions by Nico (wiring): things the markup contract didn't cover ===== */
+/* Phase 0 tap targets under 44px, found by Sable's scan: "Clear all", the trip name input, and the × remove buttons */
+#clear { min-height: 44px; padding: 0 8px; }
+#tripNameInput, .sheet input[type="date"], .sheet input[type="time"] { min-height: 44px; box-sizing: border-box; }
+.del { min-width: 44px; min-height: 44px; padding: 0; }
+/* The day picker in the fixed-time sheet is a plain select styled like the inputs */
+.sheet select {
+  width: 100%; min-height: 44px; margin: 4px 0 10px; padding: 0 12px; font: inherit; font-size: 1rem;
+  border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--text);
+}
+.sheet select:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+#tripDates .muted { margin: 0 0 4px; font-size: .88rem; }
+#tripDates[hidden] { display: none; }
+#hotelRemoveBtn { margin-top: 4px; color: var(--red-text); min-height: 44px; }
+.hotelBox summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; font-weight: 600; }

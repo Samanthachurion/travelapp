@@ -23,6 +23,24 @@ in the same colors as the map, how many stops and cities it has, and which citie
 - Trips are saved in your browser on this device only. A link to a trip doesn't open it on another device.
 - The map (Google Maps) loads only when you open a trip, not on the list.
 
+## Plan day by day
+
+- **Edit trip** has **Start date** and **End date** (both optional; **Clear dates** empties them). Cards show the dates, and
+  with four or more trips the list groups into Upcoming, No dates and Past.
+- With dates and at least one stop, **By day** appears next to **By city**. The first time it asks how many days
+  to spend in each city (pre-filled, with a count of days used), then **Plan my days** cuts each city's stops into walkable days.
+- The day picker (previous, next, a list, **All days**, **Unplanned**) shows one day at a time with numbered stops,
+  walking times ("about 15 min walk", with a flag when two stops are far apart), and **Open this day in Google Maps**
+  (long days split into parts). The map shows only that day.
+- **Move** puts a stop on another day (**Undo** for 15 seconds; a re-plan never undoes a hand move). **Set time** fixes a day
+  and time for a stop (a booking, a meeting); planning never moves it. Shortening the dates asks first if it would clear a fixed time.
+- **Add place to stay** (per city) makes each day start and end at your hotel.
+- **Check opening hours** (needs a Google Maps key) warns about closed days and, for fixed stops, closed times. **Plan my days**
+  also uses them to move a closed stop to a day it is open. Hours are asked for only when you tap one of those buttons (up to
+  60 stops per visit), kept in memory and never saved, so after a reload the warnings are gone until you check again. Some
+  hours come from OpenStreetMap contributors.
+- Everything except the hours check works offline.
+
 ## Import a Google Maps list
 
 1. Open your saved list in Google Maps and scroll to the bottom so every place loads.
