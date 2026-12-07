@@ -12,9 +12,10 @@
 //   Store.saveStops(trip, stops, patch?) -> { ok } | { ok:false, reason }   (patch as updateTrip, in the same write:
 //                                     one city name per city renames stops, days and stays together)
 //   Store.updateTrip(trip, patch)  -> { ok } | { ok:false, reason }   (only name, startDate, endDate, days, stays, dismissed,
-//                                     startCity, endCity, cityOrder; each checked: a bad value is ignored, null clears it)
+//                                     startCity, endCity, cityOrder, budget; each checked: a bad value is ignored, null clears it)
 // Stops may carry the Phase 1 fields day, time, keepDay, must, placeId, source, located, country, area, osmHours
-// (phase1-contract.md), and cityWas (decisions.md 2026-12-07). Trips may carry startCity, endCity and cityOrder. Each is checked on load and save; a bad value drops that field, never the stop.
+// (phase1-contract.md), cityWas (decisions.md 2026-12-07) and ticket (budget.js). Trips may carry startCity, endCity, cityOrder
+// and budget (cleanBudget below). Each is checked on load and save; a bad value drops that field, never the stop.
 //   Store.deleteTrip(id)           -> boolean
 //   Store.restoreTrip(trip)        -> { ok } | { ok:false, reason }
 //   Store.loadTripsNotice() / Store.saveTripsNotice(seen), Store.onTripsChanged(fn), Store.newId()
@@ -42,7 +43,7 @@ const Store = (() => {
 
   const VERSION = 1;                 // trip format version this code understands (data-model.md 4.3)
   const ID = /^[a-z0-9-]{1,40}$/;    // trip ids; also the key suffix and the ?trip= value
-  const PATCHABLE = ["name", "startDate", "endDate", "days", "stays", "dismissed", "startCity", "endCity", "cityOrder"];
+  const PATCHABLE = ["name", "startDate", "endDate", "days", "stays", "dismissed", "startCity", "endCity", "cityOrder", "budget"];
 
   // ---- small helpers ----
 
@@ -75,7 +76,8 @@ const Store = (() => {
   // Optional stop fields: a value of the wrong shape is dropped, never the whole stop. (time needs day.)
   const STOP_FIELDS = { day: isDate, keepDay: (v) => v === true, placeId: str(1000), source: str(20),
     located: Number.isFinite, must: (v) => v === true, country: (v) => typeof v === "string" && /^[A-Z]{2}$/.test(v), area: str(120), osmHours: str(255),
-    cityWas: str(120) };   // cityWas: the stop's city before one-city-one-name renamed it (Planner.unifyCities); never shown
+    cityWas: str(120),     // cityWas: the stop's city before one-city-one-name renamed it (Planner.unifyCities); never shown
+    ticket: (v) => ["museum", "church", "monument", "park"].includes(v) };  // ticket: the Budget's ticket type (budget.js)
 
   function cleanFields(s) {
     const out = { ...s };
@@ -115,6 +117,59 @@ const Store = (() => {
   // once, at most 60; an empty list is no list (the automatic order).
   const cleanCityOrder = (list) => [...new Set((Array.isArray(list) ? list : []).filter(isCityName))].slice(0, 60);
 
+  // budget (docs/design/budget/ux.md section 11, budget.js): { travelers 1-20, rooms 1..travelers, style, homeCurrency,
+  // localCurrency (code or null), rates { CODE: unitsPerUSD }, rateDate, rateManual { CODE: true }, items { key: item } }.
+  // Each bad entry is fixed or left out by itself, never the whole budget: travelers 2, rooms ceil(travelers / 2),
+  // style "mid", home "USD" when theirs is bad. Items: key as budget.js (at most 160 characters), amount 0 to 1e9 and a
+  // currency code; qty 0-60 only on stay, food and local; label (cut to 40) only on other; at most 30 other and 1,000
+  // items. Up to 8 unknown fields of booleans or finite numbers are kept (paid: true in v2). Rates: 1e-4 to 1e7 per USD. Lookups are own keys only, and every
+  // key is a code or has a prefix, so "__proto__" and friends never match.
+  const CODE = /^[A-Z]{3}$/;
+  const BUDGET_KEY = /^(?:(?:stay|food|local):.{1,120}|stop:.{1,100}|leg:.+>.+|other:[1-9]\d{0,5})$/s;
+  const plain = (v) => v === true || v === false || Number.isFinite(v);   // no strings: keeps a crafted budget small
+  function extras(src, out, known) {
+    let n = 0;
+    for (const [k, v] of Object.entries(src)) {   // never "constructor", "toString", "valueOf", ... (Object.prototype names)
+      if (!known.includes(k) && /^[a-zA-Z]{1,20}$/.test(k) && !(k in Object.prototype) && plain(v) && n++ < 8) out[k] = v;
+    }
+    return out;
+  }
+  function cleanItem(k, it) {
+    if (!it || typeof it !== "object" || Array.isArray(it) || !Number.isFinite(it.amount) || it.amount < 0 || it.amount > 1e9 ||
+      !CODE.test(it.currency)) return null;
+    const out = extras(it, { amount: it.amount, currency: it.currency }, ["amount", "currency", "qty", "label"]);
+    if (/^(stay|food|local):/.test(k) && Number.isInteger(it.qty) && it.qty >= 0 && it.qty <= 60) out.qty = it.qty;
+    if (k.startsWith("other:") && typeof it.label === "string" && it.label.trim()) out.label = it.label.trim().slice(0, 40);
+    return out;
+  }
+  const codeMap = (o, ok) => Object.fromEntries((o && typeof o === "object" && !Array.isArray(o) ? Object.entries(o) : [])
+    .filter(([k, v]) => CODE.test(k) && k !== "USD" && ok(v)).slice(0, 200));
+  function cleanBudget(b) {
+    if (!b || typeof b !== "object" || Array.isArray(b)) return null;
+    const travelers = Number.isInteger(b.travelers) && b.travelers >= 1 && b.travelers <= 20 ? b.travelers : 2;
+    const out = extras(b, { travelers,
+      rooms: Number.isInteger(b.rooms) && b.rooms >= 1 && b.rooms <= travelers ? b.rooms : Math.ceil(travelers / 2),
+      style: ["budget", "mid", "comfort"].includes(b.style) ? b.style : "mid",
+      homeCurrency: CODE.test(b.homeCurrency) ? b.homeCurrency : "USD",
+      localCurrency: CODE.test(b.localCurrency) ? b.localCurrency : null,
+      rates: codeMap(b.rates, (v) => Number.isFinite(v) && v >= 1e-4 && v <= 1e7),   // units per USD, as budget.js okRate
+      rateManual: codeMap(b.rateManual, (v) => v === true) },
+    ["travelers", "rooms", "style", "homeCurrency", "localCurrency", "rates", "rateDate", "rateManual", "items"]);
+    if (isDate(b.rateDate)) out.rateDate = b.rateDate;
+    const items = {};
+    let count = 0, others = 0;
+    for (const [k, it] of b.items && typeof b.items === "object" && !Array.isArray(b.items) ? Object.entries(b.items) : []) {
+      if (count >= 1000 || k.length > 160 || !BUDGET_KEY.test(k)) continue;
+      if (k.startsWith("other:") && others >= 30) continue;
+      const item = cleanItem(k, it);
+      if (!item) continue;
+      items[k] = item; count++;
+      if (k.startsWith("other:")) others++;
+    }
+    out.items = items;
+    return out;
+  }
+
   // On read, a bad date or list is left out of the trip in memory (the stored text changes at the next save).
   function cleanTripFields(t) {
     const out = { ...t };
@@ -122,6 +177,7 @@ const Store = (() => {
     for (const k of ["startCity", "endCity"]) if (k in out && !isCityName(out[k])) delete out[k];
     if ("cityOrder" in out) { out.cityOrder = cleanCityOrder(out.cityOrder); if (!out.cityOrder.length) delete out.cityOrder; }
     for (const [k, clean] of [["days", cleanDays], ["stays", cleanStays], ["dismissed", cleanDismissed]]) if (k in out) out[k] = clean(out[k]);
+    if ("budget" in out) { out.budget = cleanBudget(out.budget); if (!out.budget) delete out.budget; }
     return out;
   }
 
@@ -181,6 +237,7 @@ const Store = (() => {
       stops: (Array.isArray(stops) ? stops : []).map((s) => (s && typeof s === "object" ? cleanFields(s) : s)) });
   }
 
+  // budget: an object (cleaned as cleanBudget, bad entries fixed or left out), or null to clear; anything else is ignored.
   // name is cut to 80. Dates: a valid "YYYY-MM-DD", or null / "" to clear; anything else is ignored.
   // days, stays and dismissed: a list (bad entries left out), or null to clear; anything else is ignored.
   // startCity, endCity: a name up to 120 characters, or null / "" to clear; anything else is ignored.
@@ -210,6 +267,11 @@ const Store = (() => {
       if (p.cityOrder === null) p.cityOrder = undefined;
       else if (Array.isArray(p.cityOrder)) { const list = cleanCityOrder(p.cityOrder); p.cityOrder = list.length ? list : undefined; }
       else delete p.cityOrder;
+    }
+    if ("budget" in p) {
+      if (p.budget === null) p.budget = undefined;
+      else if (p.budget && typeof p.budget === "object" && !Array.isArray(p.budget)) p.budget = cleanBudget(p.budget);
+      else delete p.budget;
     }
     return p;
   }

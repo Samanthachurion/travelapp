@@ -63,6 +63,23 @@ in the same colors as the map, how many stops and cities it has, and which citie
   it is. Fixed stops are never moved by a suggestion. Suggestions work offline; **Check the hours** is a link and needs a connection.
 - Everything except the hours check works offline.
 
+## Budget
+
+Open a trip and choose **Budget** next to **By city** and **By day**. It needs no dates, only places.
+
+- **First time:** four questions (travelers, hotel rooms, travel style, your home currency), then **Show my budget**.
+  **Change** reopens them any time.
+- **Estimates come from a table shipped with the app** (typical prices by country and travel style, a few well-known
+  sights). There are no price lookups, so every line says **Estimate** until you tap **Edit**, type the real price and save
+  (it then says **Your price** and is never overwritten). Each sheet has a link to check the real price (Google Maps hotels,
+  Google Maps transit, the sight's own site). **Add a cost** covers flights, insurance and anything else.
+- **The total** shows the whole group and each person, in the local currency and your home currency, with a likely range,
+  a count of your own prices and a note when a line has no price. By category, then each city, then between cities.
+- **Exchange rate:** one free request to [Frankfurter](https://frankfurter.dev) (central bank reference rates, no key, only
+  the currency codes are sent) when you open Budget, at most once per page load. The rate and its date are saved in the trip, so
+  **the budget works offline with the last rate**. **Change** lets you type your own rate; **Use the latest rate** goes back.
+  With no rate at all the amounts show in US dollars.
+
 ## Import a Google Maps list
 
 1. Open your saved list in Google Maps and scroll to the bottom so every place loads.

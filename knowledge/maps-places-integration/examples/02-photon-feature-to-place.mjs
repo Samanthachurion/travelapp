@@ -1,6 +1,9 @@
 // Runs the real suggestPhoton() from app.js against a recorded-style Photon response (no network):
 // checks the request URL (worldwide, no country filter) and how features become suggestions and stops.
+import { createRequire } from "node:module";
 import { grab, ok, done } from "../../_tools/app.mjs";
+const Budget = createRequire(import.meta.url)("../../../budget.js");     // suggestPhoton sets stop.ticket through Budget
+const ticketPart = (ticket) => (ticket ? { ticket } : {});
 const src = grab("async function suggestPhoton", "async function findSuggestions");
 let requested = "";
 const fakeFetch = async (url) => { requested = url; return { json: async () => ({ features: [
@@ -8,7 +11,7 @@ const fakeFetch = async (url) => { requested = url; return { json: async () => (
   { geometry: { coordinates: [2.29, 48.85] }, properties: { countrycode: "FR", country: "France", name: "Fontaine", city: "Paris", type: "house" } },
   { geometry: { coordinates: [12.21, 46.14] }, properties: { countrycode: "IT", name: "Belluno", type: "city", state: "Veneto" } },
 ] }) }; };
-const suggestPhoton = new Function("fetch", src + "; return suggestPhoton;")(fakeFetch);
+const suggestPhoton = new Function("fetch", "Budget", "ticketPart", src + "; return suggestPhoton;")(fakeFetch, Budget, ticketPart);
 
 const list = await suggestPhoton("trevi");
 ok(requested.startsWith("https://photon.komoot.io/api/?") && !requested.includes("bbox") && requested.endsWith("q=trevi"), "queries Photon worldwide (no Italy box)");

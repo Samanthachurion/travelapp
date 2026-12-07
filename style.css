@@ -417,10 +417,11 @@ a.brand:hover { text-decoration: underline; text-underline-offset: 4px; }
 /* 2. By city | By day switch: two real radios styled as one segmented control */
 fieldset.viewSwitch { border: 0; margin: 0 0 12px; padding: 0; min-width: 0; }
 .viewSwitch .segs {
-  display: grid; grid-template-columns: 1fr 1fr; gap: 3px; padding: 3px;
-  border: 1px solid var(--line); border-radius: 999px; background: var(--soft);
+  /* By city | By day | Budget: one row while all three fit, two plus one at 320px or 200% text; never clipped, never sideways */
+  display: flex; flex-wrap: wrap; gap: 3px; padding: 3px;
+  border: 1px solid var(--line); border-radius: 26px; background: var(--soft);
 }
-.viewSwitch label.seg { position: relative; display: block; margin: 0; min-width: 0; }
+.viewSwitch label.seg { position: relative; display: block; margin: 0; min-width: 0; flex: 1 1 6rem; }
 .viewSwitch label.seg input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; padding: 0; opacity: 0; cursor: pointer; z-index: 1; }
 .viewSwitch label.seg span {
   display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; padding: 0 12px;
@@ -779,3 +780,95 @@ ol.dayList { list-style: none; margin: 0; padding: 0; }
 .dayBlock > .legNote { margin: 0 0 12px; }
 @media (prefers-contrast: more), (prefers-reduced-transparency: reduce) { .legNote, .orderBtn { border-color: var(--text); } }
 @media (forced-colors: active) { .legNote { border: 1px solid CanvasText; } .orderBtn { border: 1px solid ButtonText; } .orderBtn[aria-disabled="true"] { opacity: 1; border-style: dashed; color: GrayText; } }
+
+/* ===== Budget view (docs/design/budget/ux.md). A solid content surface (no glass); every meaning has words or a shape, never colour alone. ===== */
+:root { --ico-est: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-dasharray='2.2 3.6'%3E%3Ccircle cx='12' cy='12' r='8.5'/%3E%3C/svg%3E"); }
+.ico-est { --ico: var(--ico-est); }
+.budgetArea[hidden], .budNote[hidden], #budEditLabelRow[hidden], #budEditQtyRow[hidden], #budEditHint[hidden], #budEditNoRate[hidden], #budRateUsdRow[hidden] { display: none; }
+.budgetArea { overflow-wrap: anywhere; }
+.budgetArea h3 { margin: 4px 0 4px; font-size: 1.15rem; }
+.budgetArea h3:focus { outline: none; }
+.budgetArea h3:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; border-radius: 6px; }
+.budgetArea p { margin: 6px 0; }
+.budSetup { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+.budNote { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--soft); margin: 8px 0; }
+.budNote p { flex: 1 1 14rem; margin: 0; font-size: .92rem; }
+.budTotalCard { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; margin: 10px 0 8px; }
+.budTotalCard p { margin: 4px 0; }
+.budTotLbl { font-weight: 600; color: var(--muted); }
+.budBig { font-size: 1.6rem; font-weight: 700; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.budBig .budAmt + .budDot + .budAmt, .budBig .budDot + .budAmt { font-size: 1rem; font-weight: 600; color: var(--muted); }
+.budLeft { font-weight: 600; }
+.budAmt { overflow-wrap: anywhere; }
+.budgetArea, .budgetArea > *, .budTotalCard, .budLineHead, .budSetup > *, .budCatRow > * { min-width: 0; max-width: 100%; }
+.budBig, .budCatRow dd, .budLineTotal, .budUnit { overflow-wrap: anywhere; }
+.budRate { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; margin: 4px 0 8px; }
+.budRate:empty { display: none; }
+.budRate p { margin: 0; flex: 1 1 14rem; font-size: .92rem; }
+.budRateBtns { display: flex; flex-wrap: wrap; gap: 8px; }
+.budH { margin: 18px 0 6px; font-size: 1rem; font-weight: 700; display: flex; flex-wrap: wrap; gap: 0 6px; }
+.budCats { margin: 0; padding: 0; }
+.budCatRow { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 12px; padding: 8px 0; border-top: 1px solid var(--line); }
+.budCatRow:first-child { border-top: 0; }
+.budCatRow dt { font-weight: 600; }
+.budCatRow dd { margin: 0; font-variant-numeric: tabular-nums; }
+.budNotIncluded, .budFootnote { font-size: .88rem; }
+.budGroup { border-top: 1px solid var(--line); margin-top: 14px; padding-top: 2px; }
+.budLines { list-style: none; margin: 0; padding: 0; }
+.budLine { padding: 10px 0; border-top: 1px solid var(--line); }
+.budLine:first-child { border-top: 0; }
+.budLineHead { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+.budName { margin: 0; font-weight: 600; flex: 1 1 auto; min-width: 0; }
+.budEditBtn, .budLine .rowBtn, .budSetup .rowBtn, .budRate .rowBtn { flex: none; }
+.budLine p { margin: 2px 0; }
+.budDetail, .budQty { font-size: .9rem; color: var(--muted); }
+.budLine.mine .budName { font-weight: 700; }
+.budLineTotal { font-weight: 600; font-variant-numeric: tabular-nums; }
+.budLine.mine .budLineTotal { font-weight: 700; }
+.budNone { color: var(--muted); }
+.budTag { display: inline-flex; align-items: center; gap: 4px; padding: 0 8px; min-height: 24px; border-radius: 999px; border: 1px solid var(--line); font-size: .8rem; font-weight: 600; white-space: nowrap; vertical-align: middle; }
+.budTag.est { background: var(--card); color: var(--muted); border-style: dashed; }
+.budTag.yours { background: var(--soft); color: var(--green-text); border-color: var(--green-text); font-weight: 700; }
+.budTag .ico { width: 14px; height: 14px; }
+.budFree { margin-top: 4px; }
+.budFree summary { font-size: .92rem; color: var(--muted); }
+.budFreeRow .muted { margin: 0; }
+/* The questions (first run and the details sheet) */
+.budAsk { margin: 4px 0 0; }
+.budLbl { margin: 14px 0 4px; font-size: .9rem; font-weight: 600; }
+.budAskField .stepper { display: inline-flex; }
+.budHint { margin: 4px 0 10px; font-size: .88rem; }
+.budStyleSet { border: 0; margin: 0; padding: 0; min-width: 0; }
+.budStyleSet legend { padding: 0; }
+.budRadio { display: flex; align-items: flex-start; gap: 10px; min-height: 44px; margin: 0 0 6px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); cursor: pointer; font-weight: 400; }
+.budRadio input { width: 22px; height: 22px; margin: 2px 0 0; flex: none; accent-color: var(--green-btn); }
+.budRadio:has(input:checked) { border-color: var(--green-text); background: var(--soft); }
+.budRadio:has(input:focus-visible) { outline: 3px solid var(--focus); outline-offset: 2px; }
+.budRadioText { display: flex; flex-direction: column; min-width: 0; }
+.budRadioName { font-weight: 600; }
+.budRadioHint { font-size: .88rem; color: var(--muted); }
+select.budHome, .budAsk select, .budSheet select { width: 100%; min-height: 44px; margin: 4px 0 6px; padding: 0 12px; font: inherit; font-size: 1rem; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--text); }
+select.budHome:focus-visible, .budAsk select:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.budShow { width: 100%; margin-top: 14px; }
+/* Sheets scroll inside, with the safe areas */
+.budSheet { max-height: calc(100dvh - 24px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); overscroll-behavior: contain; padding-bottom: calc(20px + env(safe-area-inset-bottom)); }
+.budSheet input[type="text"] { min-height: 44px; font-size: 1rem; margin: 4px 0 10px; font-family: inherit; }
+.budSheet .budInfo p { margin: 4px 0; }
+.budPair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.5rem), 1fr)); gap: 0 12px; }
+.budPairCell { min-width: 0; }
+.budPreview { margin: 6px 0; font-weight: 600; }
+.budPreview output { display: block; min-height: 1.4em; }
+.budLinks { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 0; }
+.budLinks:empty { display: none; }
+.budLinks .btnSecondary { flex: 1 1 12rem; }
+.budRateInput { display: flex; align-items: center; gap: 8px; }
+.budRateInput input { flex: 1 1 auto; min-width: 0; }
+.budRateUnit { flex: none; font-weight: 600; }
+.budSheet .sheetDanger { display: flex; flex-wrap: wrap; gap: 4px 12px; }
+@media (max-width: 480px) { .budSheet .sheetActions button { flex: 1 1 8rem; } }
+@media (prefers-reduced-motion: no-preference) { .budgetArea:not([hidden]) { animation: budIn .15s ease-out; } @keyframes budIn { from { opacity: 0; } } }
+@media (prefers-contrast: more), (prefers-reduced-transparency: reduce) { .budTotalCard, .budRadio, .budNote, .budTag { border-color: var(--text); } }
+@media (forced-colors: active) {
+  .budTotalCard, .budRadio, .budNote, .budTag { border: 1px solid CanvasText; }
+  .ico-est { forced-color-adjust: none; background: CanvasText; }
+}

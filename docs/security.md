@@ -79,7 +79,9 @@ every change is shown as a diff and needs the owner's Approve.
 
 The live site doesn't send a CSP yet. The tested policy is `knowledge/security/examples/02-_headers`; the
 sign-in tests (`knowledge/qa-engineer/examples/04-sign-in-stub.mjs`) run under it with no violations. With
-sign-in, `connect-src` includes `https://*.supabase.co` (narrow it to your project's host once known). The Agent Console
+sign-in, `connect-src` includes `https://*.supabase.co` (narrow it to your project's host once known). The Budget view's
+exchange rates come from `https://api.frankfurter.dev` (also in `connect-src`; a plain GET with no key and only currency codes
+sent; the answer is checked as numbers before it is used). The Agent Console
 calls only its own `/api/` functions (`'self'`), so it needs nothing more.
 `script-src` stays `'self' https://maps.googleapis.com` because supabase-js is served from this site.
 Adding `_headers` to the live site is a separate change for `netlify-engineer` and `security`, tested with the

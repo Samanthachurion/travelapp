@@ -483,3 +483,31 @@ See `docs/personalization.md` for all of the user's preferences.
   can't see which train lines exist (Chiara), so the warning informs and links out; it never reorders.
   No penalty was added to the automatic order.
 - Test: `knowledge/software-architect/examples/09-city-order.mjs`.
+
+## 2026-12-07: Budget: estimates from a shipped table, rates from Frankfurter
+
+- **Decision (owner asked "how much will all this cost?"; design `docs/design/budget/ux.md`, prices `defaults.md`):** the
+  Budget view estimates from a small table shipped in `budget.js` (`Budget.TABLE`: 5 price tiers in USD, 48 countries with
+  their tier, ISO currency and tourist tax, a per-km rule for trains, ticket prices by type, and well-known paid sights with
+  a checked date and a link). There are **no price APIs**: no free source exists for hotel, train or ticket prices, and a
+  paid one would need a server. Every estimate says so, and the traveler's own price replaces it and is never overwritten.
+  The table has a `version` and a `reviewed` date; the travel planner reviews tiers each January and sights every six months.
+- **Exchange rates** come from Frankfurter v2 (`https://api.frankfurter.dev/v2/rates?base=USD&quotes=...`, no key,
+  central bank reference rates; `apis.md`). One request when the Budget view opens and needs it, only currency codes sent.
+  The rates and their date are saved in the trip so the budget works offline. A rate she types wins until she chooses the
+  fetched one again. Without any rate, estimates show in US dollars, as the table has them. The only exception is a shipped
+  sight priced in euros, which is counted in USD through the table's own dated reference rate (`TABLE.refRates`).
+- **Saved shape:** `trip.budget = { travelers, rooms, style, homeCurrency, localCurrency, rates, rateDate, rateManual, items }`,
+  checked in `store.js` (`cleanBudget`: each bad value fixed or left out by itself), format still `v: 1`. An item's
+  `amount` is the unit price. Its key names the line: `stay:<city>`, `food:<city>`, `local:<city>`, `stop:<id>`,
+  `leg:<from>><to>`, `other:<n>`. A city is a planner row's main city, and a row finds items under any of its cities.
+  City renames and merges move the keys in the same write (`Planner.unifyCities`). Items for removed stops, cities or legs
+  from an older order stay saved (orphans), unused, so Undo and a returning city find her price. A stop may carry
+  `ticket` (museum, church, monument, park), set from types the search already returns, with no extra Google call.
+- **Engine:** `Budget.compute(trip, stops)` is pure and testable in Node, like `Planner`. Nights and days come from the
+  plan (the night after a day trip is at the host), else from `Planner.suggestDays`. A total is the sum of whole-unit
+  line totals; "about" rounding is for display only.
+- Test: `knowledge/software-architect/examples/10-budget.mjs`. With Chiara's rate, the owner's Italy trip comes out within
+  about 7 percent of her estimate at all three styles, for 1 and 2 travelers (Comfort for two is the widest, at -6.3%).
+  The app is lower because her estimate also counts airport transfers and small extras, which the app leaves to
+  "Other costs".

@@ -137,6 +137,7 @@
           <div class="segs">
             <label class="seg"><input type="radio" name="planView" value="city" checked><span data-i18n="viewByCity">By city</span></label>
             <label class="seg"><input type="radio" name="planView" value="day"><span data-i18n="viewByDay">By day</span></label>
+            <label class="seg"><input type="radio" name="planView" value="budget"><span data-i18n="viewBudget">Budget</span></label>
           </div>
         </fieldset>
         <div id="viewSwitchNote" class="viewSwitchNote" hidden>
@@ -144,6 +145,10 @@
           <button type="button" id="addDatesBtn" class="btnSecondary" data-i18n="planAddDates">Add dates</button>
         </div>
         <div id="groups"></div>
+        <section id="budgetArea" class="budgetArea" aria-labelledby="budTitleH" hidden>
+          <p id="budStatus" class="sr" role="status"></p>
+          <div id="budgetBody"></div>
+        </section>
         <div id="dayArea" hidden>
           <div id="dayStaleNote" class="notice" role="status" hidden>
             <p data-i18n="planStale">Your days don't follow your city order yet. Plan the days again to fix that. Fixed times stay on their days.</p>
@@ -306,6 +311,84 @@
     </form>
   </dialog>
 
+  <!-- Budget: travelers, rooms, style and home currency -->
+  <dialog id="budDetailsDialog" class="sheet budSheet" aria-labelledby="budDetailsTitle">
+    <div class="sheetHead"><h2 id="budDetailsTitle" data-i18n="budDetailsTitle">Travelers and style</h2></div>
+    <form id="budDetailsForm" class="tripForm" novalidate>
+      <div id="budDetailsBody"></div>
+      <div class="sheetActions">
+        <button type="button" id="budDetailsCancel" class="secondary" data-i18n="tripCancel">Cancel</button>
+        <button type="submit" data-i18n="tripSave">Save</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Budget: set your own price for one line, or add a cost -->
+  <dialog id="budEditDialog" class="sheet budSheet" aria-labelledby="budEditTitle">
+    <div class="sheetHead"><h2 id="budEditTitle"></h2></div>
+    <form id="budEditForm" class="tripForm" novalidate>
+      <div id="budEditInfo" class="budInfo"></div>
+      <div id="budEditLabelRow" hidden>
+        <label for="budEditLabel" data-i18n="budOtherLabel">What is it for?</label>
+        <input id="budEditLabel" type="text" maxlength="40" autocomplete="off" enterkeyhint="next" aria-describedby="budEditLabelErr"
+               placeholder="e.g. Flights" data-i18n="budOtherPlaceholder" data-i18n-attr="placeholder" />
+        <p id="budEditLabelErr" class="fieldErr" role="alert" hidden></p>
+      </div>
+      <div class="budPair">
+        <div class="budPairCell">
+          <label for="budEditPrice" id="budEditPriceLbl"></label>
+          <input id="budEditPrice" type="text" inputmode="decimal" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="done" aria-describedby="budEditPriceErr" />
+        </div>
+        <div class="budPairCell">
+          <label for="budEditCur" data-i18n="budCurrency">Currency</label>
+          <select id="budEditCur"></select>
+        </div>
+      </div>
+      <p id="budEditPriceErr" class="fieldErr" role="alert" hidden></p>
+      <div id="budEditQtyRow" hidden>
+        <label for="budEditQty" id="budEditQtyLbl"></label>
+        <input id="budEditQty" type="text" inputmode="numeric" autocomplete="off" spellcheck="false" aria-describedby="budEditQtyHelp budEditQtyErr" />
+        <p id="budEditQtyErr" class="fieldErr" role="alert" hidden></p>
+        <p id="budEditQtyHelp" class="muted"></p>
+      </div>
+      <p id="budEditHint" class="muted" hidden></p>
+      <p class="budPreview"><output id="budEditOut" for="budEditPrice budEditCur budEditQty"></output></p>
+      <p id="budEditNoRate" class="muted" hidden></p>
+      <p id="budEditLinks" class="budLinks"></p>
+      <div class="sheetActions">
+        <button type="button" id="budEditCancel" class="secondary" data-i18n="tripCancel">Cancel</button>
+        <button type="submit" data-i18n="tripSave">Save</button>
+      </div>
+      <div id="budEditUndoRow" class="sheetDanger" hidden>
+        <button type="button" id="budEditUseEstimate" class="link" data-i18n="budUseEstimate">Use the estimate</button>
+        <button type="button" id="budEditRemove" class="danger" data-i18n="budRemoveCost" hidden>Remove this cost</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Budget: the exchange rate -->
+  <dialog id="budRateDialog" class="sheet budSheet" aria-labelledby="budRateTitle">
+    <div class="sheetHead"><h2 id="budRateTitle" data-i18n="budRateTitle">Exchange rate</h2></div>
+    <form id="budRateForm" class="tripForm" novalidate>
+      <div id="budRateUsdRow" hidden>
+        <p id="budRateNeedUsd" class="muted"></p>
+        <label for="budRateUsd" id="budRateUsdLbl"></label>
+        <div class="budRateInput"><input id="budRateUsd" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" aria-describedby="budRateNeedUsd budRateErr" /><span id="budRateUsdUnit" class="budRateUnit"></span></div>
+      </div>
+      <label for="budRateInput" id="budRateLbl"></label>
+      <div class="budRateInput"><input id="budRateInput" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" aria-describedby="budRateHelp budRateErr" /><span id="budRateUnit" class="budRateUnit"></span></div>
+      <p id="budRateErr" class="fieldErr" role="alert" hidden></p>
+      <p id="budRateHelp" class="muted" data-i18n="budRateHelp">Use your bank's rate or the one you were quoted. We won't replace it until you choose.</p>
+      <div class="sheetActions">
+        <button type="button" id="budRateCancel" class="secondary" data-i18n="tripCancel">Cancel</button>
+        <button type="submit" data-i18n="tripSave">Save</button>
+      </div>
+      <div id="budRateLatestRow" class="sheetDanger" hidden>
+        <button type="button" id="budRateLatestBtn" class="link" data-i18n="budRateUseLatest">Use the latest rate</button>
+      </div>
+    </form>
+  </dialog>
+
   <!-- Undo after deleting an empty trip -->
   <div id="tripToast" class="toast" hidden>
     <p id="tripToastText"></p>
@@ -321,6 +404,7 @@
   <script src="i18n.js"></script>
   <script src="store.js"></script>
   <script src="planner.js"></script>
+  <script src="budget.js"></script>
   <script src="hours.js"></script>
   <script src="app.js"></script>
   <script src="auth.js"></script>

@@ -172,11 +172,12 @@ Each has a short visible text and a longer accessible name that names the line a
 
 ## 7. The exchange rate
 
-`{from}` and `{to}` are currency codes (EUR, USD). `{rate}` and `{date}` come from `Intl`.
+`{from}` and `{to}` are currency codes (EUR, USD). `{rate}` and `{date}` come from `Intl`. The rates come from Frankfurter v2,
+which blends many central banks, so no string says "ECB" (orchestrator decision, 2026-12-07; keys renamed from `budRateUseEcb` and `budRateEcbBack`).
 
 | Key | English | Spanish |
 |---|---|---|
-| `budRateLine` `({from, rate, to, date})` | 1 {from} = {rate} {to}. ECB rate of {date}. | 1 {from} = {rate} {to}. Tipo del BCE del {date}. |
+| `budRateLine` `({from, rate, to, date})` | 1 {from} = {rate} {to}. Rate of {date}. | 1 {from} = {rate} {to}. Tipo del {date}. |
 | `budRateManual` `({from, rate, to})` | 1 {from} = {rate} {to}. Your rate. | 1 {from} = {rate} {to}. Tu tipo de cambio. |
 | `budRateChange` | Change | Cambiar |
 | `budRateChangeNamed` `({from, to})` | Change the exchange rate, {from} to {to} | Cambiar el tipo de cambio, de {from} a {to} |
@@ -186,15 +187,17 @@ Each has a short visible text and a longer accessible name that names the line a
 | `budRateOffline` `({date})` | You're offline. Using the rate of {date}. | Sin conexión. Se usa el tipo de cambio del {date}. |
 | `budRateNone` `({local})` | No exchange rate yet, so amounts show in US dollars. Enter a rate to see {local}. | Aún no hay tipo de cambio, así que los importes se muestran en dólares estadounidenses. Escribe uno para ver {local}. |
 | `budRateNoneOffline` | You're offline and there's no exchange rate yet. Enter one by hand, or connect later. | Sin conexión y aún sin tipo de cambio. Escribe uno a mano o conéctate más tarde. |
-| `budRateUnsupported` `({code})` | The ECB doesn't publish a rate for {code}. Enter one by hand. | El BCE no publica un tipo de cambio para {code}. Escríbelo a mano. |
+| `budRateUnsupported` `({code})` | No rate is available for {code}. Enter one by hand. | No hay un tipo de cambio para {code}. Escríbelo a mano. |
+| `budRateBusy` | The rate service is busy. Try again later. | El servicio de tipos de cambio está ocupado. Inténtalo más tarde. |
+| `budRateNeedUsd` `({code})` | We have no saved rate for {code} yet. First enter how many {code} one US dollar buys. | Aún no hay un tipo guardado para {code}. Primero escribe cuántos {code} se compran con un dólar estadounidense. |
 | `budRateEnter` | Enter a rate | Escribir un tipo de cambio |
 | `budRateTitle` | Exchange rate | Tipo de cambio |
 | `budRateLabel` `({from})` | 1 {from} equals | 1 {from} equivale a |
 | `budRateHelp` | Use your bank's rate or the one you were quoted. We won't replace it until you choose. | Usa el tipo de tu banco o el que te dieron. No lo cambiaremos hasta que lo decidas. |
-| `budRateUseEcb` | Use the ECB rate | Usar el tipo del BCE |
+| `budRateUseLatest` | Use the latest rate | Usar el tipo más reciente |
 | `budErrRate` | Enter a rate above 0. | Escribe un tipo de cambio mayor que 0. |
 | `budRateSaved` `({from, rate, to})` | Using your rate: 1 {from} = {rate} {to}. | Se usa tu tipo de cambio: 1 {from} = {rate} {to}. |
-| `budRateEcbBack` | Using the ECB rate again. | Se usa de nuevo el tipo del BCE. |
+| `budRateLatestBack` | Using the latest rate again. | Se usa de nuevo el tipo más reciente. |
 
 ## 8. Messages that already exist and are reused
 

@@ -31,7 +31,7 @@ function unify(tr) {
   const u = Planner.unifyCities(tr, tr.stops);
   if (!u.changed) return false;
   const patch = {};
-  for (const k of ["days", "stays", "startCity", "endCity", "cityOrder"]) if (k in u) patch[k] = tr[k] = u[k];
+  for (const k of ["days", "stays", "startCity", "endCity", "cityOrder", "budget"]) if (k in u) patch[k] = tr[k] = u[k];
   tr.stops = u.stops;
   if (tr === trip) stops = tr.stops;
   if (!tr.readOnly) noteSave(Store.saveStops(tr, tr.stops, patch), tr);
@@ -46,6 +46,9 @@ function getKey() {
 }
 
 // ---------- Finding an address ----------
+// stop.ticket (museum, church, monument, park) for the Budget, from the types the search already returned: no extra call.
+const ticketPart = (ticket) => (ticket ? { ticket } : {});
+
 async function geocode(address) {
   if (window.google?.maps?.Geocoder) {
     try { return await geocodeGoogle(address); } catch (e) { /* fall back below */ }
@@ -71,6 +74,7 @@ function geocodeGoogle(address) {
           // saved with the stop: the place ID may be kept for good; the coordinates are looked up again after 30 days
           source: "google", located: Date.now(),
           ...(r.place_id && { placeId: r.place_id }), ...(country && { country }), ...(area && { area }),
+          ...ticketPart(Budget.ticketFromTypes(r.types)),
         });
       }
     );
@@ -93,6 +97,7 @@ async function geocodeOSM(address) {
     ...(a.country_code && { country: String(a.country_code).toUpperCase() }),
     ...((a.suburb || a.neighbourhood || a.quarter || a.city_district) && { area: a.suburb || a.neighbourhood || a.quarter || a.city_district }),
     ...(r.extratags?.opening_hours && { osmHours: String(r.extratags.opening_hours) }),
+    ...ticketPart(Budget.ticketFromOsm(r.class, r.type)),
   };
 }
 
@@ -152,12 +157,15 @@ function render() {
   const groups = organize();
   $("summary").textContent = stops.length ? t("tripSummary", { stops: stops.length, cities: groups.length }) : "";
   renderSwitch();
-  const byDay = view === "day";
-  $("groups").hidden = byDay;
+  const byDay = view === "day", byBudget = view === "budget";
+  $("groups").hidden = byDay || byBudget;
   $("dayArea").hidden = !byDay;
-  if (byDay) { $("groups").innerHTML = ""; return renderDays(groups); }     // the other view is emptied so ids stay unique
+  $("budgetArea").hidden = !byBudget;
+  if (byDay) { $("groups").innerHTML = ""; $("budgetBody").innerHTML = ""; return renderDays(groups); }     // the other views are emptied so ids stay unique
   $("hotelHolder").append($("hotelBox"));
   $("dayBody").innerHTML = "";
+  if (byBudget) { $("groups").innerHTML = ""; renderBudget(); drawMap(groups); return; }    // the map stays as it is
+  $("budgetBody").innerHTML = "";
   renderCity(groups);
   drawMap(groups);
 }
@@ -475,7 +483,7 @@ async function suggestGoogle(text) {
       const area = part("neighborhood") || part("sublocality_level_1") || part("sublocality");
       return { formatted: place.formattedAddress, city: cityFrom(part), lat: place.location.lat(), lng: place.location.lng(),
         source: "google", located: Date.now(),
-        ...(place.id && { placeId: place.id }), ...(country && { country }), ...(area && { area }) };
+        ...(place.id && { placeId: place.id }), ...(country && { country }), ...(area && { area }), ...ticketPart(Budget.ticketFromTypes(p.types)) };   // the prediction already carries the types: free
     },
   }));
 }
@@ -497,7 +505,8 @@ async function suggestPhoton(text) {
       resolve: async () => ({ formatted, city, lat: f.geometry.coordinates[1], lng: f.geometry.coordinates[0],
         source: "osm", located: Date.now(),
         ...(p.countrycode && { country: String(p.countrycode).toUpperCase() }), ...(p.district && { area: p.district }),
-        ...(p.extra?.opening_hours && { osmHours: String(p.extra.opening_hours) }) }),
+        ...(p.extra?.opening_hours && { osmHours: String(p.extra.opening_hours) }),
+        ...ticketPart(Budget.ticketFromOsm(p.osm_key, p.osm_value)) }),
     };
   });
 }
@@ -694,7 +703,7 @@ async function searchGooglePlace(query) {
   const { Place } = await google.maps.importLibrary("places");
   const { places } = await Place.searchByText({
     textQuery: query, maxResultCount: 1,
-    fields: ["id", "displayName", "formattedAddress", "location", "addressComponents"], // id adds no cost
+    fields: ["id", "displayName", "formattedAddress", "location", "addressComponents", "types"], // id adds no cost; types is in the same Pro tier as displayName
   });
   const p = places && places[0];
   if (!p || !p.location) return null;
@@ -703,7 +712,7 @@ async function searchGooglePlace(query) {
   const area = part("neighborhood") || part("sublocality_level_1") || part("sublocality");
   return { formatted: p.formattedAddress, city: cityFrom(part), lat: p.location.lat(), lng: p.location.lng(),
     source: "google", located: Date.now(),
-    ...(p.id && { placeId: p.id }), ...(country && { country }), ...(area && { area }) };
+    ...(p.id && { placeId: p.id }), ...(country && { country }), ...(area && { area }), ...ticketPart(Budget.ticketFromTypes(p.types)) };
 }
 
 // Find one place from the list: Google Places if the key allows it, otherwise the free search
@@ -1250,7 +1259,7 @@ Store.onTripsChanged(({ id, deleted }) => {
 
 // Design: docs/design/trips-and-days/ux.md Part B and ui-phase1.md. The plan (trip.days, each stop's day, time and
 // keepDay) is saved with the trip. Opening hours are NOT: they live in hoursMap for this visit only.
-let view = "city";             // "city" | "day" (kept for this visit only)
+let view = "city";             // "city" | "day" | "budget" (kept for this visit only)
 let dayShown = null;           // "YYYY-MM-DD" | "all" | "unplanned"
 let replanning = false;        // the setup is shown again over an existing plan
 let setup = null;              // { key, counts: [{ city, days, stops }] } while the setup is on screen
@@ -1613,10 +1622,10 @@ function dayTypeHtml(d, i) {
 // ---- the By city | By day switch ----
 function renderSwitch() {
   const hasDates = tripDateList().length > 0, can = hasDates && stops.length > 0;
-  if (!can) view = "city";
+  if (view === "day" && !can) view = "city";
   const radios = document.querySelectorAll('input[name="planView"]');
-  radios.forEach((r) => { r.checked = r.value === view; if (r.value === "day") r.disabled = !can; });
-  $("viewSwitchNote").hidden = can;
+  radios.forEach((r) => { r.checked = r.value === view; if (r.value === "day") r.disabled = !can; });   // Budget needs no dates: never disabled
+  $("viewSwitchNote").hidden = can || view === "budget";
   $("viewSwitchNoteText").textContent = t(hasDates ? "planNeedStops" : "planNeedDates");
   $("addDatesBtn").hidden = hasDates;
 }
@@ -2317,6 +2326,698 @@ async function refreshStale() {
     if (trip?.id === id) render();
   } catch { /* the saved coordinates stay as they are */ } finally { refreshing.delete(id); }
 }
+
+// ---------- Budget view (docs/design/budget/ux.md; the numbers come from Budget.compute in budget.js) ----------
+// The view only draws what Budget.compute returns and saves what the traveler types, through Budget.setItem, removeItem,
+// mergeRates, setPairRate and useEcbRate and Store.updateTrip(trip, { budget }). The estimates and the rates are checked in
+// budget.js and store.js; here every value that reaches innerHTML goes through esc() (or a number from Intl).
+const bud = {
+  B: null,                   // the last Budget.compute result on screen
+  useCodes: false,           // both currencies would show the same symbol: show their codes
+  draft: null,               // the first-run and details answers while she makes them: { tripId, travelers, rooms, touched, style, home }
+  fetched: new Set(),        // trip ids whose rates were asked for this page load
+  busy: false,               // a rates request is running
+  rate: { tripId: null, state: "idle", code: "" },   // idle | loading | ok | failed | busy | offline | missing
+  freeOpen: new Set(),       // cities whose "free or unknown entry" list is open
+  focus: null,               // "key:<line key>" or "id:<element id>": where focus goes after the next redraw
+  edit: null,                // the line being edited: { key, line, kind, newOther }
+  rateEdit: null,            // { from, to, needUsd }
+};
+const RATE_TIMEOUT_MS = 8000;
+
+// ---- small helpers ----
+class Html { constructor(html) { this.html = html; } }
+const H = (html) => new Html(html);
+// t() with some values already HTML (from H()): the words are escaped, the marked values go in as they are.
+function tHtml(key, vals = {}) {
+  const parts = [], plain = {};
+  for (const [k, v] of Object.entries(vals)) {
+    if (v instanceof Html) { plain[k] = `\u0001${parts.length}\u0002`; parts.push(v.html); }
+    else plain[k] = typeof v === "string" ? v.replace(/[\u0001\u0002]/g, "") : v;   // a name can't fake a marker
+  }
+  return esc(t(key, plain)).replace(/\u0001(\d+)\u0002/g, (_, i) => parts[+i]);
+}
+
+const moneyFmt = new Map();
+function money(v, code, { cents = false, name = false, asCode = false } = {}) {
+  const frac = cents ? { minimumFractionDigits: 2, maximumFractionDigits: 2 } : { minimumFractionDigits: 0, maximumFractionDigits: 0 };
+  const k = [LANG, code, cents, name, asCode].join("|");
+  if (!moneyFmt.has(k)) {
+    try { moneyFmt.set(k, new Intl.NumberFormat(LANG, { style: "currency", currency: code, currencyDisplay: name ? "name" : asCode ? "code" : "symbol", ...frac })); }
+    catch { moneyFmt.set(k, { format: (n) => `${code} ${n}` }); }
+  }
+  return moneyFmt.get(k).format(v);
+}
+const symbolOf = (code) => { try { return new Intl.NumberFormat(LANG, { style: "currency", currency: code }).formatToParts(0).find((p) => p.type === "currency")?.value || code; } catch { return code; } };
+const currencyName = (() => {
+  let dn = null;
+  try { dn = new Intl.DisplayNames(LANG, { type: "currency" }); } catch { /* old browser: show the code */ }
+  return (code) => { try { return dn?.of(code) || code; } catch { return code; } };
+})();
+const regionName = (code) => { try { return new Intl.DisplayNames(LANG, { type: "region" }).of(code) || code; } catch { return code; } };
+const fmtPlain = (v, code) => money(v, code, { asCode: bud.useCodes });
+
+// "about €1,500": the words and the symbol are for the eye (aria-hidden); a twin with the currency name is for the screen reader.
+// kind: "exact" (her own price, cents kept), "est" (an estimate, whole units) or "round" (a total that holds an estimate: nearest 10).
+function amt(v, code, kind, bare = false) {     // bare: no "about" (the sentence around it already says it)
+  const n = kind === "round" ? Budget.roundAbout(v, code, trip.budget) : kind === "est" ? Math.round(v) : v;
+  const cents = kind === "exact" && !Number.isInteger(n);
+  const wrap = (s) => (kind === "exact" || bare ? s : t("budAbout", { amount: s }));
+  const vis = money(n, code, { cents, asCode: bud.useCodes }), said = money(n, code, { cents, name: true });
+  return H(`<span aria-hidden="true">${esc(wrap(vis))}</span><span class="sr">${esc(wrap(said))}</span>`);
+}
+// the main currency, then the second one: "about €540 · about $583". Totals that are null (no rate) are left out.
+function pairHtml(totals, kind, bare = false) {
+  const B = bud.B, codes = [B.main, B.second].filter((c) => c && Number.isFinite(totals?.[c]));
+  return codes.map((c) => `<span class="budAmt">${amt(totals[c], c, kind, bare).html}</span>`)
+    .join('<span aria-hidden="true" class="budDot"> · </span><span class="sr">, </span>');
+}
+// a unit price, shown in the main currency when it can be converted (a shipped euro price stays in euros)
+function unitIn(unit, code) {
+  if (!unit) return null;
+  if (unit.currency === code) return unit;
+  const ref = Budget.TABLE.refRates?.rates || {}, own = trip.budget?.rates || {};
+  const per = (c) => (c === "USD" ? 1 : own[c] > 0 ? own[c] : ref[c] > 0 ? ref[c] : null);
+  const a = per(unit.currency), b = per(code);
+  return a && b ? { amount: unit.amount * b / a, currency: code } : unit;
+}
+const UNIT_KEY = { stay: "budPerNightRoom", food: "budPerPersonDay", local: "budPerPersonDay", stop: "budPerPersonOne", leg: "budPerPersonOne", other: "budWholeGroup" };
+const unitHtml = (l, unit) => tHtml(UNIT_KEY[l.kind], { amount: amt(unit.amount, unit.currency, l.tag === "yours" ? "exact" : "est") });
+const styleName = (s) => t({ budget: "budStyleBudget", mid: "budStyleMid", comfort: "budStyleComfort" }[s] || "budStyleMid");
+const COMMON_CURRENCIES = "AED ARS AUD BRL CAD CHF CLP CNY COP CZK DKK EGP EUR GBP HKD HUF IDR ILS INR ISK JPY KRW MAD MXN MYR NOK NZD PEN PHP PLN QAR RON SAR SEK SGD THB TRY TWD UAH USD VES VND ZAR".split(" ");
+function currencyList(...extra) {
+  const set = new Set([...COMMON_CURRENCIES, ...Object.values(Budget.TABLE.countries).map((c) => c.currency), "USD", ...extra].filter((c) => /^[A-Z]{3}$/.test(c || "")));
+  return [...set].map((code) => ({ code, label: `${currencyName(code)} (${code})`, name: currencyName(code) }))
+    .sort((a, b) => a.name.localeCompare(b.name, LANG));
+}
+const currencyOptions = (list, selected) => list.map((o) => `<option value="${esc(o.code)}"${o.code === selected ? " selected" : ""}>${esc(o.label)}</option>`).join("");
+
+let budSaidAt = 0;
+const bsay = (text, { append = false } = {}) => {
+  const el = $("budStatus"), prev = el.textContent.trim();
+  const next = append && prev && Date.now() - budSaidAt < 4000 ? `${prev} ${text}` : text;   // a rate update must not wipe "Budget ready"
+  budSaidAt = Date.now();
+  el.textContent = el.textContent === next ? next + "\u00a0" : next;
+};
+// "1.5" and "1,50" both work; thousands separators don't. Returns a number or null.
+function parseDecimal(text, maxDecimals = 2) {
+  const s = String(text ?? "").trim();
+  if (!new RegExp(`^(\\d+([.,]\\d{1,${maxDecimals}})?|[.,]\\d{1,${maxDecimals}})$`).test(s)) return null;
+  const n = Number(s.replace(",", "."));
+  return Number.isFinite(n) ? n : null;
+}
+const fmtRate = (n) => new Intl.NumberFormat(LANG, { maximumSignificantDigits: 4 }).format(n);
+const fmtRateInput = (n) => new Intl.NumberFormat(LANG, { maximumSignificantDigits: 5, useGrouping: false }).format(n);
+const fmtRateDate = (iso) => {
+  const d = new Date(`${iso}T12:00:00Z`);
+  return Number.isNaN(d.getTime()) ? iso : new Intl.DateTimeFormat(LANG, { month: "short", day: "numeric", timeZone: "UTC" }).format(d);
+};
+
+// ---- focus: after a redraw, find the row's button again by its line key ----
+function captureBudFocus() {
+  const el = document.activeElement;
+  if (!el || !$("budgetBody").contains(el)) return null;
+  if (el.dataset.key !== undefined && el.dataset.act) return "key:" + el.dataset.key;
+  return el.id ? "id:" + el.id : null;
+}
+function focusBud(target) {
+  if (!target) return;
+  const [kind, ...rest] = target.split(":"), value = rest.join(":");
+  const el = kind === "id" ? document.getElementById(value) : [...$("budgetBody").querySelectorAll("[data-act][data-key]")].find((b) => b.dataset.key === value);
+  (el || $("budTitleH"))?.focus();
+}
+
+// ---- the page ----
+function renderBudget() {
+  const box = $("budgetBody"), keep = bud.focus || captureBudFocus();
+  bud.focus = null;
+  if (!stops.length) { bud.B = null; box.innerHTML = budEmptyHtml(); }
+  else if (!trip.budget) { bud.B = null; box.innerHTML = budAskHtml(); syncAsk(box); }
+  else {
+    const B = Budget.compute(trip, stops);
+    bud.B = B;
+    bud.useCodes = !!B.second && symbolOf(B.main) === symbolOf(B.second);
+    box.innerHTML = budPageHtml(B);
+    paintRate();
+  }
+  focusBud(keep);
+  if (stops.length && trip.budget) fetchRates();
+}
+
+function budEmptyHtml() {
+  return `<h3 id="budTitleH" tabindex="-1">${esc(t("budEmptyTitle"))}</h3><p class="muted">${esc(t("budEmpty"))}</p>
+    <button type="button" id="budAddPlaceBtn" class="btnSecondary">${esc(t("budAddPlace"))}</button>`;
+}
+
+// ---- first run, and the details sheet: the same four questions ----
+function newDraft(fresh) {
+  const d = trip.budget && !fresh ? trip.budget : Budget.defaults(stops);
+  bud.draft = { tripId: trip.id, travelers: d.travelers, rooms: d.rooms, touched: d.rooms !== Budget.roomsFor(d.travelers), style: d.style, home: d.homeCurrency };
+  return bud.draft;
+}
+function stepperHtml(field, label, fewer, more, value) {
+  return `<div class="budAskField"><p class="budLbl" id="bud-${field}-lbl">${esc(label)}</p>
+    <div class="stepper" role="group" aria-labelledby="bud-${field}-lbl">
+      <button type="button" class="stepBtn minus" data-bstep="${field}" data-dir="-1" aria-label="${esc(fewer)}"></button>
+      <output class="stepVal" data-bout="${field}">${value}</output>
+      <button type="button" class="stepBtn plus" data-bstep="${field}" data-dir="1" aria-label="${esc(more)}"></button>
+    </div></div>`;
+}
+function askFieldsHtml(p, d) {
+  const radios = Budget.STYLES.map((s) => {
+    const K = { budget: "Budget", mid: "Mid", comfort: "Comfort" }[s];
+    return `<label class="budRadio"><input type="radio" name="${p}Style" value="${s}"${d.style === s ? " checked" : ""}>
+      <span class="budRadioText"><span class="budRadioName">${esc(t("budStyle" + K))}</span><span class="budRadioHint">${esc(t("budStyle" + K + "Hint"))}</span></span></label>`;
+  }).join("");
+  return `${stepperHtml("travelers", t("budTravelers"), t("budTravelersFewer"), t("budTravelersMore"), d.travelers)}
+    ${stepperHtml("rooms", t("budRooms"), t("budRoomsFewer"), t("budRoomsMore"), d.rooms)}
+    <p class="muted budHint">${esc(t("budRoomsHint"))}</p>
+    <fieldset class="budStyleSet"><legend class="budLbl">${esc(t("budStyle"))}</legend>${radios}</fieldset>
+    <label for="${p}Home">${esc(t("budHomeCurrency"))}</label>
+    <select id="${p}Home" class="budHome" aria-describedby="${p}HomeHelp">${currencyOptions(currencyList(d.home), d.home)}</select>
+    <p class="muted budHint" id="${p}HomeHelp">${esc(t("budHomeHelp"))}</p>`;
+}
+function budAskHtml() {
+  const d = bud.draft?.tripId === trip.id ? bud.draft : newDraft(true);
+  return `<section class="budAsk" aria-labelledby="budTitleH"><h3 id="budTitleH" tabindex="-1">${esc(t("budAskTitle"))}</h3>
+    <p class="muted">${esc(t("budAskIntro"))}</p>
+    <form id="budAskForm" novalidate>${askFieldsHtml("budAsk", d)}
+      <button type="submit" class="btnPrimary budShow"${trip.readOnly ? " disabled" : ""}>${esc(t("budShow"))}</button></form></section>`;
+}
+// steppers write straight into the numbers on screen, so a focused button keeps focus
+function syncAsk(root) {
+  const d = bud.draft;
+  if (!d) return;
+  if (!d.touched) d.rooms = Budget.roomsFor(d.travelers);
+  d.rooms = Math.min(d.rooms, d.travelers);
+  root.querySelectorAll("[data-bout]").forEach((o) => { o.textContent = d[o.dataset.bout]; });
+  root.querySelectorAll("[data-bstep]").forEach((b) => {
+    const f = b.dataset.bstep, dir = +b.dataset.dir, hi = f === "travelers" ? Budget.LIMITS.travelers : d.travelers;
+    b.disabled = dir < 0 ? d[f] <= 1 : d[f] >= hi;
+  });
+}
+function askClick(e, root) {
+  const b = e.target.closest("[data-bstep]");
+  if (!b || !bud.draft) return;
+  const d = bud.draft, f = b.dataset.bstep;
+  if (f === "travelers") d.travelers = Math.min(Budget.LIMITS.travelers, Math.max(1, d.travelers + +b.dataset.dir));
+  else { d.rooms = Math.min(d.travelers, Math.max(1, d.rooms + +b.dataset.dir)); d.touched = true; }
+  syncAsk(root);
+  if (b.disabled) b.parentElement.querySelector(".stepBtn:not(:disabled)")?.focus();
+}
+function askChange(e) {
+  if (!bud.draft) return;
+  if (e.target.matches('input[type="radio"]')) bud.draft.style = e.target.value;
+  else if (e.target.matches("select.budHome")) bud.draft.home = e.target.value;
+}
+
+function setupText(B) { return t("budSetupLine", { travelers: B.travelers, rooms: B.rooms, style: styleName(B.style) }); }
+
+// Shows what the store actually saved (it cleans the budget); when the save fails, the last saved budget stays.
+function commitBudget(tr, next) {
+  const r = Store.updateTrip(tr, { budget: next });
+  noteSave(r, tr);
+  // Saved: show what the store kept (it may have cleaned it). Not saved: keep the edit on screen
+  // with the "Couldn't save" banner, as the rest of the app does with unsaved stops.
+  const fresh = r.ok ? Store.loadTrip(tr.id) : null;
+  if (fresh) { if (fresh.budget) tr.budget = fresh.budget; else delete tr.budget; }
+  else if (!r.ok) { if (next) tr.budget = next; else delete tr.budget; }
+  return r;
+}
+
+$("budgetBody").addEventListener("submit", (e) => {
+  if (e.target.id !== "budAskForm") return;
+  e.preventDefault();
+  if (!trip || trip.readOnly || !stops.length) return;
+  const d = bud.draft || newDraft(true), f = e.target;
+  const next = { ...Budget.defaults(stops), travelers: d.travelers, rooms: d.rooms, style: f.querySelector('input[name="budAskStyle"]:checked')?.value || d.style,
+    homeCurrency: f.querySelector("select.budHome")?.value || d.home };
+  commitBudget(trip, next);
+  bud.draft = null;
+  bud.fetched.delete(trip.id);
+  render();
+  $("budTitleH")?.focus();
+  const said = totalText();
+  bsay(t("budReady", { amount: said.charAt(0).toLocaleUpperCase(LANG) + said.slice(1), n: next.travelers }));
+});
+
+// "about 4,800 euros" for a status sentence: plain words from Intl, no symbols
+function totalText() {
+  const B = Budget.compute(trip, stops), c = B.main, v = B.estimated ? Budget.roundAbout(B.total[c], c, trip.budget) : B.total[c];
+  const said = money(v, c, { name: true });
+  return B.estimated ? t("budAbout", { amount: said }) : said;
+}
+
+// ---- the page, top to bottom ----
+function budPageHtml(B) {
+  const ro = !!trip.readOnly, kindOf = (est) => (est ? "round" : "exact");
+  const cats = ["stay", "transport", "tickets", "food", "other"].map((c) => {
+    const est = B.lines.some((l) => l.cat === c && l.tag === "estimate");
+    return `<div class="budCatRow"><dt>${esc(t("budCat" + c[0].toUpperCase() + c.slice(1)))}</dt><dd>${pairHtml(B.categories[c], kindOf(est))}</dd></div>`;
+  }).join("");
+  const byKey = new Map(B.lines.map((l) => [l.key, l]));
+  const cityBlocks = B.cities.map((c) => cityBlock(B, c, byKey)).join("");
+  const between = B.between.keys.length ? `<section class="budGroup" aria-labelledby="budBetweenH"><h4 id="budBetweenH" class="budH">${tHtml("budCityHead", { city: t("budBetween"), total: H(pairHtml(B.between.totals, kindOf(B.between.estimated))) })}</h4>
+    <ul class="budLines">${B.between.keys.map((k) => lineHtml(B, byKey.get(k), null)).join("")}</ul></section>` : "";
+  const others = `<section class="budGroup" aria-labelledby="budOtherH"><h4 id="budOtherH" class="budH">${B.others.keys.length ? tHtml("budCityHead", { city: t("budOtherHead"), total: H(pairHtml(B.others.totals, "exact")) }) : esc(t("budOtherHead"))}</h4>
+    <p class="muted">${esc(t("budOtherHelp"))}</p>
+    ${B.others.keys.length ? `<ul class="budLines">${B.others.keys.map((k) => lineHtml(B, byKey.get(k), null)).join("")}</ul>` : `<p class="muted">${esc(t("budOtherNone"))}</p>`}
+    ${ro ? "" : `<button type="button" id="budAddOtherBtn" class="btnSecondary"${Budget.nextOtherKey(trip.budget) ? "" : " disabled"}>${esc(t("budAddOther"))}</button>`}</section>`;
+  const noDates = B.source === "guess"
+    ? `<div class="budNote"><p>${esc(t("budNoDates"))}</p>${ro ? "" : `<button type="button" id="budAddDatesBtn" class="btnSecondary">${esc(t("planAddDates"))}</button>`}</div>` : "";
+  return `<h3 id="budTitleH" tabindex="-1">${esc(t("budTitle"))}</h3>
+    <p class="budSetup"><span>${esc(setupText(B))}</span>${ro ? "" : ` <button type="button" id="budChangeBtn" class="rowBtn" aria-label="${esc(t("budChangeNamed", { what: setupText(B) }))}">${esc(t("budChange"))}</button>`}</p>
+    ${noDates}
+    ${totalCardHtml(B)}
+    <div id="budRateWrap" class="budRate"></div>
+    <h4 class="budH">${esc(t("budCategoriesTitle"))}</h4>
+    <dl class="budCats">${cats}</dl>
+    <p class="muted budNotIncluded">${esc(t("budNotIncluded"))}</p>
+    ${cityBlocks}${between}${others}
+    <p class="muted budFootnote">${esc(t("budFootnote"))}</p>`;
+}
+
+function totalCardHtml(B) {
+  const kind = B.estimated ? "round" : "exact", out = B.leftOut[B.main] || 0;
+  const big = pairHtml(B.total, kind);
+  return `<section class="budTotalCard" aria-labelledby="budTotLbl">
+    <p id="budTotLbl" class="budTotLbl">${esc(t(B.estimated ? "budTotalEstimated" : "budTotalYours", { n: B.travelers }))}</p>
+    <p class="budBig">${big}</p>
+    ${B.estimated ? `<p>${tHtml("budRange", { low: H(pairHtml(B.low, "round")), high: H(pairHtml(B.high, "round")) })}</p>` : ""}
+    ${B.travelers > 1 ? `<p>${esc(t("budPerPerson"))} <span class="budAmts">${pairHtml(B.perPerson, kind)}</span></p>` : ""}
+    ${B.perDay ? `<p>${tHtml("budPerDay", { amount: H(pairHtml({ [B.main]: B.perDay[B.main] }, kind, true)) })}</p>` : ""}
+    <p class="muted">${esc(t("budYourPrices", { n: B.yours, of: B.counted }))}</p>
+    ${out > 0 ? `<p class="budLeft">${esc(t("budLeftOut", { n: out }))}</p>` : ""}</section>`;
+}
+
+function cityBlock(B, c, byKey) {
+  const title = c.cities.length > 1 ? c.cities.join(" + ") : c.city, id = "budCity" + B.cities.indexOf(c);
+  const free = c.free.map((sid) => stopById(sid)).filter(Boolean);
+  const freeHtml = free.length ? `<details class="budFree" data-city="${esc(c.city)}"${bud.freeOpen.has(c.city) ? " open" : ""}><summary>${esc(t("budFreeGroup", { n: free.length }))}</summary>
+    <ul class="budLines">${free.map((s) => freeRowHtml(s)).join("")}</ul></details>` : "";
+  return `<section class="budGroup" aria-labelledby="${id}"><h4 id="${id}" class="budH">${tHtml("budCityHead", { city: title, total: H(pairHtml(c.totals, c.estimated ? "round" : "exact")) })}</h4>
+    <ul class="budLines">${c.keys.map((k) => lineHtml(B, byKey.get(k), c)).join("")}</ul>${freeHtml}</section>`;
+}
+
+const editBtn = (key, none, name) => trip.readOnly ? "" :
+  `<button type="button" class="rowBtn budEditBtn" data-act="edit" data-key="${esc(key)}" aria-label="${esc(t(none ? "budAddPriceNamed" : "budEditNamed", { name }))}">${esc(t(none ? "budAddPrice" : "budEdit"))}</button>`;
+
+function freeRowHtml(s) {
+  return `<li class="budLine budFreeRow"><div class="budLineHead"><p class="budName">${esc(s.name)}</p>${editBtn(Budget.key.stop(s.id), true, s.name)}</div>
+    <p class="muted">${esc(t("budFreeEntry"))}</p></li>`;
+}
+
+function lineName(l) {
+  return l.kind === "stay" ? t("budLineStay", { city: l.city }) : l.kind === "food" ? t("budLineFood", { city: l.city })
+    : l.kind === "local" ? t("budLineLocal", { city: l.city }) : l.kind === "stop" ? l.name
+    : l.kind === "leg" ? t("budLegName", { from: l.from, to: l.to }) : l.label || t("budOtherNew");
+}
+function stayOf(c) {
+  const names = c ? [c.city, ...c.cities] : [];
+  return (Array.isArray(trip.stays) ? trip.stays : []).find((x) => names.includes(x.city)) || null;
+}
+
+function lineHtml(B, l, c) {
+  const name = lineName(l), none = l.tag === "none";
+  let detail = "", qty = "";
+  if (l.kind === "stay") {
+    const stay = stayOf(c);
+    detail = stay ? t("budStayAt", { name: stay.name }) : t("budNoHotel");
+    qty = t(l.qtyGuess ? "budStayQtyGuess" : "budStayQty", { nights: l.qty, rooms: B.rooms });
+  } else if (l.kind === "food" || l.kind === "local") qty = t(l.qtyGuess ? "budDaysQtyGuess" : "budDaysQty", { days: l.qty, n: B.travelers });
+  else if (l.kind === "stop") qty = t("budTicketQty", { n: B.travelers });
+  else if (l.kind === "leg") detail = t("budLegDetail", { km: new Intl.NumberFormat(LANG).format(Math.round(l.km / 10) * 10), n: B.travelers });
+  const unit = none ? null : l.tag === "yours" ? l.unit : unitIn(l.unit, B.main);   // her price stays in the currency she typed
+  const tag = l.tag === "yours" ? `<span class="budTag yours"><span class="ico ico-check" aria-hidden="true"></span>${esc(t("budYourPrice"))}</span>`
+    : l.tag === "estimate" ? `<span class="budTag est"><span class="ico ico-est" aria-hidden="true"></span>${esc(t("budEstimate"))}</span>` : "";
+  const totals = Number.isFinite(l.totals[B.main]) ? pairHtml(l.totals, l.tag === "yours" ? "exact" : "est") : "";
+  const body = none ? `<p class="budNone">${esc(t(l.reason === "flight" ? "budLegFlight" : "budNoEstimate"))}</p>`
+    : `<p class="budUnit">${unitHtml(l, unit)} ${tag}</p>${totals ? `<p class="budLineTotal">${totals}</p>` : `<p class="muted">${esc(t("budNoRateHere"))}</p>`}`;
+  return `<li class="budLine${l.tag === "yours" ? " mine" : ""}"><div class="budLineHead"><p class="budName">${esc(name)}</p>${editBtn(l.key, none, name)}</div>
+    ${detail ? `<p class="budDetail">${esc(detail)}</p>` : ""}${qty ? `<p class="budQty">${esc(qty)}</p>` : ""}${body}</li>`;
+}
+
+// ---- the exchange rate line ----
+function rateParts(B) {
+  const b = trip.budget, from = B.localCurrency || "USD", to = B.homeCurrency;
+  if (from === to) return null;
+  return { b, from, to, pair: Budget.pairRate(b, from, to), mine: !!(b.rateManual?.[from] || b.rateManual?.[to]) };
+}
+function paintRate() {
+  const wrap = $("budRateWrap");
+  if (!wrap || !bud.B || !trip?.budget) return;
+  const p = rateParts(bud.B);
+  if (!p) { wrap.innerHTML = ""; return; }
+  const had = wrap.contains(document.activeElement) ? document.activeElement.id : "";   // the redraw must not drop her focus
+  const rs = bud.rate.tripId === trip.id ? bud.rate : { state: "idle", code: "" }, date = p.b.rateDate ? fmtRateDate(p.b.rateDate) : "";
+  const retry = !trip.readOnly && (rs.state === "failed" || rs.state === "busy") ? `<button type="button" id="budRateRetryBtn" class="rowBtn">${esc(t("tripTryAgain"))}</button>` : "";
+  let text, change = "";
+  if (rs.state === "loading") text = t("budRateLoading");
+  else if (p.pair) {
+    const shown = fmtRate(p.pair), args = { from: p.from, rate: shown, to: p.to, date };
+    text = p.mine || !date ? t("budRateManual", args) : rs.state === "offline" ? t("budRateOffline", { date })
+      : rs.state === "failed" || rs.state === "busy" ? t("budRateStale", { date }) : t("budRateLine", args);
+    change = `<button type="button" id="budRateChangeBtn" class="rowBtn" aria-label="${esc(t("budRateChangeNamed", { from: p.from, to: p.to }))}">${esc(t("budRateChange"))}</button>`;
+  } else {
+    const local = p.from === "USD" ? p.to : p.from;
+    text = rs.state === "offline" ? t("budRateNoneOffline") : rs.state === "busy" ? t("budRateBusy")
+      : rs.state === "missing" ? t("budRateUnsupported", { code: rs.code || local }) : t("budRateNone", { local });
+    change = `<button type="button" id="budRateChangeBtn" class="rowBtn">${esc(t("budRateEnter"))}</button>`;
+  }
+  const buttons = trip.readOnly || rs.state === "loading" ? "" : `<span class="budRateBtns">${change}${retry}</span>`;
+  wrap.innerHTML = `<p class="budRateText">${esc(text)}</p>${buttons}`;
+  if (had) document.getElementById(had)?.focus();
+}
+
+function setRate(tripId, state, code = "") {
+  bud.rate = { tripId, state, code };
+  if (trip?.id === tripId && view === "budget") paintRate();
+}
+
+// One request when Budget opens and needs it, at most once per trip per page load (Try again asks again). A plain GET with
+// no custom headers, about 8 seconds, no retry loop. Nothing waits for it: the numbers are already on screen.
+async function fetchRates(force = false) {
+  if (!trip?.budget || trip.readOnly || bud.busy) return;
+  const id = trip.id, url = Budget.frankfurterUrl(trip.budget);
+  if (!url) { if (bud.rate.tripId === id && bud.rate.state !== "idle") setRate(id, "idle"); return; }
+  if (!force && bud.fetched.has(id)) return;
+  if (navigator.onLine === false) return setRate(id, "offline");     // a hint only: a request that fails is handled below
+  bud.fetched.add(id); bud.busy = true;
+  setRate(id, "loading");
+  const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), RATE_TIMEOUT_MS);
+  let state = "failed", fetched = null;
+  try {
+    const res = await fetch(url, { signal: ctl.signal });
+    if (res.ok) { fetched = Budget.ratesFromFrankfurter(await res.json()); state = fetched ? "ok" : "missing"; }
+    else if (res.status === 503) state = "busy";                    // the service is busy (Retry-After): tell her, don't retry
+    else if (res.status === 404 || res.status === 422) state = "missing";
+  } catch { state = navigator.onLine === false ? "offline" : "failed"; }    // timeout, no signal, or an answer that isn't JSON
+  finally { clearTimeout(timer); bud.busy = false; }
+
+  const cur = trip?.id === id ? trip : Store.loadTrip(id);
+  if (!cur?.budget) return setRate(id, state);
+  let code = "", before = null, after = null;
+  if (fetched && !cur.readOnly) {
+    const was = cur.budget, next = Budget.mergeRates(was, fetched);
+    const from = next.localCurrency || "USD", to = next.homeCurrency;
+    before = from !== to ? Budget.pairRate(was, from, to) : null;
+    after = from !== to ? Budget.pairRate(next, from, to) : null;
+    commitBudget(cur, next);
+    const lack = Budget.neededCodes(next).filter((c) => !(next.rates?.[c] > 0));
+    if (lack.length) { state = "missing"; code = lack[0]; }
+  } else if (state === "missing") {
+    code = Budget.neededCodes(cur.budget).find((c) => !(cur.budget.rates?.[c] > 0)) || "";
+  }
+  if (trip?.id !== id) return;
+  bud.rate = { tripId: id, state, code };
+  if (view !== "budget") return;
+  if (fetched) {
+    render();
+    const B = bud.B, p = B && rateParts(B);
+    if (p?.pair && (!before || fmtRate(before) !== fmtRate(after))) bsay(t("budRateUpdated", { from: p.from, rate: fmtRate(p.pair), to: p.to }), { append: true });
+  } else {
+    paintRate();
+    if (state === "busy") bsay(t("budRateBusy"));
+  }
+}
+window.addEventListener("online", () => { if (view === "budget" && bud.rate.state === "offline" && trip?.id === bud.rate.tripId) fetchRates(); });
+
+// ---- clicks on the page ----
+$("budgetBody").addEventListener("click", (e) => {
+  askClick(e, $("budgetBody"));
+  if (!trip) return;
+  const edit = e.target.closest('[data-act="edit"]');
+  if (edit && !trip.readOnly) return openBudEdit(edit.dataset.key, edit);
+  const id = e.target.closest("button")?.id;
+  if (id === "budChangeBtn") openBudDetails();
+  else if (id === "budRateChangeBtn") openBudRate();
+  else if (id === "budRateRetryBtn") fetchRates(true);
+  else if (id === "budAddOtherBtn") openBudEdit(null, e.target.closest("button"));
+  else if (id === "budAddDatesBtn") { openTripDialog("edit", trip.id); dlgOpener = "budAddDatesBtn"; $("tripStartInput").focus(); }
+  else if (id === "budAddPlaceBtn") { $("name").scrollIntoView({ block: "center" }); $("name").focus(); }
+});
+$("budgetBody").addEventListener("change", askChange);
+$("budgetBody").addEventListener("toggle", (e) => {                        // the free-entry lists keep their state through a redraw
+  const d = e.target;
+  if (d.matches?.("details.budFree")) d.open ? bud.freeOpen.add(d.dataset.city) : bud.freeOpen.delete(d.dataset.city);
+}, true);
+
+// ---- Travelers and style (sheet) ----
+const budDetailsDlg = $("budDetailsDialog");
+function openBudDetails() {
+  if (!trip?.budget || trip.readOnly) return;
+  const d = newDraft(false);
+  $("budDetailsBody").innerHTML = askFieldsHtml("budDet", d);
+  syncAsk($("budDetailsBody"));
+  bud.focus = "id:budChangeBtn";
+  budDetailsDlg.showModal();
+  $("budDetailsBody").querySelector(".stepBtn:not(:disabled)")?.focus();
+}
+$("budDetailsBody").addEventListener("click", (e) => askClick(e, $("budDetailsBody")));
+$("budDetailsBody").addEventListener("change", askChange);
+$("budDetailsCancel").addEventListener("click", () => budDetailsDlg.close());
+budDetailsDlg.addEventListener("close", () => { $("budDetailsBody").innerHTML = ""; bud.draft = null; if (bud.focus) { focusBud(bud.focus); bud.focus = null; } });
+$("budDetailsForm").addEventListener("submit", (e) => {
+  e.preventDefault();
+  if (!trip?.budget || trip.readOnly) return budDetailsDlg.close();
+  const old = trip.budget, d = bud.draft;
+  const style = $("budDetailsBody").querySelector('input[name="budDetStyle"]:checked')?.value || d.style;
+  const home = $("budDetailsBody").querySelector("select.budHome")?.value || d.home;
+  const next = { ...old, travelers: d.travelers, rooms: d.rooms, style, homeCurrency: home };
+  budDetailsDlg.close();
+  commitBudget(trip, next);
+  if (home !== old.homeCurrency && Budget.neededCodes(next).some((c) => !(next.rates?.[c] > 0))) bud.fetched.delete(trip.id);   // ask only when a code has no rate yet
+  bud.focus = "id:budChangeBtn";
+  render();
+  bsay(home !== old.homeCurrency ? t("budHomeSaved", { currency: home })
+    : d.travelers !== old.travelers || d.rooms !== old.rooms ? t("budSaved", { n: d.travelers })
+    : style !== old.style ? t("budStyleSaved", { style: styleName(style) }) : t("budSaved", { n: d.travelers }));
+});
+
+// ---- Edit a price (sheet) ----
+const budEditDlg = $("budEditDialog");
+const PRICE_LABEL = { stay: "budPriceNight", food: "budPricePersonDay", local: "budPricePersonDay", stop: "budPricePerson", leg: "budPricePerson", other: "budPriceGroup" };
+
+// a line, or (for a stop folded into "free or unknown entry", or a new cost) one made up from the key
+function lineForKey(key) {
+  const B = bud.B, found = B.lines.find((l) => l.key === key);
+  if (found) return found;
+  const p = Budget.parseKey(key), s = p?.kind === "stop" ? stopById(p.id) : null;
+  if (s) return { key, kind: "stop", cat: "tickets", city: null, name: s.name, stopId: s.id, tag: "none", unit: null, estimate: null, qty: 1, per: B.travelers, totals: {} };
+  return null;
+}
+function openBudEdit(key, opener) {
+  if (!trip?.budget || trip.readOnly || !bud.B) return;
+  const B = bud.B, isNew = key === null;
+  if (isNew) key = Budget.nextOtherKey(trip.budget);
+  const l = isNew ? { key, kind: "other", cat: "other", city: null, label: "", tag: "none", unit: null, estimate: null, qty: 1, per: 1, totals: {} } : lineForKey(key);
+  if (!l) return;
+  bud.edit = { key, line: l, isNew };
+  bud.focus = opener?.id ? "id:" + opener.id : isNew ? "id:budAddOtherBtn" : "key:" + key;
+  const item = trip.budget.items?.[key], mine = l.tag === "yours";
+  $("budEditTitle").textContent = isNew ? t("budOtherNew") : lineName(l);
+  $("budEditInfo").innerHTML = budInfoHtml(B, l);
+  $("budEditLabelRow").hidden = l.kind !== "other";
+  $("budEditLabel").value = l.kind === "other" ? l.label || "" : "";
+  $("budEditPriceLbl").textContent = t(PRICE_LABEL[l.kind]);
+  $("budEditPrice").value = mine ? String(item.amount).replace(".", LANG === "es" ? "," : ".") : "";
+  const cur = mine ? item.currency : B.main, extra = [B.main, B.second, cur].filter(Boolean);
+  $("budEditCur").innerHTML = currencyOptions(currencyList(...extra).filter((o) => extra.includes(o.code)), cur);
+  const hasQty = ["stay", "food", "local"].includes(l.kind);
+  $("budEditQtyRow").hidden = !hasQty;
+  if (hasQty) {
+    $("budEditQtyLbl").textContent = t(l.kind === "stay" ? "budNights" : "budDays");
+    $("budEditQty").value = String(l.qty);
+  }
+  $("budEditHint").hidden = l.kind !== "stay";
+  $("budEditHint").textContent = l.kind === "stay" ? t("budFreeStay") : "";
+  $("budEditLinks").innerHTML = budLinksHtml(l);
+  $("budEditUseEstimate").hidden = !(mine && l.kind !== "other");
+  $("budEditRemove").hidden = !(l.kind === "other" && !isNew);
+  $("budEditUndoRow").hidden = $("budEditUseEstimate").hidden && $("budEditRemove").hidden;
+  ["budEditLabelErr", "budEditPriceErr", "budEditQtyErr"].forEach((id) => { $(id).hidden = true; });
+  budEditPreview();
+  budEditDlg.showModal();
+  (l.kind === "other" ? $("budEditLabel") : $("budEditPrice")).focus();
+}
+
+function budInfoHtml(B, l) {
+  const out = [];
+  if (l.estimate) {
+    const u = unitIn(l.estimate, B.main), text = tHtml(UNIT_KEY[l.kind], { amount: amt(u.amount, u.currency, "est") });
+    out.push(`<p>${tHtml("budEstimateIs", { text: H(text) })}</p>`);
+    const c = l.kind === "leg" ? B.cities.find((x) => x.city === l.from || x.cities.includes(l.from)) : B.cities.find((x) => x.keys.includes(l.key));
+    if (c && l.kind !== "stop") {
+      out.push(`<p class="muted">${esc(c.world || !c.country ? t("budBasisWorld")
+        : t("budBasis", { country: regionName(c.country), level: t("budLevel" + c.tier), style: styleName(B.style).toLocaleLowerCase(LANG) }))}</p>`);
+    }
+    if (l.kind === "stay") {
+      const usd = l.taxUSD > 0 ? { amount: l.taxUSD, currency: "USD" } : null;   // the table is in dollars: "about $5"
+      out.push(`<p class="muted">${usd ? tHtml("budCityTax", { amount: amt(usd.amount, usd.currency, "est", true) }) : esc(t("budTaxMayApply"))}</p>`);
+    }
+  } else if (l.kind !== "other") out.push(`<p>${esc(t(l.reason === "flight" ? "budLegFlight" : "budNoEstimate"))}</p>`);
+  return out.join("");
+}
+
+// The links go to Google Maps and the sight's own site, with no key and nothing of hers in them but a place name.
+function budLinksHtml(l) {
+  const a = (href, text, label) => `<a class="btnSecondary" href="${esc(href)}" target="_blank" rel="noopener noreferrer" aria-label="${esc(label)}">${esc(text)} <span aria-hidden="true">↗</span></a>`;
+  if (l.kind === "stay") return a("https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent("hotels in " + l.city), t("budCheckHotels"), t("budCheckHotelsNamed", { city: l.city }));
+  if (l.kind === "leg") return a(`https://www.google.com/maps/dir/?api=1&travelmode=transit&origin=${encodeURIComponent(l.from)}&destination=${encodeURIComponent(l.to)}`, t("budCheckTrains"), t("budCheckTrainsNamed", { from: l.from, to: l.to }));
+  if (l.kind === "stop") {
+    const sight = l.sight ? Budget.TABLE.sights.find((s) => s.id === l.sight) : null, s = stopById(l.stopId);
+    const href = sight && /^https:\/\//.test(sight.url) ? sight.url : s ? placeLink(s) : "#";
+    return href === "#" ? "" : a(href, t("budCheckTickets"), t("budCheckTicketsNamed", { name: l.name }));
+  }
+  return "";
+}
+
+// what she has typed so far, as the line total in the main and second currency (not announced on every key)
+function budEditPreview() {
+  const B = bud.B, e = bud.edit;
+  if (!e) return;
+  const price = parseDecimal($("budEditPrice").value), cur = $("budEditCur").value, q = parseInt($("budEditQty").value, 10);
+  const qty = !$("budEditQtyRow").hidden && /^\d{1,2}$/.test($("budEditQty").value.trim()) ? q : e.line.qty;
+  const out = $("budEditOut"), noRate = $("budEditNoRate");
+  noRate.hidden = true;
+  if (price === null) { out.textContent = ""; return; }
+  const total = price * qty * e.line.per, parts = [];
+  for (const code of [B.main, B.second].filter(Boolean)) {
+    const r = code === cur ? 1 : Budget.pairRate(trip.budget, cur, code);
+    if (r) parts.push(`<span class="budAmt">${amt(total * r, code, code === cur ? "exact" : "est").html}</span>`);
+  }
+  if (!parts.length) { out.textContent = ""; noRate.textContent = t("budNoRateHere"); noRate.hidden = false; return; }
+  out.innerHTML = tHtml("budTotalIs", { total: H(parts.join('<span aria-hidden="true" class="budDot"> · </span><span class="sr">, </span>')) });
+}
+["input", "change"].forEach((ev) => budEditDlg.addEventListener(ev, (e) => { if (e.target.matches("#budEditPrice, #budEditCur, #budEditQty")) budEditPreview(); }));
+$("budEditQty").addEventListener("input", () => {
+  const e = bud.edit, l = e?.line, v = $("budEditQty").value.trim();
+  const showPlan = !!l && ["stay", "food", "local"].includes(l.kind);
+  $("budEditQtyHelp").textContent = showPlan && bud.B.source === "plan" && /^\d{1,2}$/.test(v) && +v !== l.qtyPlan
+    ? t(l.kind === "stay" ? "budPlanNights" : "budPlanDays", { n: l.qtyPlan, city: l.city }) : "";
+});
+$("budEditCancel").addEventListener("click", () => budEditDlg.close());
+budEditDlg.addEventListener("close", () => { bud.edit = null; if (bud.focus) { focusBud(bud.focus); bud.focus = null; } });
+
+function budErr(id, text, focusId) {
+  $(id).textContent = text; $(id).hidden = false;
+  $(focusId).setAttribute("aria-invalid", "true");
+  $(focusId).focus();
+}
+$("budEditForm").addEventListener("submit", (e) => {
+  e.preventDefault();
+  const ed = bud.edit;
+  if (!ed || !trip?.budget || trip.readOnly) return budEditDlg.close();
+  ["budEditLabel", "budEditPrice", "budEditQty"].forEach((id) => $(id).removeAttribute("aria-invalid"));
+  ["budEditLabelErr", "budEditPriceErr", "budEditQtyErr"].forEach((id) => { $(id).hidden = true; });
+  const l = ed.line, item = {};
+  if (l.kind === "other") {
+    item.label = $("budEditLabel").value.trim();
+    if (!item.label) return budErr("budEditLabelErr", t("budErrLabel"), "budEditLabel");
+  }
+  const price = parseDecimal($("budEditPrice").value);
+  if (price === null || price > Budget.LIMITS.amount) return budErr("budEditPriceErr", t("budErrPrice"), "budEditPrice");
+  item.amount = price; item.currency = $("budEditCur").value;
+  if (!$("budEditQtyRow").hidden) {
+    const q = $("budEditQty").value.trim();
+    if (!/^\d{1,2}$/.test(q) || +q > Budget.LIMITS.qty) return budErr("budEditQtyErr", t("budErrQty"), "budEditQty");
+    if (+q !== l.qtyPlan) item.qty = +q;                  // a count that matches the plan keeps following the plan
+  }
+  const next = Budget.setItem(trip.budget, ed.key, item);
+  if (!next) return budErr("budEditPriceErr", t("budErrPrice"), "budEditPrice");
+  budEditDlg.close();
+  commitBudget(trip, next);
+  bud.focus = ed.isNew ? "id:budAddOtherBtn" : "key:" + ed.key;
+  render();
+  const name = l.kind === "other" ? item.label : lineName(l);
+  bsay(ed.isNew ? t("budCostAdded", { name }) : t("budPriceSaved", { name, total: totalText() }));
+});
+$("budEditUseEstimate").addEventListener("click", () => {
+  const ed = bud.edit;
+  if (!ed || !trip?.budget || trip.readOnly) return;
+  budEditDlg.close();
+  commitBudget(trip, Budget.removeItem(trip.budget, ed.key));
+  bud.focus = "key:" + ed.key;
+  render();
+  bsay(t("budEstimateBack", { name: lineName(ed.line) }));
+});
+$("budEditRemove").addEventListener("click", () => {
+  const ed = bud.edit;
+  if (!ed || !trip?.budget || trip.readOnly) return;
+  const was = trip.budget, item = was.items?.[ed.key], name = ed.line.label || t("budOtherNew"), id = trip.id;
+  budEditDlg.close();
+  commitBudget(trip, Budget.removeItem(was, ed.key));
+  bud.focus = "id:budAddOtherBtn";
+  render();
+  bsay(t("budCostRemoved", { name }));
+  showToast(t("budCostRemoved", { name }), { trip: id, act: () => {
+    if (!trip || trip.id !== id || !trip.budget || trip.readOnly || !item) return;
+    const back = Budget.setItem(trip.budget, ed.key, item);
+    if (!back) return;
+    commitBudget(trip, back);
+    render();
+    bsay(t("budCostRestored", { name }));
+  } });
+});
+
+// ---- The exchange rate (sheet) ----
+const budRateDlg = $("budRateDialog");
+function openBudRate() {
+  if (!trip?.budget || trip.readOnly || !bud.B) return;
+  const p = rateParts(bud.B);
+  if (!p) return;
+  bud.rateEdit = { from: p.from, to: p.to, needUsd: false };
+  $("budRateLbl").textContent = t("budRateLabel", { from: p.from });
+  $("budRateUnit").textContent = p.to;
+  $("budRateInput").value = p.pair ? fmtRateInput(p.pair) : "";
+  $("budRateUsdRow").hidden = true; $("budRateUsd").value = "";
+  $("budRateErr").hidden = true;
+  $("budRateLatestRow").hidden = !p.mine;
+  bud.focus = "id:budRateChangeBtn";
+  budRateDlg.showModal();
+  $("budRateInput").focus();
+}
+$("budRateCancel").addEventListener("click", () => budRateDlg.close());
+budRateDlg.addEventListener("close", () => { bud.rateEdit = null; if (bud.focus) { focusBud(bud.focus); bud.focus = null; } });
+function budRateErr(text, id) { $("budRateErr").textContent = text; $("budRateErr").hidden = false; $(id).focus(); }
+$("budRateForm").addEventListener("submit", (e) => {
+  e.preventDefault();
+  const re = bud.rateEdit;
+  if (!re || !trip?.budget || trip.readOnly) return budRateDlg.close();
+  $("budRateErr").hidden = true;
+  const v = parseDecimal($("budRateInput").value, 6);
+  if (v === null || v <= 0) return budRateErr(t("budErrRate"), "budRateInput");
+  let b = trip.budget, r = Budget.setPairRate(b, re.from, re.to, v);
+  if (!r.ok && r.reason === "needUsdRate") {                       // neither side is dollars and her home currency has no rate yet
+    if ($("budRateUsdRow").hidden) {
+      $("budRateNeedUsd").textContent = t("budRateNeedUsd", { code: re.to });
+      $("budRateUsdLbl").textContent = t("budRateLabel", { from: "USD" });
+      $("budRateUsdUnit").textContent = re.to;
+      $("budRateUsdRow").hidden = false;
+      return $("budRateUsd").focus();
+    }
+    const u = parseDecimal($("budRateUsd").value, 6), first = u !== null && u > 0 ? Budget.setPairRate(b, "USD", re.to, u) : null;
+    if (!first?.ok) return budRateErr(t("budErrRate"), "budRateUsd");
+    b = first.budget;
+    r = Budget.setPairRate(b, re.from, re.to, v);
+  }
+  if (!r.ok) return budRateErr(t("budErrRate"), "budRateInput");
+  budRateDlg.close();
+  commitBudget(trip, r.budget);
+  bud.focus = "id:budRateChangeBtn";
+  render();
+  bsay(t("budRateSaved", { from: re.from, rate: fmtRate(v), to: re.to }));
+});
+$("budRateLatestBtn").addEventListener("click", () => {
+  const re = bud.rateEdit;
+  if (!re || !trip?.budget || trip.readOnly) return;
+  budRateDlg.close();
+  commitBudget(trip, Budget.useEcbRate(Budget.useEcbRate(trip.budget, re.from), re.to));    // her flag off: the fetched rate counts again
+  bud.fetched.delete(trip.id);
+  bud.focus = "id:budRateChangeBtn";
+  render();
+  bsay(t("budRateLatestBack"));
+});
 
 // ---- start ----
 const mig = Store.migrate({ nameFor });

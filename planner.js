@@ -16,9 +16,10 @@
 //   a date the city order gives to another group (city: the stop's group, dayCity: the day's).
 // Same city (docs/decisions.md 2026-12-07): Planner.cityKey(name), Planner.sameCityGroups(stops, trip?) ->
 //   [{ city, names, keys, country, stops, lat, lng }], Planner.unifyCities(trip, stops) -> { changed, stops, days?,
-//   stays?, startCity?, endCity?, cityOrder? } (one name per city; app.js saves it in one write).
+//   stays?, startCity?, endCity?, cityOrder?, budget? } (one name per city; app.js saves it in one write; budget: the
+//   trip.budget with its city item keys moved, budget.js).
 // Start and end city (ux.md Part D; trip.startCity, trip.endCity name a group by the same-city rule, else ignored):
-//   Planner.cityOrder(trip, stops) -> [{ city, cities, start, end }] in travel order (suggestDays and planDays follow it)
+//   Planner.cityOrder(trip, stops) -> [{ city, cities, start, end, lat, lng, stops: [ids] }] in travel order (suggestDays and planDays follow it)
 //   Planner.matchCity(trip, stops, name) -> the group's city, or null when no stops are there now
 //   Planner.orderStale(trip, stops) -> true when the saved plan doesn't start / end in those cities, or (with a
 //                                      trip.cityOrder) its rows come in another order than cityOrder() gives now
@@ -271,6 +272,33 @@ const Planner = (() => {
       const list = [...new Set(trip.cityOrder.map((n) => rename(n)))];
       if (list.length !== trip.cityOrder.length || list.some((n, i) => n !== trip.cityOrder[i])) { out.cityOrder = list; out.changed = true; }
     }
+    // Budget items (budget.js): "stay:", "food:", "local:" + city and "leg:<from>><to>" follow the new names. When the new
+    // key is already taken (she priced both Rome and Roma), the one under the new name wins and the other stays where it
+    // is, unused (an orphan, never deleted).
+    const items = trip?.budget?.items;
+    if (items && typeof items === "object" && !Array.isArray(items)) {
+      const moved = (k) => {
+        const m = /^(stay|food|local):(.+)$/s.exec(k);
+        if (m) { const n = rename(m[2]); return n !== m[2] ? `${m[1]}:${n}` : k; }
+        if (!k.startsWith("leg:")) return k;
+        const rest = k.slice(4);
+        for (let i = rest.indexOf(">"); i > 0; i = rest.indexOf(">", i + 1)) {
+          const a = rest.slice(0, i), b = rest.slice(i + 1);
+          if (!b) break;
+          const na = rename(a), nb = rename(b);
+          if (na !== a || nb !== b) return `leg:${na}>${nb}`;
+        }
+        return k;
+      };
+      const next = {};
+      const moves = Object.keys(items).map((k) => [k, moved(k)]);
+      for (const [k, n] of moves) if (n === k) next[k] = items[k];
+      let any = false;
+      for (const [k, n] of moves) if (n !== k) {
+        if (Object.prototype.hasOwnProperty.call(next, n)) next[k] = items[k]; else { next[n] = items[k]; any = true; }
+      }
+      if (any) { out.budget = { ...trip.budget, items: next }; out.changed = true; }
+    }
     if (Array.isArray(trip?.stays)) out.stays = trip.stays.map((x) => {
       if (!x || typeof x !== "object") return x;
       const city = rename(x.city, x);
@@ -431,12 +459,14 @@ const Planner = (() => {
     return { names: setCityOrder(trip, stops, order).cityOrder, position: j + 1, count: rows.length, blocked: null };
   }
 
-  // The trip's city groups in travel order, for the setup and By city: [{ city, cities, start, end }].
+  // The trip's city groups in travel order, for the setup, By city and Budget: [{ city, cities, start, end, lat, lng, stops }]
+  // (lat, lng: the row's own centre, before satellite towns join; stops: ids of every stop in the row, satellites too).
   // A round trip marks one group with both start and end.
   function cityOrder(trip, stops) {
     const groups = cityGroups(usable(stops), trip), { s, round } = ends(groups, trip);
     const e = round ? s : groupNamed(groups, trip?.endCity);
-    return groups.map((g) => ({ city: g.city, cities: g.cities.slice(), start: g === s, end: g === e }));
+    return groups.map((g) => ({ city: g.city, cities: g.cities.slice(), start: g === s, end: g === e,
+      lat: g.lat, lng: g.lng, stops: g.stops.map((x) => x.id) }));
   }
 
   // The group's main city a start or end name stands for now, or null (no stops there now: "Milano (no places now)").
