@@ -6,7 +6,7 @@ By Wren. Date: 2026-12-05. Sources: `docs/ideas.md`, `docs/personalization.md`, 
 Who and when: Dani (or any traveler) has several trips: her own, a client visit, a team retreat. On the train or
 in a hotel lobby she wants the right trip in one tap. Everything below serves that.
 
-Part A is built (Phase 0). Part B is Phase 1, approved 2026-12-05; where it disagrees with `phase1-contract.md` or `docs/decisions.md`, those win. Part C (suggestions, 2026-12-06) follows Part B. Every string is in `strings-phase1.md`.
+Part A is built (Phase 0). Part B is Phase 1, approved 2026-12-05; where it disagrees with `phase1-contract.md` or `docs/decisions.md`, those win. Part C (suggestions, 2026-12-06) follows Part B. Part D (start and end city, 2026-12-07) follows Part C. Every string is in `strings-phase1.md`.
 
 ---
 
@@ -791,6 +791,203 @@ Vicus Caprarius - The Water City and Vicolo del Puttarello, 25 look like the sam
 A "Recently changed" history list; reordering suggestions; suggestions for a whole trip on **My trips**; a per-rule
 setting to turn suggestions off (the summary's hidden link and **Not now** are enough for v1); a trip menu (there is
 none, so the duplicate count lives in the summary).
+
+---
+
+## Part D: Start and end city
+
+By Wren, 2026-12-07. Owner's words: "I want to tell the app where I am going to start my trip. My trip in this case is going
+to start in Milan, then it should plan my itinerary from there." Plus an optional ending city (fly in to Milan, out of Rome).
+Data: Vittorio adds `trip.startCity` and `trip.endCity` (each names one of the trip's city groups, or nothing) and makes
+**Plan my days** order cities from the start and finish at the end. Markup: `ui-phase1.md` section 15. Words:
+`strings-phase1.md` section 15.
+
+Who and when: she lands in Milano on a Tuesday, flies home from Roma ten days later. She is on the sofa, or in the airport
+queue with ten minutes. She wants one answer: "does the app know I start in Milano?" Three promises: **the app never reshuffles
+days she already has**, **a fixed-time stop never moves**, **nothing she chose is dropped without saying so**.
+
+### D1. Where it lives (decided)
+
+**One place to set it: the Edit trip sheet, as two native selects under the dates. One place to see it: the Plan your days
+setup, as a line and two small tags. A Change link in the setup opens the sheet.**
+
+Why:
+
+- **The trip is the owner of this fact.** "We start in Milano" belongs to the trip like its name and dates, not to one
+  planning session. It also has to work with no dates (the **By city** list uses the same order) and when days are already
+  planned. The setup only exists with dates and no plan, so it can't be the only home.
+- **Save and Cancel are a safety net.** The sheet commits on **Save**, so a slip on a select changes nothing. Selects that
+  reorder a live list on every tap would feel like the app reshuffling behind her back.
+- **Where she thinks about it is the setup.** She sees her cities there in order, so the setup shows the result
+  (D3) and one tap on **Change** gets her to the right field with focus on it. No second set of controls to keep in step.
+- **Native selects (HIG: pickers for a short list, not a text field).** Few choices, no typing, the phone shows its wheel,
+  VoiceOver says "pop-up button". Visible labels above each select, never placeholder-only (HIG text fields).
+- **Taps:** from the trip page: **Edit trip**, Starting city, pick, **Save** is 4. From the setup: **Change**, pick, **Save** is 3.
+
+Rejected: a "start here" star on each city (hidden, no end city, no place for the hint); selects directly in the setup
+(only there with dates, and no Save safety); a separate screen (a whole page for two choices).
+
+### D2. The flow, step by step
+
+**A. First time (no plan yet), her Milano case**
+
+1. She opens the trip **Italy, March** (Milano, Verona, Firenze, Roma have stops) and taps **Edit trip**.
+2. The sheet shows name, dates, then **Starting city** and **Ending city**, both **Any**, with one line under them:
+   "Any means the app picks the order. Only cities with a place are listed."
+3. She picks **Milano** in Starting city. A polite status line under the selects says "Your trip starts in Milano."
+4. She picks **Roma** in Ending city. The line says "Your trip starts in Milano and ends in Roma."
+5. She taps **Save**. The sheet closes and the page status says the same sentence.
+6. In **By city** the city groups now follow Milano first, Roma last. In **By day**, the setup shows "Starts in Milano. Ends in
+   Roma. Change", and the city rows run Milano, then the nearest-next cities, then Roma, with a **Start** tag on the first
+   row and an **End** tag on the last.
+7. She sets days per city and taps **Plan my days**. Day 1 is in Milano; the last day is in Roma.
+
+**B. She already has a plan and changes the start or end city**
+
+1. She saves the sheet with a new city. **Nothing in the plan changes.** Days, moves and fixed times stay.
+2. If the planned days no longer begin in the starting city or end in the ending city, a calm notice shows at the top of
+   **By day**: "Your days don't follow your starting and ending cities yet. Plan the days again to fix that. Fixed times stay on their days."
+   Buttons: **Plan days again** and **Not now**. (Rule: show it when the first planned day's city is not the start city,
+   or the last planned day's city is not the end city. If the plan already fits, no notice and nothing to do.)
+3. **Plan days again** opens the setup (existing `planAgain`) with the new order and her last days-per-city numbers kept. She
+   reads the order, changes numbers if she wants, then taps **Plan my days**. That second tap is the ask: nothing reshuffles
+   before it.
+4. **Not now** hides the notice until she opens the trip again. It comes back then; it is not a nag within one visit.
+5. Fixed-time stops never move (existing decision, 2026-12-05). If the new order would put another city on the date a stop
+   is fixed to, the setup says so before she plans (D6) and plans nothing until she chooses.
+
+**C. She clears it**
+
+She picks **Any** again and saves. The order goes back to the app's choice on the next plan. Nothing else changes, and the
+same notice rules apply (D2.B has nothing to say when the choice is Any).
+
+### D3. What the setup shows
+
+```
+Plan your days
+Tue, Mar 10 to Sun, Mar 19 · 10 days
+Starts in Milano. Ends in Roma.   [ Change ]
+
+How many days in each city?
+  Milano    Start   [ - ] 2 [ + ]    4 stops
+  Verona            [ - ] 1 [ + ]    5 stops
+  Firenze           [ - ] 3 [ + ]   12 stops
+  Roma      End     [ - ] 4 [ + ]   14 stops
+10 of 10 days used.
+```
+
+- The line above the steppers has four forms: "Starts in {city}." / "Ends in {city}." / both with two cities / "Starts and ends
+  in {city}." With neither set, and two or more cities: "The app picks the order." and a link **Set start and end** (this is how
+  she finds the feature without opening the sheet first). With one city or none, the line is left out.
+- **Start** and **End** are short text tags on the first and last row (round trip: one tag, "Start and end"). Text, not color or position
+  alone.
+- The tags and the line state the order; they don't make her reorder. Reordering the middle by hand is v2.
+
+### D4. A city that has no stops yet (Milano, nothing saved there)
+
+**v1: the selects list only cities the trip already has stops in.** Under them, one hint says what to do: "Only cities with a
+place are listed. Not there? Add a place in that city first, then come back."
+
+Why this is the simplest honest v1: the app groups stops by city name (`decisions.md`, 2026-12-04), so a "city" exists only
+because a stop is in it. A typed-in city would need the app to find it, spell it the way Google does (Milano or Milan),
+and decide how many days a city with no stops gets. Each of those is a real design. A hint costs one sentence and
+nothing breaks. It costs her one extra step (add her Milano hotel or the Duomo, 20 seconds), and that stop is useful anyway.
+
+What it looks like when she has nothing yet:
+
+| She has | Sheet shows |
+|---|---|
+| No stops | Both selects disabled, showing **Any**. Hint: "Add some places first. Then you can choose where your trip starts and ends." |
+| Stops in one city | Both selects enabled with that city and **Any**. Choosing the only city changes nothing in the order; harmless. |
+| Stops in 2 or more cities | As in D2. |
+
+**v2 (not now):** a last option in each select, **Another city...**, opens a city search (the same suggestions as the add
+form, limited to cities) and adds an empty city to the trip. Open decisions for that version: how many days an empty start
+city gets (an arrival day? zero?), how it shows in **By city** (a header with "No stops yet. Add a place."), and what happens
+to it if she never adds a stop. Other v2 ideas: use the **place to stay** (B4) as the start, an arrival airport, split a
+round trip's days between the first and the last day (D5), move cities up and down by hand.
+
+**If a saved start or end city loses its stops** (she removes the last Milano stop): her choice is kept, not cleared. The select
+keeps it as "Milano (no places now)" and the hint says why; the planner treats it like **Any** until a place comes back.
+Nothing she chose disappears without her seeing it (same spirit as "Saved lists are kept forever").
+
+### D5. Round trip (start and end are the same city)
+
+Allowed. Line: "Starts and ends in Milano." Status in the sheet: "Round trip: your trip starts and ends in Milano."
+
+- **v1 behavior (Vittorio confirms):** a city has one block of days. Milano's days come first, and the other cities are ordered
+  so the **last** one is the nearest to Milano, which makes the way back short. The ending is not a second block of days in
+  Milano. The setup says so plainly: "You fly out of Milano. Its days are at the start." The wording is `planRoundTrip` in the
+  strings file. The row tag reads **Start and end**.
+- **Why not split the days:** it needs two Milano blocks, two lines in the stepper list and a rule for how many nights go where.
+  Chiara should say whether travelers really want a last night near the airport; if yes, that is v2.
+- One-city trip with start = end: the line is left out (nothing to order).
+
+### D6. Fixed times and a conflicting order
+
+Fixed-time stops never move. After a change of order, **Plan days again** compares the new order with every fixed stop. If a
+fixed stop's date would fall in a different city's days, the setup shows a warning notice above **Plan my days** (icon plus
+words) naming the stop, its date and city:
+
+"Colosseum is fixed on Sat, Mar 14 in Roma, which no longer fits the order. Change the starting or ending city, or move the fixed time."
+
+**Plan my days** keeps its usual rule (enabled when the day counts add up); the planner keeps the fixed stop on its date and
+puts that city's days around it. Which of the two (keep the date and let the city order bend, or refuse) is Vittorio's rule
+to write; this design needs only that the app **names the conflict before planning** and never moves the stop. See D10.
+
+### D7. States and edge cases
+
+| State | What she sees |
+|---|---|
+| No stops | Selects disabled with the hint (D4). |
+| One city | Enabled, harmless. Setup shows no order line. |
+| Start and end both Any | The setup line says the app picks, with **Set start and end**. |
+| Start set, trip has no dates | Sheet and **By city** work. **By day** keeps its "Add dates" note. |
+| Saved start city has no stops now | Kept as "{city} (no places now)" with the hint; the planner ignores it for now (D4). |
+| City renamed or merged (all its stops moved) | Same as above. |
+| A plan already fits the new start and end | No notice. |
+| Language switched | Labels and hints change; city names are data and stay as they are. |
+| Offline | Everything works. No lookups here. |
+| Share link to a copy | Carries `startCity` and `endCity` with the trip. (Vittorio and Bruno, with open question 10 in B10.) |
+| Newer-version trip (read-only) | The sheet isn't available; the setup line is shown without **Change**. |
+
+### D8. Accessibility (WCAG 2.2 AA)
+
+- Two real `<label for>` and `<select>` pairs; the hint and round-trip line are tied with `aria-describedby`. "Any" is a real
+  option, so VoiceOver says "Starting city, Any, pop-up button".
+- The status line under the selects is `aria-live="polite"` and says the full result, not just the city.
+- Keyboard: Tab to each select, arrows to change, Enter or Esc as usual. **Change** and **Set start and end** are buttons styled as
+  links; they open the sheet and put focus on **Starting city**. When the sheet closes, focus returns to the control that opened it.
+- The city rows' **Start** / **End** tags are text; the rest of the row reads as before. 44px tall controls, stacked full width
+  so a 320px phone and 200% zoom never scroll sideways. Long city names wrap inside the select's closed state by truncation
+  only (a native select cannot wrap); the full name shows in the open list and the status line.
+- The notice in **By day** is `role="status"`, not an alert: it is information, not an error. Its focus order is before the
+  day picker so keyboard users meet it first.
+- Everything on the map is in the list; this part adds nothing to the map.
+
+### D9. Spanish
+
+Latin American, "tú", sentence case. "Start" and "end" follow the existing **Fecha de inicio / Fecha de fin**, so the sheet reads
+as one family: **Ciudad de inicio**, **Ciudad de fin**. **Any** is **Cualquiera** (works for both). "Round trip" is "ida y vuelta",
+which every traveler knows. All strings with plural or city forms are in `strings-phase1.md` section 15.
+
+### D10. Handoffs and open questions
+
+For Vittorio:
+- Fields and behavior: `startCity`, `endCity` on the trip; a value that matches no city group is ignored by the planner but
+  kept (D4). The **By city** order should follow the same start and end, so both views agree (recommended).
+- Notice rule (D2.B) uses the plan itself (first and last planned day's city), no extra saved field.
+- Round trip (D5) and the fixed-stop conflict (D6): the rules, and what **Planner.plan** reports for the setup to name.
+- Include both fields in the share link.
+
+For Chiara: does a round trip want a last night in the arrival city? Does "start city first, end city last, nearest-next in
+the middle" give sensible routes for Italy and for Japan (Tokyo in, Osaka out)? Should a start city with a long way to the next
+one suggest a travel day (B10 #2, not modelled yet)?
+
+For Sable: section 15 of `ui-phase1.md`; two small rules at most.
+
+For Tess: change start and end with and without a plan; round trip; a start city whose last stop is removed; a fixed stop in a
+city that would move; Spanish; 320px and 200% zoom; VoiceOver on the sheet and the notice.
 
 ---
 

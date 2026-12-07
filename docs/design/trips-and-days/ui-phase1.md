@@ -522,3 +522,101 @@ date/time/hotel input and link-button at least 44px high (the scan flags only Ph
 input); text contrast at least 4.5:1 by script (the stop number circle is darkened by the app's inset shadow, which the script
 can't see); reduced motion removes the day fade and hover transitions; `prefers-contrast: more`,
 `prefers-reduced-transparency`, no-`backdrop-filter` and forced colours give solid or system colours.
+
+## 15. Start and end city (Wren, 2026-12-07)
+
+Flow: `ux.md` Part D. Words: `strings-phase1.md` section 15. Reuse the sheet, `.sheet select`, `.muted`, `.notice`, `.btnSecondary`,
+`button.link`. Nothing here needs glass, a new icon or a new color.
+
+### 15.1 Edit trip sheet (`#tripDialog`): add after `#tripDates`, before `.sheetActions`
+
+Shown when editing an existing trip, hidden when creating one (as `#tripDates` is). It does not depend on dates.
+
+```html
+<div id="tripCities" class="tripCities" hidden>
+  <label for="tripStartCity">Starting city</label>
+  <select id="tripStartCity" aria-describedby="tripCitiesLive tripCitiesHint">
+    <option value="">Any</option>
+    <option value="Firenze">Firenze</option>
+    <option value="Milano" selected>Milano</option>
+    <option value="Roma">Roma</option>
+    <option value="Verona">Verona</option>
+  </select>
+  <label for="tripEndCity">Ending city</label>
+  <select id="tripEndCity" aria-describedby="tripCitiesLive tripCitiesHint">
+    <option value="">Any</option>
+    <!-- same options, Roma selected -->
+  </select>
+  <p id="tripCitiesLive" class="muted" aria-live="polite">Your trip starts in Milano and ends in Roma.</p>
+  <p id="tripCitiesHint" class="muted">Any means the app picks the order. Only cities with a place are listed. Not there? Add a place in that city first, then come back.</p>
+</div>
+```
+
+- Options: **Any** first, then the trip's cities in alphabetical order by display name (the same names as the group headers; sorted
+  with `localeCompare` in the app language). Alphabetical on purpose: the By city order changes when a start city is set, and a
+  select whose options jump around while she picks is confusing. `value` is the city key stored in `startCity` / `endCity`;
+  the visible text and the value both go through `esc()`.
+- Both selects use the same options. Same city in both is allowed (round trip).
+- Update `#tripCitiesLive` on every `change` (five texts: none, start only, end only, both, round trip). It is the only live region
+  here; leave it empty when both are Any and the sheet has just opened.
+- No stops: add `disabled` to both selects, replace the hint text with the "add places first" text, leave the live line empty.
+- A saved city with no stops now: add one extra option, `selected`, with the text "Milano (no places now)" and the same `value`;
+  the hint becomes the "{city} has no places now" text. Picking another value removes it.
+- Sheet fields are stacked full width at every size (not the two-column `.dateRow`): city names are longer than dates.
+  Spacing between the two pairs: the `.sheet select` margin already gives it. Add `#tripCities .muted { margin: 0 0 4px; font-size: .88rem; }`
+  and `#tripCities[hidden] { display: none; }` next to the `#tripDates` rules.
+- On **Save**: write both values, then set `#pageStatus` to the live line's text. No days change.
+
+### 15.2 "Plan your days" setup: the line and the tags
+
+Add between `#daySetupRange` and `#daySetupQ`. Leave the whole paragraph out with fewer than two cities.
+
+```html
+<p id="daySetupEnds" class="daySetupEnds muted">
+  <span id="daySetupEndsText">Starts in Milano. Ends in Roma.</span>
+  <button type="button" id="daySetupEndsBtn" class="link" aria-label="Change starting and ending city">Change</button>
+</p>
+<!-- Round trip only: -->
+<p id="daySetupRound" class="muted">Milano's days come first. The last city is the one closest to it.</p>
+<!-- Neither set: text "The app picks the order." and the button text "Set start and end" (aria-label stays the same) -->
+```
+
+The first and last `li.cityDay` get a tag inside `.cityName`, after the name:
+
+```html
+<span class="cityName"><span class="dot" style="background:#009246"></span>Milano <span class="cityTag">Start</span></span>
+```
+
+- `.cityTag`: small text (0.8rem), 1px border in `--line`, 6px radius, 2px 6px padding, no color meaning; wraps under the name at 320px.
+  A round trip uses one tag, "Start and end", on the first row only.
+- **Change** opens `#tripDialog` and focuses `#tripStartCity`; closing returns focus to this button (re-focus it if the setup was
+  re-rendered). The button is at least 44px high like other `button.link`s. In a read-only (newer version) trip, omit the button.
+- When a fixed-time stop conflicts (ux D6), add above `#planDaysBtn`: `<p class="notice warn" role="status"><span class="ico ico-warn"
+  aria-hidden="true"></span>Colosseum is fixed on Sat, Mar 14 in Roma, which no longer fits the order. Change the starting or ending city, or move the fixed time.</p>`
+  One paragraph per conflicting stop, at most 3, then "and 2 more" is not needed in v1.
+
+### 15.3 The "days don't follow the cities" notice (By day, with days planned)
+
+First child of `#dayArea`, before the day picker. Calm `.notice`, not `.warn`, no icon beyond the standard.
+
+```html
+<div id="dayStaleNote" class="notice" role="status">
+  <p>Your days don't follow your starting and ending cities yet. Plan the days again to fix that. Fixed times stay on their days.</p>
+  <div class="noticeActions">
+    <button type="button" id="dayStalePlan" class="btnSecondary">Plan days again</button>
+    <button type="button" id="dayStaleLater" class="link">Not now</button>
+  </div>
+</div>
+```
+
+- Show it when startCity is set and the first planned day's city is not it, or endCity is set and the last planned day's city is
+  not it. No extra saved field. `role="status"` on a block that is present on load is not announced until it changes; that is
+  right here, because she meets it by reading the page, and the Save already announced the new start and end.
+- **Plan days again** runs the existing action (opens the setup with the new order and her last days-per-city numbers).
+  **Not now** hides the block for this page visit only (in memory).
+- Reuse `.noticeActions` if the suggestion card has one; otherwise reuse `.suggActions` (13.1). Same button heights (44px).
+
+### 15.4 What I checked
+
+Not built yet, so not previewed. To check after the build: 320px and 200% zoom (stacked selects, tags wrap, no sideways scroll),
+dark mode, the sheet with a 20-city trip, a `select` with a very long city name, VoiceOver reading order in the sheet and the notice.

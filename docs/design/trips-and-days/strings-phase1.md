@@ -325,3 +325,41 @@ Transit leg (Rule F, button 3):
   parts of buttons (moved into the small text under the button), "Stay a night in {town}" (unchanged).
 - Spanish `suggFixedClosed` and `suggUnpinMove` use "hora fija" and "quitar la hora", the words the app already uses, and
   not "reservado".
+
+## 15. Start and end city (Wren, 2026-12-07)
+
+Design: `ux.md` Part D. Markup: `ui-phase1.md` section 15. `{city}`, `{start}`, `{end}` are the trip's city names as the app
+shows them (data, never translated). Reuse `tripSave`, `tripCancel`, `planAgain`, `suggNotNow`.
+
+| Key | English | Spanish | Where |
+|---|---|---|---|
+| `tripStartCityLabel` | Starting city | Ciudad de inicio | Label of the first select, Edit trip sheet |
+| `tripEndCityLabel` | Ending city | Ciudad de fin | Label of the second select |
+| `tripCityAny` | Any | Cualquiera | First option of both selects (value empty) |
+| `tripCityNoPlaces` (city) | {city} (no places now) | {city} (sin lugares por ahora) | Extra option when the saved city has no stops |
+| `tripCitiesHint` | Any means the app picks the order. Only cities with a place are listed. Not there? Add a place in that city first, then come back. | Cualquiera deja que la app elija el orden. Solo aparecen las ciudades con algún lugar. ¿No está? Primero añade un lugar en esa ciudad y vuelve. | Help text under the selects (`aria-describedby`) |
+| `tripCitiesNone` | Add some places first. Then you can choose where your trip starts and ends. | Primero añade algunos lugares. Después podrás elegir dónde empieza y termina tu viaje. | Help text instead of the hint when the trip has no stops (selects disabled) |
+| `tripCitiesGone` (city) | {city} has no places now, so the app ignores it for now. Add a place there to use it. | {city} no tiene lugares por ahora, así que la app la ignora. Añade un lugar allí para usarla. | Help text when a saved city has no stops |
+| `tripCitiesStart` (city) | Your trip starts in {city}. | Tu viaje empieza en {city}. | Live line and page status after Save |
+| `tripCitiesEnd` (city) | Your trip ends in {city}. | Tu viaje termina en {city}. | Same |
+| `tripCitiesBoth` (start, end) | Your trip starts in {start} and ends in {end}. | Tu viaje empieza en {start} y termina en {end}. | Same |
+| `tripCitiesRound` (city) | Round trip: your trip starts and ends in {city}. | Viaje de ida y vuelta: empieza y termina en {city}. | Same, start and end the same |
+| `tripCitiesAny` | The app picks the order of your cities. | La app elige el orden de tus ciudades. | Page status after both are set back to Any |
+| `planStartsIn` (city) | Starts in {city}. | Empieza en {city}. | Setup line, start only |
+| `planEndsIn` (city) | Ends in {city}. | Termina en {city}. | Setup line, end only (two sentences are joined with a space when both are set) |
+| `planStartsEndsIn` (city) | Starts and ends in {city}. | Empieza y termina en {city}. | Setup line, round trip |
+| `planAppPicks` | The app picks the order. | La app elige el orden. | Setup line, neither set |
+| `planEndsChange` | Change | Cambiar | Button after the line |
+| `planEndsSet` | Set start and end | Elegir inicio y fin | Button after the line when neither is set |
+| `planEndsLabel` | Change starting and ending city | Cambiar la ciudad de inicio y de fin | `aria-label` of both buttons |
+| `planRoundTrip` (city) | {city}'s days come first. The last city is the one closest to it. | Los días de {city} van primero. La última ciudad es la más cercana. | Setup note, round trip with two or more cities |
+| `cityTagStart` | Start | Inicio | Tag on the first city row |
+| `cityTagEnd` | End | Fin | Tag on the last city row |
+| `cityTagBoth` | Start and end | Inicio y fin | Tag on the first row, round trip |
+| `planStale` | Your days don't follow your starting and ending cities yet. Plan the days again to fix that. Fixed times stay on their days. | Tus días aún no siguen tus ciudades de inicio y de fin. Planifica los días de nuevo para arreglarlo. Las horas fijas se quedan en sus días. | Notice in By day |
+| `planFixedConflict` (name, date, city) | {name} is fixed on {date} in {city}, which no longer fits the order. Change the starting or ending city, or move the fixed time. | {name} tiene hora fija el {date} en {city}, y eso ya no encaja con el orden. Cambia la ciudad de inicio o de fin, o mueve la hora fija. | Warning above **Plan my days** |
+
+Notes:
+- "Ciudad de inicio / de fin" follow the existing **Fecha de inicio / Fecha de fin**.
+- Spanish `Cualquiera` is correct for a feminine noun ("ciudad") and reads fine in a select.
+- No plurals here: every sentence names one city. `{date}` comes from `Intl`, as elsewhere.
