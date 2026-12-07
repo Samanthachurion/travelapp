@@ -5,7 +5,8 @@ A simple trip planner for anywhere in the world, using Google Maps.
 1. Start typing a **place name** and pick a suggestion: the **address** fills in for you.
    (You can also type the address yourself.)
 2. The app finds it on the map, **groups stops by city**, and puts each city's stops in an
-   easy order (each next stop is the closest one left).
+   easy order (each next stop is the closest one left). One city under two names (Roma and Rome,
+   Bogotá and Bogota) is one group, shown and saved under the name most of its stops use.
 3. Click **Open in Google Maps** next to a city to get walking directions for that day.
 
 ## My trips
@@ -29,6 +30,13 @@ in the same colors as the map, how many stops and cities it has, and which citie
   with four or more trips the list groups into Upcoming, No dates and Past.
 - With dates and at least one stop, **By day** appears next to **By city**. The first time it asks how many days
   to spend in each city (pre-filled, with a count of days used), then **Plan my days** cuts each city's stops into walkable days.
+- **Starting and ending city.** **Edit trip** also has **Starting city** and **Ending city** (any city that has a place; **Any**
+  lets the app choose; the same city in both is a round trip). Tell it you start in Milano and **Plan my days** begins there, and
+  an ending city finishes the trip there. **By city** and the setup follow the same order, with **Start** and **End** tags, and
+  the setup line has a **Change** link. Saving this never moves days you already planned: if the plan no longer starts or ends
+  where you said, a note offers **Plan days again** (or **Not now**). If a stop with a fixed time would land in another city's
+  days, the setup names it before you plan, and the stop keeps its date. A city you chose that has no places now is kept and
+  marked "(no places now)". To use a city that isn't listed, add a place there first.
 - The day picker (previous, next, a list, **All days**, **Unplanned**) shows one day at a time with numbered stops,
   walking times ("about 15 min walk", with a flag when two stops are far apart), and **Open this day in Google Maps**
   (long days split into parts). The map shows only that day.

@@ -397,3 +397,47 @@ See `docs/personalization.md` for all of the user's preferences.
   users; "Move N stops to Unplanned" ranks a major sight (Uffizi) before a gelato shop: the rule should weigh how
   important a place is, not only how far it is (Chiara and Vittorio); planner guardrails if the planner is ever fed
   from outside the page; keep "Keep both" and transit choices apart from the 200 "Not now" entries.
+
+## 2026-12-07: One city, one name (Roma and Rome are one city)
+
+- **Decision (owner: "Roma and Rome are the same, same city different language"):** two city names are one city when
+  they are the same once case, accents and punctuation are ignored (Bogotá, Bogota), in the same country and within
+  50 km of each other, or when their stops' centres are **4 km** apart or less, in the same country (or a country is
+  unknown). The rule is `Planner.sameCityGroups` in `planner.js`. `organize()` (By city, trip cards), the setup, the
+  plan and suggestions all use it. There is no translation list.
+- **Why 4 km, not 15:** separate towns that matter sit 5 to 20 km apart (Firenze and Fiesole 5 km, Paris and
+  Neuilly 7 km, Sedico and Belluno 10 km, Pisa and Livorno 21 km), while two halves of one city's sights are 1 to 3 km
+  apart (Munich's Marienplatz half and its English Garden half: 3.2 km). Sedico and Belluno stay two cities but still
+  share days through the planner's 15 km area rule.
+- **Name shown:** the name most of the group's stops use; ties go to the name already in `trip.days` / `trip.stays`,
+  then the first added. Two different cities with one name (Paris in France and in Texas) stay apart. The later one
+  is shown as "Paris (US)" (its country) or "Paris (2)", which replaces the 2026-12-04 known limit.
+- **Saved data converges:** when a trip is opened (or changed in another tab), and after every added stop, the app
+  renames stops, `trip.days[].city` (and a day trip's `host`), `trip.stays[].city`, `startCity` and `endCity` to the
+  group's name in **one write** (`Store.saveStops(trip, stops, { days, stays, ... })`). Nothing is deleted, no day moves, the
+  format stays `v: 1`, and a renamed stop keeps its old name in `cityWas`. A read-only trip (newer code) is grouped
+  on screen but never written. Why rewrite rather than only group on screen: the planner, the hotel lookup and the
+  day headings all compare city names, and one name everywhere keeps them simple and correct.
+- **Known limits:** a lone stop far from a big city's other sights, saved under the other language (a "Munich"
+  stop at the Allianz Arena, 10 km out, in a München trip) stays a separate city. It still shares days through the
+  15 km area rule. Hill towns under 4 km from a city's sights would merge. If a merge is ever wrong, `cityWas` keeps
+  the old name. Hidden suggestion ids that named the old city reappear once.
+- Tests: `knowledge/software-architect/examples/06-same-city.mjs` (Node), `08-same-city-browser.mjs` (browser).
+
+## 2026-12-07: Start and end city: the plan runs from where the trip starts
+
+- **Decision (owner: "My trip is going to start in Milan, then it should plan my itinerary from there"):** a trip
+  may have `startCity` and `endCity` (optional, checked in `store.js`, `v: 1`). Each names one of the trip's city
+  groups by the same-city rule. A name with no stops now is kept but ignored (ux.md D4). The city order then starts at
+  the start group and ends at the end group. In between is the shortest straight-line path found by nearest-next
+  from either end, cleaned up with 2-opt (reverse any stretch that makes the path shorter). Without either city the
+  order is as before. `suggestDays`, `planDays`, suggestions and By city all follow it (`Planner.cityOrder`).
+- **Round trip (start = end), v1:** one block of the start city's days at the start, and the city nearest to it last.
+- **Fixed times:** a pinned stop (fixed time or "Keep on this day") never moves. If the order gives its date to
+  another city, the plan keeps it and lists it in `plan.orderConflicts` [{ stopId, date, city, dayCity, fixed }], so
+  the setup can name it before planning. The order does not bend around it in v1.
+- **Saved plan:** changing the cities never reshuffles days already planned. `Planner.orderStale(trip, stops)` says
+  when the plan no longer starts or ends there, for the "Plan days again" notice (ux.md D2.B).
+- Owner's Italy trip, Milano to Roma: Milano > Verona > Sedico + Belluno > Venezia (+ Padova) > Cinque Terre >
+  Firenze (+ Pisa) > Roma, 952 km in a straight line. Plain nearest-next doubled back (985 km). Test:
+  `knowledge/software-architect/examples/07-start-end.mjs`.

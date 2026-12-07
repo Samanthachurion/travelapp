@@ -25,6 +25,19 @@ function save(target = trip, list = stops) {
   return r;
 }
 
+// One name per city (Planner.unifyCities): "Rome" stops in a trip that says "Roma" become "Roma", with the plan's
+// days and hotels, in one write. In memory always; saved when the trip can be saved. true if anything changed.
+function unify(tr) {
+  const u = Planner.unifyCities(tr, tr.stops);
+  if (!u.changed) return false;
+  const patch = {};
+  for (const k of ["days", "stays", "startCity", "endCity"]) if (k in u) patch[k] = tr[k] = u[k];
+  tr.stops = u.stops;
+  if (tr === trip) stops = tr.stops;
+  if (!tr.readOnly) noteSave(Store.saveStops(tr, tr.stops, patch), tr);
+  return true;
+}
+
 // The key in config.js wins; otherwise the one typed into the app.
 // The site's own key (config.js) is never shown: visitors can't change it, so the key card stays hidden.
 const SITE_KEY = (window.GOOGLE_MAPS_API_KEY || "").trim();
@@ -104,19 +117,18 @@ function nearestOrder(items) {
   return out;
 }
 
-// Group stops by city, order the cities, then order the stops inside each city
-function organize(list = stops) {
-  const byCity = Object.create(null);
-  [...list].sort((a, b) => a.added - b.added).forEach((s) => (byCity[s.city] ||= []).push(s));
+// Group stops by city (one city under two names, Roma and Rome, is one group: Planner.sameCityGroups),
+// order the cities (from the trip's start city to its end city when it has them, as the plan does),
+// then order the stops inside each city
+function organize(list = stops, tr = trip) {
+  const own = tr && tr.stops === list ? tr : null;
+  const groups = Planner.sameCityGroups(list, own).map(({ city, stops, lat, lng }) => ({ city, stops, lat, lng }));
+  const route = own && (own.startCity || own.endCity) ? Planner.cityOrder(own, list) : [];
+  const order = route.some((g) => g.start || g.end) ? route.flatMap((g) => g.cities) : null;
+  const rank = (g) => (order.includes(g.city) ? order.indexOf(g.city) : Infinity);
+  const ordered = order ? [...groups].sort((a, b) => rank(a) - rank(b)) : nearestOrder(groups);
 
-  const groups = Object.entries(byCity).map(([city, list]) => ({
-    city,
-    stops: list,
-    lat: list.reduce((t, s) => t + s.lat, 0) / list.length,
-    lng: list.reduce((t, s) => t + s.lng, 0) / list.length,
-  }));
-
-  return nearestOrder(groups).map((g, i) => ({
+  return ordered.map((g, i) => ({
     ...g,
     color: COLORS[i % COLORS.length],
     stops: nearestOrder(g.stops),
@@ -431,18 +443,19 @@ $("add").addEventListener("submit", async (e) => {
     const stop = { id: Store.newId(), name, note, address, added: Date.now(), ...place };
     if (!addStopTo(target, stop)) return;          // the trip was deleted while we were looking
     if (trip?.id !== target) return;                // you moved to another trip; the stop was saved in the first one
+    const saved = stopById(stop.id) || stop;        // its city may be the trip's name for it (Roma, not Rome)
     render();
     $("add").reset();
     picked = null;
     $("name").focus();
     if (hasPlan()) {                                 // a plan exists: the new stop has no day yet
-      const text = t("addedUnplanned", { name, city: place.city });
+      const text = t("addedUnplanned", { name, city: saved.city });
       const dups = dupCountFor(stop.id);
       message(text + (dups ? " " + t("suggDupFound", { n: dups }) : ""), "ok");
       showToast(text, { label: t("stopMove"), act: () => openMove(stop.id), trip: target });
-    } else message(t("stopAdded", { name, city: place.city }), "ok");
+    } else message(t("stopAdded", { name, city: saved.city }), "ok");
     const m = markerById[stop.id];
-    if (m) openInfo(stop, m);
+    if (m) openInfo(saved, m);
   } catch {
     if (trip?.id === target) message(t("addressNotFound"), "err");
   } finally {
@@ -456,7 +469,7 @@ function addStopTo(id, stop) {
   const cur = trip?.id === id ? trip : Store.loadTrip(id);
   if (!cur || cur.readOnly) return false;
   cur.stops.push(stop);
-  save(cur, cur.stops);
+  if (!unify(cur)) save(cur, cur.stops);           // a "Rome" stop in a Roma trip is saved as Roma
   return true;
 }
 
@@ -658,7 +671,7 @@ document.addEventListener("click", (e) => {
 
 // ---- the list ----
 function cardHtml(tr, past = false) {
-  const groups = organize(tr.stops);
+  const groups = organize(tr.stops, tr);
   const names = groups.map((g) => g.city);
   const shown = names.slice(0, 3).join(", ");
   const label = tripLabel(tr);
@@ -752,7 +765,9 @@ function openTrip(id, focus) {
   if (!found) return showNotFound(focus);
   if (trip?.id !== found.id) resetPlanner();
   trip = found; stops = found.stops;
+  unify(trip);
   lastTripId = found.id;
+  staleLater = false;
   show("plannerView");
   setTripHeading();
   applyReadOnly();
@@ -823,9 +838,50 @@ function openTripDialog(mode, id) {
   $("tripStartInput").value = tr?.startDate || "";
   $("tripEndInput").value = tr?.endDate || "";
   dateError("");
+  fillCities(tr);
   dlg.showModal();
   $("tripNameInput").focus();
 }
+
+// ---- starting and ending city (ux.md Part D) ----
+// Both selects offer "Any" and the trip's own cities (the same groups as By city), A to Z. A saved city with no places now
+// stays as an extra "{city} (no places now)" option, so nothing she chose disappears. With no stops both are disabled.
+const citySel = () => [$("tripStartCity"), $("tripEndCity")];
+
+function fillCities(tr) {
+  const box = $("tripCities");
+  box.hidden = !tr || !!tr.readOnly;
+  if (box.hidden) return;
+  const cities = organize(tr.stops, tr).map((g) => g.city).filter((c) => c.length <= 120) // the longest name Store keeps
+    .sort((a, b) => a.localeCompare(b, LANG));
+  const any = `<option value="">${esc(t("tripCityAny"))}</option>`;
+  [["tripStartCity", tr.startCity], ["tripEndCity", tr.endCity]].forEach(([id, saved]) => {
+    const here = saved ? Planner.matchCity(tr, tr.stops, saved) : null;
+    const gone = saved && !here ? `<option value="${esc(saved)}" data-gone="1">${esc(t("tripCityNoPlaces", { city: saved }))}</option>` : "";
+    $(id).innerHTML = any + gone + cities.map((c) => `<option value="${esc(c)}">${esc(c)}</option>`).join("");
+    $(id).value = saved ? (here || saved) : "";
+    $(id).disabled = !cities.length;
+  });
+  $("tripCitiesLive").textContent = "";
+  citiesHint();
+}
+
+// The sentence for a choice (Save and the live line use the same words)
+function endsSentence(a, b) {
+  if (a && b) return a === b ? t("tripCitiesRound", { city: a }) : t("tripCitiesBoth", { start: a, end: b });
+  return a ? t("tripCitiesStart", { city: a }) : b ? t("tripCitiesEnd", { city: b }) : t("tripCitiesAny");
+}
+
+function citiesHint() {
+  const gone = citySel().map((el) => el.selectedOptions[0]).find((o) => o?.dataset.gone);
+  $("tripCitiesHint").textContent = $("tripStartCity").disabled ? t("tripCitiesNone") : gone ? t("tripCitiesGone", { city: gone.value }) : t("tripCitiesHint");
+}
+
+citySel().forEach((el) => el.addEventListener("change", () => {
+  el.querySelectorAll("option[data-gone]").forEach((o) => { if (!o.selected) o.remove(); });   // picking another city drops the stale option
+  $("tripCitiesLive").textContent = endsSentence($("tripStartCity").value, $("tripEndCity").value);
+  citiesHint();
+}));
 
 function dateError(text) {
   $("tripDateErr").textContent = text;
@@ -862,8 +918,10 @@ $("tripForm").addEventListener("submit", (e) => {
   if (start && end && end < start) return dateError(t("tripEndBeforeStart"));
   dateError("");
   const ch = reconcileDates(tr, start, end);
-  if (ch.fixed.length) return askFixed(ch.fixed, () => commitEdit(tr, name, start, end, ch));
-  commitEdit(tr, name, start, end, ch);
+  // Start and end city: written with the rest; left alone when the selects aren't there (no stops, read-only)
+  const ends = $("tripCities").hidden || $("tripStartCity").disabled ? null : { startCity: $("tripStartCity").value || null, endCity: $("tripEndCity").value || null };
+  if (ch.fixed.length) return askFixed(ch.fixed, () => commitEdit(tr, name, start, end, ch, ends));
+  commitEdit(tr, name, start, end, ch, ends);
 });
 
 // What new dates do to the saved plan: days outside them are dropped, their stops become unplanned.
@@ -899,8 +957,9 @@ function askFixed(list, proceed) {
 }
 $("fixedAlertCancel").addEventListener("click", () => { $("fixedAlert").close(); $("tripEndInput").focus(); });
 
-function commitEdit(tr, name, start, end, ch) {
-  const r = Store.updateTrip(tr, { name, startDate: start, endDate: end, days: ch.days.length ? ch.days : null });
+function commitEdit(tr, name, start, end, ch, ends) {
+  const same = !ends || ((tr.startCity || null) === ends.startCity && (tr.endCity || null) === ends.endCity);
+  const r = Store.updateTrip(tr, { name, startDate: start, endDate: end, days: ch.days.length ? ch.days : null, ...(same ? {} : ends) });
   if (!r.ok) return dialogError(t(r.reason === "newer" ? "tripNewer" : "tripSaveFailed"));
   const changed = ch.stops.some((s, i) => s !== tr.stops[i]);
   if (changed) { const r2 = Store.saveStops(tr, ch.stops); if (!r2.ok) return dialogError(t("tripSaveFailed")); }
@@ -916,11 +975,16 @@ function commitEdit(tr, name, start, end, ch) {
   if (ch.removed) parts.push(t("tripDaysRemoved", { n: ch.removed }));
   if (ch.unplanned) parts.push(t("tripStopsUnplanned", { n: ch.unplanned }));
   if (ch.fixed.length) parts.push(t("tripTimesCleared", { n: ch.fixed.length }));
+  if (!same) parts.push(endsSentence(ends.startCity, ends.endCity));
   announce(parts.length ? parts.join(" ") : t("tripRenamed", { name }));
 }
 
 $("tripCancel").addEventListener("click", () => dlg.close());
+let dlgOpener = null;   // id of the setup button that opened the sheet (it is redrawn by render, so focus goes to its replacement)
 dlg.addEventListener("close", () => {
+  const back = dlgOpener && $(dlgOpener);
+  dlgOpener = null;
+  if (back) return back.focus();
   // The card or button that opened the sheet may have been redrawn; put focus on its replacement
   if (dlgMode === "edit" && (!document.activeElement || document.activeElement === document.body)) {
     (current === "plannerView" ? $("editTripBtn") : $("tripsView").querySelector(`.tripEdit[data-trip="${CSS.escape(dlgId)}"]`))?.focus();
@@ -1007,6 +1071,7 @@ Store.onTripsChanged(({ id, deleted }) => {
     const fresh = Store.loadTrip(trip.id);
     if (!fresh) return showNotFound(false);         // deleted over there; this tab shows the can't-find state
     trip = fresh; stops = fresh.stops;
+    unify(trip);
     setTripHeading(); applyReadOnly(); render();
   }
   refreshNotice();
@@ -1405,13 +1470,18 @@ function currentCounts() {
 
 function renderSetup() {
   const dates = tripDateList(), total = dates.length;
-  const key = [trip.id, total, replanning, stops.map((s) => s.city).join("|")].join("~");
+  const key = [trip.id, total, replanning, trip.startCity || "", trip.endCity || "", stops.map((s) => s.city).join("|")].join("~");
   if (!setup || setup.key !== key) setup = { key, counts: currentCounts() };
   const counts = setup.counts, one = counts.length <= 1;
   if (one && counts[0]) counts[0].days = total;
   const colors = new Map(organize().map((g) => [g.city, g.color]));
+  const order = Planner.cityOrder(trip, stops), from = order.find((g) => g.start), to = order.find((g) => g.end);
+  const tagOf = (city) => {
+    const g = order.find((o) => o.city === city);
+    return !g || !(g.start || g.end) ? "" : ` <span class="cityTag">${esc(t(g.start && g.end ? "cityTagBoth" : g.start ? "cityTagStart" : "cityTagEnd"))}</span>`;
+  };
   const rows = counts.map((c) => `<li class="cityDay">
-      <span class="cityName"><span class="dot" style="background:${esc(colors.get(c.city) || COLORS[0])}"></span>${esc(Array.isArray(c.cities) && c.cities.length > 1 ? c.cities.join(" + ") : c.city)}</span>
+      <span class="cityName"><span class="dot" style="background:${esc(colors.get(c.city) || COLORS[0])}"></span><span class="cityLabel">${esc(Array.isArray(c.cities) && c.cities.length > 1 ? c.cities.join(" + ") : c.city)}${tagOf(c.city)}</span></span>
       <span class="stepper" role="group" aria-label="${esc(t("planDaysIn", { city: c.city }))}">
         <button type="button" class="stepBtn minus" data-city="${esc(c.city)}" aria-label="${esc(t("planFewer", { city: c.city }))}"></button>
         <output class="stepVal">${Number(c.days) || 0}</output>
@@ -1422,14 +1492,26 @@ function renderSetup() {
   $("daySetup").innerHTML = `
     <h3 id="daySetupTitle">${esc(t("planTitle"))}</h3>
     <p class="muted" id="daySetupRange">${esc(t("planRange", { range: rangeText(dates[0], dates[total - 1]), n: total }))}</p>
+    ${one ? "" : endsHtml(from, to)}
     ${one ? `<p class="daySetupQ" id="daySetupQ">${esc(t("planAllIn", { n: total, city: counts[0]?.city || "" }))}</p>`
       : `<p class="daySetupQ" id="daySetupQ">${esc(t("planHowMany"))}</p><ul class="cityDays" aria-labelledby="daySetupQ">${rows}</ul>`}
     <p id="daySetupCount" class="daySetupCount" role="status"${one ? " hidden" : ""}></p>
     <div id="daySetupOver"></div>
+    <div id="daySetupConflict"></div>
     <p id="daySetupFix" class="daySetupFix" hidden></p>
     <p id="daySetupKey" class="daySetupKey"${getKey() ? " hidden" : ""}><a href="#keyBox">${esc(t("planNeedKey"))}</a></p>
     <button type="button" id="planDaysBtn" class="btnPrimary" aria-describedby="daySetupFix" disabled>${esc(t("planButton"))}</button>`;
   updateSetup();
+}
+
+// "Starts in Milano. Ends in Roma. [Change]" and, for a round trip, how its days are laid out (ux.md D3, D5)
+function endsHtml(from, to) {
+  const a = from?.city, b = to?.city;
+  const line = a && b ? (a === b ? t("planStartsEndsIn", { city: a }) : `${t("planStartsIn", { city: a })} ${t("planEndsIn", { city: b })}`)
+    : a ? t("planStartsIn", { city: a }) : b ? t("planEndsIn", { city: b }) : t("planAppPicks");
+  const btn = trip.readOnly ? "" : ` <button type="button" id="daySetupEndsBtn" class="link" aria-label="${esc(t("planEndsLabel"))}">${esc(t(a || b ? "planEndsChange" : "planEndsSet"))}</button>`;
+  const round = a && a === b ? `<p id="daySetupRound" class="daySetupRound muted">${esc(t("planRoundTrip", { city: a }))}</p>` : "";
+  return `<p id="daySetupEnds" class="daySetupEnds muted"><span id="daySetupEndsText">${esc(line)}</span>${btn}</p>${round}`;
 }
 
 // Rewrites the numbers and the count line in place, so a focused stepper keeps focus
@@ -1445,13 +1527,21 @@ function updateSetup() {
   $("daySetupFix").hidden = ok;
   if (!ok) $("daySetupFix").textContent = total > used ? t("planAddDays", { n: total - used }) : t("planTakeDays", { n: used - total });
   $("planDaysBtn").disabled = !ok || !!trip.readOnly || !!hoursRun;
-  const over = ok ? overNotes(counts) : [];
-  $("daySetupOver").innerHTML = over.map((o) => overHtml(o)).join("");
+  const plan = ok ? previewPlan(counts) : null;          // a plan that is never saved
+  $("daySetupOver").innerHTML = (plan?.over || []).map((o) => overHtml(o)).join("");
+  const conflicts = conflictHtml(plan?.orderConflicts || []);
+  if ($("daySetupConflict").innerHTML !== conflicts) $("daySetupConflict").innerHTML = conflicts;   // untouched when same, so it isn't read out again
 }
 
-// Cities that were given fewer days than their stops need (planner's plan.over; may be missing in older planners)
-function overNotes(counts) {
-  try { return (Planner.planDays(trip, stops, counts.map((c) => ({ city: c.city, days: c.days }))).over) || []; } catch { return []; }
+// What Plan my days would do with these numbers (nothing is saved)
+function previewPlan(counts) {
+  try { return Planner.planDays(trip, stops, counts.map((c) => ({ city: c.city, days: c.days }))); } catch { return null; }
+}
+
+// A pinned stop the new city order would leave in another city's days is named before she plans (ux.md D6); at most 3
+function conflictHtml(list) {
+  return list.filter((c) => c.fixed && stopById(c.stopId)).slice(0, 3).map((c) =>
+    `<p class="notice warn" role="status"><span class="ico ico-warn" aria-hidden="true"></span><span>${esc(t("planFixedConflict", { name: stopById(c.stopId).name, date: dayShort(c.date), city: c.city }))}</span></p>`).join("");
 }
 const overHtml = (o) => `<p class="dayNote"><span class="ico ico-clock" aria-hidden="true"></span><span>${esc(t("planOver", { city: o.city, needed: o.needed, given: o.given }))}</span></p>`;
 
@@ -1466,6 +1556,7 @@ $("daySetup").addEventListener("click", (e) => {
     return;
   }
   if (e.target.closest("#planDaysBtn")) planFlow();
+  if (e.target.closest("#daySetupEndsBtn") && trip && !trip.readOnly) { openTripDialog("edit", trip.id); dlgOpener = "daySetupEndsBtn"; $("tripStartCity").focus(); }
   if (e.target.closest("#daySetupKey a")) $("keyBox").open = true;
 });
 
@@ -1655,6 +1746,7 @@ function dayStopHtml(s, num, color, dayList) {
 }
 
 function renderDays(groups) {
+  $("dayStaleNote").hidden = !staleShown();
   if (!hasPlan() || replanning) {
     $("daySetup").hidden = false; $("dayView").hidden = true;
     renderSetup();
@@ -1795,9 +1887,17 @@ $("dayBody").addEventListener("click", (e) => {
   else if (act === "must") toggleMust(b.dataset.id);
   else if (act === "walk") walkInstead(b.dataset.a, b.dataset.b);
   else if (act === "check") checkHours();
-  else if (act === "replan") { replanning = true; setup = null; render(); $("planDaysBtn")?.focus(); }
+  else if (act === "replan") startReplan();
   else if (act === "addstop") { $("add").scrollIntoView({ block: "center" }); $("name").focus(); }
 });
+
+function startReplan() { replanning = true; setup = null; render(); $("planDaysBtn")?.focus(); }
+
+// "Your days don't follow your starting and ending cities yet" (ux.md D2.B): only a notice; nothing reshuffles until Plan my days
+let staleLater = false;          // "Not now": hidden for this visit to the trip
+$("dayStalePlan").addEventListener("click", startReplan);
+$("dayStaleLater").addEventListener("click", () => { staleLater = true; $("dayStaleNote").hidden = true; $("daySelect").focus(); });
+const staleShown = () => !!trip && !trip.readOnly && !staleLater && !replanning && hasPlan() && Planner.orderStale(trip, stops);
 
 // Keep on Monday: back to the first day and never moved by a re-plan (keepDay)
 function keepOnDay(id, date) {

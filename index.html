@@ -145,6 +145,13 @@
         </div>
         <div id="groups"></div>
         <div id="dayArea" hidden>
+          <div id="dayStaleNote" class="notice" role="status" hidden>
+            <p data-i18n="planStale">Your days don't follow your starting and ending cities yet. Plan the days again to fix that. Fixed times stay on their days.</p>
+            <div class="noticeActions">
+              <button type="button" id="dayStalePlan" class="btnSecondary" data-i18n="planAgain">Plan days again</button>
+              <button type="button" id="dayStaleLater" class="link" data-i18n="suggNotNow">Not now</button>
+            </div>
+          </div>
           <section id="daySetup" class="daySetup" aria-labelledby="daySetupTitle" hidden></section>
           <section id="dayView" class="dayView" aria-labelledby="dayViewLabelId" hidden>
             <p id="dayViewLabelId" class="sr" data-i18n="dayViewLabel">Day plan</p>
@@ -230,6 +237,14 @@
         <p id="tripDateErr" class="fieldErr" role="alert" hidden></p>
         <p id="tripDatesHint" class="muted" data-i18n="tripDatesHint">Optional. Add dates to plan day by day.</p>
         <button type="button" id="tripClearDates" class="link" data-i18n="tripClearDates">Clear dates</button>
+      </div>
+      <div id="tripCities" class="tripCitiesBox" hidden>
+        <label for="tripStartCity" data-i18n="tripStartCityLabel">Starting city</label>
+        <select id="tripStartCity" aria-describedby="tripCitiesLive tripCitiesHint"></select>
+        <label for="tripEndCity" data-i18n="tripEndCityLabel">Ending city</label>
+        <select id="tripEndCity" aria-describedby="tripCitiesLive tripCitiesHint"></select>
+        <p id="tripCitiesLive" class="muted" aria-live="polite"></p>
+        <p id="tripCitiesHint" class="muted" data-i18n="tripCitiesHint">Any means the app picks the order. Only cities with a place are listed. Not there? Add a place in that city first, then come back.</p>
       </div>
       <div class="sheetActions">
         <button type="button" id="tripCancel" class="secondary" data-i18n="tripCancel">Cancel</button>

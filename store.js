@@ -9,11 +9,12 @@
 //   Store.listTrips()              -> [{ id, name, created, updated, stops, startDate, endDate }], newest first
 //   Store.loadTrip(id)             -> checked trip + readOnly, or null
 //   Store.createTrip(name)         -> { ok, reason?, trip }   (trip is returned even when it couldn't be saved)
-//   Store.saveStops(trip, stops)   -> { ok } | { ok:false, reason }
-//   Store.updateTrip(trip, patch)  -> { ok } | { ok:false, reason }   (only name, startDate, endDate, days, stays, dismissed;
-//                                     each checked: a bad value is ignored, null clears it)
+//   Store.saveStops(trip, stops, patch?) -> { ok } | { ok:false, reason }   (patch as updateTrip, in the same write:
+//                                     one city name per city renames stops, days and stays together)
+//   Store.updateTrip(trip, patch)  -> { ok } | { ok:false, reason }   (only name, startDate, endDate, days, stays, dismissed,
+//                                     startCity, endCity; each checked: a bad value is ignored, null clears it)
 // Stops may carry the Phase 1 fields day, time, keepDay, must, placeId, source, located, country, area, osmHours
-// (phase1-contract.md). Each is checked on load and save; a bad value drops that field, never the stop.
+// (phase1-contract.md), and cityWas (decisions.md 2026-12-07). Trips may carry startCity and endCity. Each is checked on load and save; a bad value drops that field, never the stop.
 //   Store.deleteTrip(id)           -> boolean
 //   Store.restoreTrip(trip)        -> { ok } | { ok:false, reason }
 //   Store.loadTripsNotice() / Store.saveTripsNotice(seen), Store.onTripsChanged(fn), Store.newId()
@@ -41,7 +42,7 @@ const Store = (() => {
 
   const VERSION = 1;                 // trip format version this code understands (data-model.md 4.3)
   const ID = /^[a-z0-9-]{1,40}$/;    // trip ids; also the key suffix and the ?trip= value
-  const PATCHABLE = ["name", "startDate", "endDate", "days", "stays", "dismissed"];
+  const PATCHABLE = ["name", "startDate", "endDate", "days", "stays", "dismissed", "startCity", "endCity"];
 
   // ---- small helpers ----
 
@@ -73,7 +74,8 @@ const Store = (() => {
   const str = (max) => (v) => typeof v === "string" && v.length > 0 && v.length <= max;
   // Optional stop fields: a value of the wrong shape is dropped, never the whole stop. (time needs day.)
   const STOP_FIELDS = { day: isDate, keepDay: (v) => v === true, placeId: str(1000), source: str(20),
-    located: Number.isFinite, must: (v) => v === true, country: (v) => typeof v === "string" && /^[A-Z]{2}$/.test(v), area: str(120), osmHours: str(255) };
+    located: Number.isFinite, must: (v) => v === true, country: (v) => typeof v === "string" && /^[A-Z]{2}$/.test(v), area: str(120), osmHours: str(255),
+    cityWas: str(120) };   // cityWas: the stop's city before one-city-one-name renamed it (Planner.unifyCities); never shown
 
   function cleanFields(s) {
     const out = { ...s };
@@ -106,10 +108,15 @@ const Store = (() => {
     .filter((x) => isStop({ ...x, name: typeof x?.name === "string" ? x.name : "" }))
     .map((x) => cleanFields({ ...x, name: name80(x.name), formatted: typeof x.formatted === "string" ? x.formatted : "" }));
 
+  // startCity, endCity: where the trip starts and ends, a city name (planner.js matches it to a group by the
+  // same-city rule; a name that matches no group is ignored there, not here).
+  const isCityName = str(120);
+
   // On read, a bad date or list is left out of the trip in memory (the stored text changes at the next save).
   function cleanTripFields(t) {
     const out = { ...t };
     for (const k of ["startDate", "endDate"]) if (k in out && !isDate(out[k])) delete out[k];
+    for (const k of ["startCity", "endCity"]) if (k in out && !isCityName(out[k])) delete out[k];
     for (const [k, clean] of [["days", cleanDays], ["stays", cleanStays], ["dismissed", cleanDismissed]]) if (k in out) out[k] = clean(out[k]);
     return out;
   }
@@ -163,15 +170,21 @@ const Store = (() => {
     return write(tripKey(trip.id), { ...base, ...patch, v: VERSION, updated: Date.now() });
   }
 
-  // saveStops(trip, stops) saves a trip's stops.
+  // saveStops(trip, stops, patch?) saves a trip's stops, and the trip fields in patch (as updateTrip) in the same write.
   // The optional fields are checked on the way in too, so a bad day or time never reaches storage.
-  function saveStops(trip, stops) {
-    return putTrip(trip, { stops: (Array.isArray(stops) ? stops : []).map((s) => (s && typeof s === "object" ? cleanFields(s) : s)) });
+  function saveStops(trip, stops, patch) {
+    return putTrip(trip, { ...cleanPatch(patch),
+      stops: (Array.isArray(stops) ? stops : []).map((s) => (s && typeof s === "object" ? cleanFields(s) : s)) });
   }
 
   // name is cut to 80. Dates: a valid "YYYY-MM-DD", or null / "" to clear; anything else is ignored.
   // days, stays and dismissed: a list (bad entries left out), or null to clear; anything else is ignored.
+  // startCity, endCity: a name up to 120 characters, or null / "" to clear; anything else is ignored.
   function updateTrip(trip, patch) {
+    return putTrip(trip, cleanPatch(patch));
+  }
+
+  function cleanPatch(patch) {
     const p = {};
     if (patch && typeof patch === "object") for (const k of PATCHABLE) if (k in patch) p[k] = patch[k];
     if ("name" in p) p.name = name80(String(p.name ?? ""));
@@ -179,12 +192,16 @@ const Store = (() => {
       if (p[k] === null || p[k] === "") p[k] = undefined;   // undefined is left out by JSON.stringify: cleared
       else if (!isDate(p[k])) delete p[k];
     }
+    for (const k of ["startCity", "endCity"]) if (k in p) {
+      if (p[k] === null || p[k] === "") p[k] = undefined;
+      else if (!isCityName(p[k])) delete p[k];
+    }
     for (const [k, clean] of [["days", cleanDays], ["stays", cleanStays], ["dismissed", cleanDismissed]]) if (k in p) {
       if (p[k] === null) p[k] = undefined;
       else if (Array.isArray(p[k])) p[k] = clean(p[k]);
       else delete p[k];
     }
-    return putTrip(trip, p);
+    return p;
   }
 
   // Deleting a missing trip counts as done. false only when storage is blocked (or the id is bad).

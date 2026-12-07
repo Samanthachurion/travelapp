@@ -252,7 +252,9 @@ ok(!/document\.|window\.|fetch\(|localStorage|XMLHttpRequest|Date\.now|Math\.ran
 
 // ---- snapshot: the Italy plan is byte for byte what planner.js gave before day marks were kept (2026-12-06) ----
 { const { createHash } = await import("node:crypto");
-  const h = (x) => createHash("sha256").update(JSON.stringify(x)).digest("hex").slice(0, 16);
+  // orderConflicts (start and end city, 2026-12-07) is a new, empty list here; the hash is of everything else.
+  const h = (x) => createHash("sha256").update(JSON.stringify((({ orderConflicts, ...r }) => r)(x))).digest("hex").slice(0, 16);
+  ok(JSON.stringify(plan.orderConflicts) === "[]", "the Italy plan has no order conflicts");
   const replan = Planner.planDays({ ...trip, days: plan.days }, Planner.applyPlan(italy, plan), sugg, hours);
   ok(h(plan) === "47a967886115b186" && h(replan) === "47a967886115b186", "snapshot: Italy plan and its re-plan are unchanged for a trip with no day marks"); }
 
