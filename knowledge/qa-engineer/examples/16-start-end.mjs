@@ -116,7 +116,7 @@ await P.click("#tripSubmit");
 await P.waitForSelector("#tripDialog", { state: "hidden" });
 const t1c = await stored(P, "t1");
 ok(t1c.startCity === "Verona" && JSON.stringify(t1c.days) === JSON.stringify(t1p.days), "5a start changed: the saved days are exactly as they were (no reshuffle)");
-ok(await P.isVisible("#dayStaleNote") && (await P.textContent("#dayStaleNote p")).startsWith("Your days don't follow your starting and ending cities yet."), "5b the calm notice shows");
+ok(await P.isVisible("#dayStaleNote") && (await P.textContent("#dayStaleNote p")).startsWith("Your days don't follow your city order yet."), "5b the calm notice shows");
 ok((await P.getAttribute("#dayStaleNote", "role")) === "status" && !(await P.locator("#dayStaleNote.warn").count()), "5c role=status, not a warning");
 ok(await P.evaluate(() => { const n = document.getElementById("dayStaleNote"), p = document.getElementById("dayPicker"); return !!(n.compareDocumentPosition(p) & Node.DOCUMENT_POSITION_FOLLOWING); }), "5d it comes before the day picker in the reading order");
 await P.click("#dayStaleLater");
@@ -222,7 +222,7 @@ ok((await ES.textContent("#daySetupEndsText")) === "Empieza en Milano. Termina e
 await open(ES, "t2");
 await ES.click("#editTripBtn"); await pick(ES, "Milano", "Roma"); await ES.click("#tripSubmit"); await ES.waitForSelector("#tripDialog", { state: "hidden" });
 await goDay(ES);
-ok((await ES.textContent("#dayStaleNote p")).startsWith("Tus días aún no siguen tus ciudades de inicio y de fin."), "9f Spanish stale notice");
+ok((await ES.textContent("#dayStaleNote p")).startsWith("Tus días aún no siguen el orden de tus ciudades."), "9f Spanish stale notice");
 await open(ES, "t3");
 await ES.click("#editTripBtn"); await pick(ES, "Milano", "Roma"); await ES.click("#tripSubmit"); await ES.waitForSelector("#tripDialog", { state: "hidden" });
 await goDay(ES); await ES.click("#dayStalePlan");

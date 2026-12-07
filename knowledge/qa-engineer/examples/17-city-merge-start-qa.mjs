@@ -334,7 +334,7 @@ console.log("   this trip names them:", MI, RO, VR);
   await P.click("#editTripBtn"); await pick(P, VR, RO); await saveSheet(P);
   const t3 = await stored(P, ID);
   ok(t3.startCity === VR && JSON.stringify(t3.days) === JSON.stringify(t2.days) && JSON.stringify(t3.stops.map((s) => s.day)) === JSON.stringify(t2.stops.map((s) => s.day)), "5l change the start to Verona after planning: every day and every stop's day exactly as before");
-  ok(await P.isVisible("#dayStaleNote") && (await P.textContent("#dayStaleNote p")).startsWith("Your days don't follow your starting and ending cities yet."), "5m the notice shows");
+  ok(await P.isVisible("#dayStaleNote") && (await P.textContent("#dayStaleNote p")).startsWith("Your days don't follow your city order yet."), "5m the notice shows");
   await P.click("#dayStaleLater");
   ok(await P.isHidden("#dayStaleNote") && JSON.stringify((await stored(P, ID)).days) === JSON.stringify(t2.days), "5n Not now hides it and changes nothing");
   await P.reload(); await P.waitForSelector("#plannerView:not([hidden])"); await goDay(P);
@@ -431,7 +431,7 @@ ok(new Set(hes.map(key)).size === hes.length && hes.length === 8, "6a one group 
   await saveSheet(P); await goDay(P);
   await P.evaluate(() => { trip.startCity = "Verona"; save(); render(); });
   const noteEs = await P.isVisible("#dayStaleNote") ? await P.textContent("#dayStaleNote p") : "";
-  ok(noteEs.startsWith("Tus días aún no siguen tus ciudades de inicio y de fin.") || (await P.evaluate(() => !Planner.orderStale(trip, stops))), "6d Spanish stale notice (when stale): " + noteEs.slice(0, 60));
+  ok(noteEs.startsWith("Tus días aún no siguen el orden de tus ciudades.") || (await P.evaluate(() => !Planner.orderStale(trip, stops))), "6d Spanish stale notice (when stale): " + noteEs.slice(0, 60));
   await P.click("#editTripBtn");
   const gone = await P.evaluate(() => { const o = document.createElement("option"); return typeof t === "function" ? t("tripCityNoPlaces", { city: "Pisa" }) : ""; });
   ok(gone === "Pisa (sin lugares por ahora)", "6e Spanish '(no places now)': " + gone);

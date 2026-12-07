@@ -100,6 +100,43 @@ const romeTrip = { id: "t1", startDate: "2027-03-08", endDate: "2027-03-10",
   ok(groups([stop("Old town", "Córdoba", 37.8790, -4.7794, { country: "ES" }), stop("Centro", "Cordoba", -31.4167, -64.1833, { country: "AR" })]).length === 2,
     "Córdoba (Spain) and Cordoba (Argentina): the same name in two countries stays two"); }
 
+// ---- Vatican City is part of Roma (RULES.enclaves; decisions.md 2026-12-07 "Vatican City is part of Roma") ----
+{ ok(Planner.RULES.enclaves.VA.in === "IT" && Planner.RULES.enclaves.VA.km === 8 && Object.keys(Planner.RULES.enclaves).join() === "VA",
+    "enclaves: only Vatican City (VA, inside Roma, 8 km); Monaco and San Marino are not in the table");
+  const va = () => [stop("Saint Peter's Basilica", "Vatican City", 41.9022, 12.4539, { country: "VA" }),
+    stop("Vatican Museums", "Vatican City", 41.9065, 12.4536, { country: "VA" }), stop("Sistine Chapel", "Città del Vaticano", 41.9029, 12.4545, { country: "VA" })];
+  const ro = () => [stop("Colosseum", "Roma", 41.8902, 12.4922, { country: "IT" }), stop("Pantheon", "Roma", 41.8986, 12.4769, { country: "IT" })];
+  const v = va(), r = ro();
+  const g = groups([...v, ...r]);
+  ok(g.length === 1 && g[0].city === "Roma" && g[0].country === "IT" && g[0].names.join() === "Vatican City,Città del Vaticano,Roma",
+    "3 Vatican stops (added first) and 2 Roma stops: one group, named Roma (the host city's name, though Vatican has more stops)");
+  const u = Planner.unifyCities({}, [...v, ...r]);
+  ok(u.changed && u.stops.every((s) => s.city === "Roma") && u.stops.slice(0, 3).map((s) => s.cityWas).join() === "Vatican City,Vatican City,Città del Vaticano" &&
+    u.stops.every((s, i) => s.country === [...v, ...r][i].country), "unify: the Vatican stops are saved as Roma, cityWas keeps their name, country VA kept");
+  ok(!Planner.unifyCities({}, u.stops).changed && names(u.stops) === "Roma", "…and stay Roma (a second run changes nothing)");
+  ok(Planner.suggestDays({}, [...v, ...r]).length === 1, "the planner makes one Roma row");
+  ok(names(va()) === "Vatican City", "a trip with only Vatican stops: Vatican City");
+  // Roma stops spread south and east (Termini, Colosseum, Caracalla, Via Appia): their centre is about 4.5 km from the
+  // Vatican's, over the 4 km two names normally get, under the Vatican's 8 km.
+  const south = [stop("Termini", "Roma", 41.9010, 12.5016, { country: "IT" }), stop("Colosseum", "Roma", 41.8902, 12.4922, { country: "IT" }),
+    stop("Baths of Caracalla", "Roma", 41.8794, 12.4925, { country: "IT" }), stop("Catacombs of San Callisto", "Roma", 41.8590, 12.5106, { country: "IT" })];
+  const gs = groups(south)[0], gv = groups(va())[0];
+  ok(km(gs, gv) > 4 && km(gs, gv) < 8 && names([...south, ...va()]) === "Roma", `Roma stops centred ${km(gs, gv).toFixed(1)} km away: still one Roma`);
+  ok(names([...ro(), stop("Leonardo da Vinci airport", "Fiumicino", 41.8003, 12.2389, { country: "IT" }), ...va()]) === "Roma | Fiumicino",
+    "Fiumicino (about 20 km out) stays its own town");
+  ok(names([...ro(), stop("St Peter's", "Roma", 41.9022, 12.4539, { country: "VA" })]) === "Roma", "a Vatican stop a geocoder called Roma (country VA): Roma");
+  ok(names([stop("Vatican", "Vatican City", 41.9022, 12.4539), ...ro()]) === "Roma",
+    "no country on the Vatican stop: the plain rule (centres 2.3 km apart) makes one group, Roma (most stops), as before");
+  // Monaco and San Marino are not inside one city: they stay their own.
+  const mc = [stop("Casino de Monte-Carlo", "Monaco", 43.7396, 7.4277, { country: "MC" }), stop("Prince's Palace", "Monaco", 43.7314, 7.4197, { country: "MC" })];
+  const fr = [stop("Beausoleil market", "Beausoleil", 43.7432, 7.4239, { country: "FR" })];
+  ok(names([...mc, ...fr]) === "Monaco | Beausoleil", "Monaco (MC) stays apart from Beausoleil (FR), 0.5 km across the border");
+  const sm = [stop("Guaita Tower", "San Marino", 43.9336, 12.4507, { country: "SM" }), stop("Palazzo Pubblico", "San Marino", 43.9363, 12.4466, { country: "SM" })];
+  ok(names([...sm, stop("Arch of Augustus", "Rimini", 44.0594, 12.5683, { country: "IT" })]) === "San Marino | Rimini", "San Marino stays apart from Rimini");
+  // A Roma trip with a plan and a start city: the Vatican name in them follows to Roma.
+  const t = Planner.unifyCities({ days: [{ date: "2027-03-08", city: "Vatican City" }], startCity: "Città del Vaticano" }, [...v, ...r]);
+  ok(t.days[0].city === "Roma" && t.startCity === "Roma", "a day and a start city named Vatican City / Città del Vaticano become Roma"); }
+
 // ---- empty and bad input ----
 ok(groups([]).length === 0 && groups(null).length === 0 && groups([{ city: "X" }, null, { city: 3, lat: 1, lng: 1 }]).length === 0, "no stops, or none usable: no groups");
 ok(!Planner.unifyCities(null, []).changed && !Planner.unifyCities({}, null).changed, "unify with nothing: no change");

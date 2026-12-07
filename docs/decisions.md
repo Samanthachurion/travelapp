@@ -441,3 +441,45 @@ See `docs/personalization.md` for all of the user's preferences.
 - Owner's Italy trip, Milano to Roma: Milano > Verona > Sedico + Belluno > Venezia (+ Padova) > Cinque Terre >
   Firenze (+ Pisa) > Roma, 952 km in a straight line. Plain nearest-next doubled back (985 km). Test:
   `knowledge/software-architect/examples/07-start-end.mjs`.
+
+## 2026-12-07: Vatican City is part of Roma
+
+- **Decision (owner):** places in Vatican City (country `VA`) join the Roma group and are shown and saved as Roma; a trip
+  with only Vatican places still says Vatican City. The rule is data, not an Italy case: `Planner.RULES.enclaves`
+  lists states that lie wholly inside one city, each with its host country and a distance, today only
+  `{ VA: { in: "IT", km: 8 } }`. An enclave's stops count as the host country's for the same-city rule and join a group
+  whose centre is within that distance (other names keep the 4 km rule). The group keeps the host city's name, even when
+  the Vatican stops are more. Monaco and San Marino are not inside one city, so they are not in the table and stay their
+  own cities (Monaco and Beausoleil, 0.5 km apart, stay two).
+- **Why a table, and why 8 km:** a country-to-country rule ("VA is IT") alone would still need the 4 km centre test, and a
+  Roma trip spread south and east (Termini, Colosseum, Caracalla, Via Appia) has its centre about 4.5 km from the
+  Vatican's. Roma's own limits run at least about 10 km out from the Vatican on every side (an estimate from the map,
+  not checked against official boundaries), so 8 km reaches only Roma; Fiumicino (about 20 km) stays its own town.
+- **Saved data:** as "One city, one name": stops, days, hotels, start and end city and `cityOrder` are renamed in one
+  write; a renamed stop keeps "Vatican City" in `cityWas`; its `country` stays `VA`. Format `v: 1`.
+- **Known limit:** a Vatican stop saved with no country is matched by the plain 4 km rule (as before), and if most of a
+  group's stops are such, the group may be named Vatican City.
+- Test: `knowledge/software-architect/examples/06-same-city.mjs`.
+
+## 2026-12-07: Cities in your own order, and a long-leg warning
+
+- **Decision (owner, from Chiara's review `start-end-review.md` §4 and Wren's `ux.md` Part E):** the city order is a draft
+  the traveler can change, and her order wins over the app's. It is saved as `trip.cityOrder`, the rows' main city names
+  (at most 60, each at most 120 characters, checked in `store.js`; absent = the app's order; format stays `v: 1`).
+  `Planner.cityOrder` follows it, and so do the setup, `planDays`, suggestions and By city: the start row first and the
+  end row last always (a round trip pins only the start); her rows in her order; a row she hasn't ordered (a city added
+  later) right after the row before it in the app's order. Names are matched to rows by any city in the row (as the
+  start city), so a row whose main city changes keeps its place; two saved names that become one row take the earlier
+  place; a name with no stops now is kept, so Undo of a delete puts the row back.
+- **One place for the rules:** `Planner.moveCity`, `setCityOrder` and `resetCityOrder` give the UI the order to save and
+  why a move is blocked, so `app.js` never repeats the pin and edge rules.
+- **Saved plan:** a new order never moves planned days. With `trip.cityOrder`, `Planner.orderStale` is also true when
+  the plan's rows come in another order (the "Plan days again" notice). Without one, only the start and end are checked,
+  as before: the app's own order shifts as places are added, and an old plan should not nag. So **Reset** (and clearing
+  a start city) does not raise the notice.
+- **Long legs:** `Planner.longLegs(trip, stops)` flags a move between consecutive rows over **250 km** in a straight line
+  ("far"), or over **120 km** into or out of a whole-day row (one day's worth of visits on its own, like Cinque Terre)
+  or a row with a day marked day trip or night away ("wholeDay"). The numbers live in `Planner.RULES`. Straight-line km
+  can't see which train lines exist (Chiara), so the warning informs and links out; it never reorders.
+  No penalty was added to the automatic order.
+- Test: `knowledge/software-architect/examples/09-city-order.mjs`.

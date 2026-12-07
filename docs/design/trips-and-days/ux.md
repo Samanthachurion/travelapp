@@ -6,7 +6,7 @@ By Wren. Date: 2026-12-05. Sources: `docs/ideas.md`, `docs/personalization.md`, 
 Who and when: Dani (or any traveler) has several trips: her own, a client visit, a team retreat. On the train or
 in a hotel lobby she wants the right trip in one tap. Everything below serves that.
 
-Part A is built (Phase 0). Part B is Phase 1, approved 2026-12-05; where it disagrees with `phase1-contract.md` or `docs/decisions.md`, those win. Part C (suggestions, 2026-12-06) follows Part B. Part D (start and end city, 2026-12-07) follows Part C. Every string is in `strings-phase1.md`.
+Part A is built (Phase 0). Part B is Phase 1, approved 2026-12-05; where it disagrees with `phase1-contract.md` or `docs/decisions.md`, those win. Part C (suggestions, 2026-12-06) follows Part B. Part D (start and end city, 2026-12-07) follows Part C. Part E (city order by hand and long-leg warning, 2026-12-07) follows Part D. Every string is in `strings-phase1.md`.
 
 ---
 
@@ -881,7 +881,7 @@ How many days in each city?
   she finds the feature without opening the sheet first). With one city or none, the line is left out.
 - **Start** and **End** are short text tags on the first and last row (round trip: one tag, "Start and end"). Text, not color or position
   alone.
-- The tags and the line state the order; they don't make her reorder. Reordering the middle by hand is v2.
+- The tags and the line state the order; they don't make her reorder. Reordering the middle by hand is Part E.
 
 ### D4. A city that has no stops yet (Milano, nothing saved there)
 
@@ -905,7 +905,7 @@ What it looks like when she has nothing yet:
 form, limited to cities) and adds an empty city to the trip. Open decisions for that version: how many days an empty start
 city gets (an arrival day? zero?), how it shows in **By city** (a header with "No stops yet. Add a place."), and what happens
 to it if she never adds a stop. Other v2 ideas: use the **place to stay** (B4) as the start, an arrival airport, split a
-round trip's days between the first and the last day (D5), move cities up and down by hand.
+round trip's days between the first and the last day (D5). (Moving cities up and down by hand is now Part E.)
 
 **If a saved start or end city loses its stops** (she removes the last Milano stop): her choice is kept, not cleared. The select
 keeps it as "Milano (no places now)" and the hint says why; the planner treats it like **Any** until a place comes back.
@@ -988,6 +988,212 @@ For Sable: section 15 of `ui-phase1.md`; two small rules at most.
 
 For Tess: change start and end with and without a plan; round trip; a start city whose last stop is removed; a fixed stop in a
 city that would move; Spanish; 320px and 200% zoom; VoiceOver on the sheet and the notice.
+
+---
+
+## Part E: City order by hand, and the long-leg warning
+
+By Wren, 2026-12-07. Owner's trip: Italy, 14 fixed days, starts in Milano, ends in Roma, family in Sedico/Belluno. Chiara's review
+(`start-end-review.md` section 4, points 1 and 2): the app's order comes from straight-line km and can't see which train lines exist,
+so **the order is a first draft the traveler can change, and a long-leg flag shows where the draft hurts**. Words: `strings-phase1.md`
+section 16. Planner needs: E8.
+
+Who and when: Dani sees the suggested order, notices "Venezia, then Cinque Terre" has a warning on it, and wants Firenze in between.
+She is on a sofa or a train with a few minutes. She wants to fix one thing with one or two taps and see it stay fixed.
+Promises: **a manual order always wins over the app's**, **nothing in her day plan moves until she taps Plan my days**, **the warning
+informs, never blocks**.
+
+### E1. Decisions
+
+| Question | Decision | Why |
+|---|---|---|
+| Where to reorder | **Move up / Move down buttons on each city's header in By city.** | One place, already where she reads the cities. Real buttons work with VoiceOver, keyboard, switch control and a thumb. |
+| Drag and drop | **Not in v1.** | Touch drag in plain JS fights page scrolling, needs long-press, auto-scroll and a keyboard twin anyway (the buttons). Two ways to do one thing doubles the testing. With 5 to 10 rows, buttons are fast enough. Revisit if real use says otherwise. |
+| What moves | **A row**, the planner's unit (cities that share days: Firenze + Pisa, Sedico + Belluno, the 15 km rule). | The days are per row, so the order must be too. |
+| Pins | **Starting city is always first, ending city always last** (Part D). Their rows have no arrows. | Her flights fix them. The order of the middle is what is open. |
+| Undo | Moves have none (move it back). **Reset** has an Undo line. | A move is its own undo; Reset throws away many moves. HIG Alerts: no alert for undoable actions. |
+| Compact "order" panel above the list | Rejected for v1. | A second list to keep in step. If tall rows make long scrolls annoying, it is the upgrade. |
+| Long-leg link | **Google Maps transit directions between the two rows' centres** (`travelmode=transit`, no key). | Fits the decision "link out to Google Maps", works worldwide, never driving. |
+
+### E2. Flows
+
+**A. First reorder (the owner's case).** Trip: Milano (start), Verona, Sedico + Belluno, Venezia, Cinque Terre, Firenze + Pisa, Roma (end).
+
+1. In **By city** a quiet line under the summary says "Cities are in the app's suggested order. Use the arrows to change it."
+   Between **Venezia** and **Cinque Terre** a note says "Long travel day, check train times" (E5).
+2. Milano and Roma show their tag (**Start**, **End**) and "Stays first. Change it in Edit trip." / "Stays last...". No arrows.
+3. She taps **Move Firenze and Pisa up, 6 of 7** (the arrow on Firenze's header). The row swaps with Cinque Terre. Focus stays on
+   that same arrow, now on its new spot, and the page scrolls so the header stays visible.
+4. The status says "Moved Firenze and Pisa up. Now in position 5 of 7." The quiet line becomes "Cities are in your order." with
+   **Reset to suggested order**. The Venezia and Cinque Terre note is gone; a check on the new neighbours may show another.
+5. Stop numbers and map colors follow the new order. The map and the list agree.
+
+**B. She already has a plan.** Same taps. Nothing in her days changes. The status adds one sentence the first time the plan falls
+behind: "Your days keep the old order until you plan them again." In **By day** the existing notice (Part D2.B) shows with
+**Plan days again** and **Not now**. It now covers any order change (its words change, see strings 16). **Plan days again** opens
+the setup with the new order and her days-per-city kept; **Plan my days** is the ask. Fixed-time stops never move, and a conflict is
+named in the setup as in D6.
+
+**C. She changes the start or end city after ordering by hand.** The new start goes first, the new end last. Every other row keeps
+its manual order. The old start becomes the first of the middle (its place, one step down); a city that was last and is no longer the
+end stays where it is, at the end of the middle. The sheet says, once, under the selects: "Your own city order is kept. The starting
+city goes first and the ending city last." Choosing **Any** unpins that end; rows keep their order.
+
+**D. Reset.** She taps **Reset to suggested order**. The app's nearest-next order (from the start to the end) comes back at once. The
+line below the summary says "Back to the suggested order." with **Undo** (8 s, pauses on hover and focus like the other Undo lines).
+Focus goes to the "suggested order" line. **Undo** brings her order back, and focus returns to **Reset to suggested order**.
+The day plan is not touched (same notice rule as B).
+
+**E. A new city appears later** (she adds a stop, or imports a list). The new row goes where the app's order puts it, and the rest
+of her order is kept: right after the row that comes before it in the app's order (at the start of the middle if none). The status adds
+"{city} was added to your city order." (or, for several, "3 new cities were added to your city order. Check it in By city."). The app
+saves the extended order right away, so the new row stays where it was put. With no manual order, nothing changes: the app orders
+everything as before.
+
+**F. A long leg.** She reads the note, taps **Check routes on Google Maps**, and a new tab opens with transit directions from the
+centre of the one row to the centre of the next. She picks times there. Nothing comes back into the app.
+
+### E3. Layout
+
+```
+By city (phone, 16 px side margins)
+Italy, March · 12 stops in 7 cities
+Cities are in your order.  [ Reset to suggested order ]     <- one line of text, then a 44 px button
+
+[●] Milano   Start
+    Stays first. Change it in Edit trip.
+    Open in Google Maps ↗
+ 1  ...stops...
+
+[●] Verona                      [ ↑ ] [ ↓ ]      <- two 44x44 icon buttons
+    Open in Google Maps ↗
+ 2  ...stops...
+
+[●] Firenze                     [ ↑ ] [ ↓ ]      <- one row = Firenze + Pisa
+    ...stops...
+[●] Pisa
+    Moves with Firenze
+ ...
+(train icon) Long travel day, check train times           <- between rows, after the last block of the row
+Cinque Terre to Roma · about 360 km in a straight line.
+[ Check routes on Google Maps ↗ ]
+
+[●] Roma   End
+    Stays last. Change it in Edit trip.
+```
+
+- The arrows sit on the header of a row's **first** city block (its main city). Other city blocks of the same row show "Moves with
+  Firenze" and no arrows, so she sees why Pisa won't go alone. Row blocks stay together in the list.
+- At 320 px: dot and name take the first line and wrap; the two arrows sit at the right (44 px, 8 px apart). The Google Maps link drops
+  to its own line (44 px high). At 200% zoom the arrows wrap under the name. Nothing scrolls sideways; names use `overflow-wrap: anywhere`.
+- The leg note is full width, between two rows' blocks, never inside one. It is content, not glass (Sable: solid surface, text plus a
+  train line icon, `aria-hidden`; not color alone).
+- **Show the controls only when they do something:** at least two rows she can move (not the start, not the end). Otherwise there are
+  no arrows, no "Stays first", no "Moves with" and no state line. (Three rows with a start and an end: nothing to move.)
+
+### E4. The rules
+
+1. **Pins.** The start row is first and the end row last, always. Their rows have no arrows, so "above the start" can't happen by
+   hand. The first movable row's up arrow stays visible but is marked unavailable (`aria-disabled`, dimmed). Pressing it says why
+   (strings 16: "Verona can't go above Milano. It's your starting city."). Same at the bottom for the end. With no start city, the first
+   row is just the first and the message is "Verona is already first."
+2. **Round trip** (start = end): only the start is pinned. The app's "last city is the closest to the start" is part of the draft and a
+   manual order wins over it, so the last row can be moved. The tag stays **Start and end**. The setup note `planRoundTrip` is
+   shown only without a manual order.
+3. **A move is one step:** swap with the neighbour row, skipping nothing (pins never sit between movable rows).
+4. **A manual order beats the app's**, including the start-to-end nearest-next work. Reset is the only way back, plus changing nothing.
+5. **Plan days never reorders by itself** while a manual order is set: it plans in her order.
+6. **Rows that merge or split.** A new stop can join two rows (15 km rule) or a satellite can change host. A merged row takes the
+   earlier of the two places. The order is matched by any city name in the row (as the start city is), so a renamed main city does not lose its place.
+7. **A city that loses its stops** drops out of the list, but its name stays in the saved order and takes its place back if a stop
+   returns. The next move or Reset rewrites the saved order.
+8. **No auto-clear.** If she moves things back to the app's order, it still counts as "your order" until she taps Reset.
+
+### E5. The long-leg warning
+
+**Rule** (Chiara; Vittorio holds the numbers in one place): between consecutive rows in the order, flag a straight-line leg over about
+250 km, or over about 120 km into or out of a whole-day group (coast or mountain). No wrap-around leg from the end back to the start.
+
+**What she sees** (text and icon, no color alone, no alert, no `role="alert"`):
+
+> **Long travel day, check train times**
+> Venezia to Cinque Terre · about 290 km in a straight line.
+> [ Check routes on Google Maps ↗ ]
+
+- The distance is rounded to the nearest 10 and says "in a straight line", because trains are longer and slower. We never claim a
+  time. The words say nothing about driving and the link never uses driving.
+- **Link:** `https://www.google.com/maps/dir/?api=1&travelmode=transit&origin=LAT,LNG&destination=LAT,LNG`, from row centre to row
+  centre (coordinates, so "Paris, Texas" can't be mistaken for Paris). Opens in a new tab, `rel="noopener"`. Her tab in Maps starts
+  at a point in the city; she can change it to a station there. Accessible name: "Check routes on Google Maps, Venezia to Cinque
+  Terre (opens in a new tab)", starting with the visible words.
+- **By city:** between the two rows, after the last city block of the first row.
+- **In the day plan (By day):** on the **first day in the next row** when the day before is in the previous row, as a note under the day
+  heading and tags (before suggestion cards). Same three lines. The app does not model a travel day (B10 #2); the note says which
+  day to read it on, and a travel day is hers to plan. If the plan is out of date (the notice shows), only legs that are still long
+  legs show; they correct themselves on **Plan my days**.
+- Both places say the same words, so a traveler who sees one knows the other.
+- She can't dismiss it: it is a fact about the route, not a suggestion. It disappears when the order no longer has the leg.
+
+### E6. States
+
+| State | What she sees |
+|---|---|
+| No stops | Nothing new. The empty text is unchanged. |
+| One city, or all cities in one row | No arrows, no state line, no legs. |
+| Two rows, no start or end | Arrows on both (the first can only go down, the second only up). |
+| Start and end set, three rows | Nothing to move: no arrows or notes. Legs still show. |
+| Many rows, no manual order | State line "...suggested order. Use the arrows to change it." No Reset. |
+| Many rows, manual order | "Cities are in your order." and **Reset to suggested order**. |
+| Row at the edge of the movable rows | Arrow dimmed (`aria-disabled`). Pressing says why in the status. |
+| Plan exists, order changed | Status sentence once, then the By day notice (E2.B). |
+| No plan yet | Setup rows follow the new order at once. Setup says "Cities are in your order." with **Change order** (goes to By city). |
+| Trip has no dates | Everything in By city works; the day-plan note is simply not there. |
+| Saving fails | The existing "Couldn't save" banner; the order on screen stays until reload. |
+| Read-only (newer-version) trip | No arrows or Reset. Legs still show. |
+| Offline | Everything works. The link needs a connection in its own tab. |
+| Language switched | Strings change; city names stay as data. |
+
+### E7. Accessibility (WCAG 2.2 AA)
+
+- **Buttons:** `<button type="button">` with line-icon arrows (`aria-hidden`) and `aria-label` "Move Verona up, 2 of 7" / "Move Verona
+  down, 2 of 7" (current position, rows not city blocks; a two-city row names both: "Move Firenze and Pisa up, 6 of 7"). The number
+  is read from the data, so it is right after every render. 44x44 px, 8 px apart, 3:1 icon and focus ring in light and dark.
+- **Unavailable arrows:** `aria-disabled="true"`, not `disabled`, so focus never drops. Pressing one changes nothing and says why in the status.
+- **Live region:** the page's existing `role="status"` (`#pageStatus`, polite, present before the text is set). One sentence per
+  action: "Moved Verona up. Now in position 1 of 7." plus the day-plan sentence when it applies. Not on the buttons.
+- **Focus after a move:** the list re-draws, so the app puts focus back on the **same button of the same row** (found by the row's
+  name), so repeating the key keeps moving it. It scrolls that header into view (`block: "nearest"`, no animation under reduced
+  motion). It never jumps to the top.
+- **Focus after Reset:** the suggested-order line (`tabindex="-1"`). After Undo: **Reset to suggested order**.
+- **Order in the page:** state line, then rows. The leg note is read between its two rows, as the sighted order shows it.
+- **Keyboard:** Tab reaches each arrow in list order; Enter or Space presses. No shortcuts, no focus trap.
+- **Not color alone:** tags are words; the leg note has text and an icon; the dot colors only repeat the city name.
+- **Everything on the map is in the list:** the order, the numbers and the legs are all text; the map adds nothing.
+- **Motion:** none required; no sliding rows. Under `prefers-reduced-motion`, no scroll animation.
+- **Tess:** VoiceOver (iPhone and Mac) on a move, an edge move, Reset and Undo; keyboard only; 320 px and 200% zoom; Spanish; dark mode.
+
+### E8. What the planner must provide (compared with Vittorio's proposal)
+
+I match the API. Changes and additions, so the UI never has to repeat a rule:
+
+| Item | Proposal | Wren: match, or change |
+|---|---|---|
+| `trip.cityOrder` | array of row names, at most 60, each at most 120 characters | Match. A row's name is its main city (`group.city`). The planner matches by any city in the row, the same way as `startCity`, so a renamed main city keeps its place. A bad entry is dropped, never a stop. Include in the share link. |
+| `Planner.cityOrder(trip, stops)` honours it | yes | Match, with the rules: start first, end last (round trip: only the start), the middle in her order, rows she hasn't ordered placed right after the row before them in the app's order. Return the same rows as today (`start`, `end`). Round trip with a manual order: leave `end` true on the start row; the UI treats the last row as movable. |
+| `Planner.longLegs(trip)` returns `[{from, to, km, reason}]` | yes | **Change:** same arguments as its neighbours, `(trip, stops)`, since `cityOrder` takes stops. **Add** `fromAt` and `toAt` as `{lat, lng}` (the row centres) for the link. `from` and `to` are row main-city names; `km` is the straight-line number (the UI rounds); `reason` is `"far"` or `"wholeDay"` (the UI shows one message for both, so it is for tests). Thresholds (250, 120) live in `RULES` with the others. |
+| `Planner.setCityOrder(trip, names)` | yes | Match, returning the patch to save, `{cityOrder}`, cleaned: matched to current rows, no repeats, pins enforced, new rows placed by the rule above, at most 60. |
+| `Planner.resetCityOrder(trip)` | yes | Match, returning `{cityOrder: null}`. The app keeps the old array for **Undo**. |
+| **Add** `Planner.moveCity(trip, stops, name, "up"\|"down")` | not in the proposal | Please add. It keeps the pin and edge rules in one tested place. Return `{names, position, count, blocked}`, where `blocked` is `null`, `"start"`, `"end"` or `"edge"` and names say which message the UI shows. Otherwise the same rules get written again in `app.js`. |
+| `orderStale(trip, stops)` | today it checks the first and last planned day only | **Change:** also true when the order in which rows first appear in `trip.days` differs from the order `cityOrder` returns (rows without days skipped). One check, one notice, for start, end and middle. |
+| Saved order after an add | not in the proposal | The app saves the extended order the moment a new row appears while `cityOrder` is set. The planner still copes with names it doesn't know. |
+
+`organize()` in `app.js` orders By city only when a start or end is set (`route.some(...)`). It must use `Planner.cityOrder` whenever
+the trip has a start, an end or a `cityOrder`, so the list, the setup and the map always agree.
+
+### E9. Not designed here
+
+Drag and drop; a compact order panel; "move to top / bottom"; a travel day as its own planned day; real train times; a long-leg line in
+the setup rows; per-leg "I know, hide this"; moving stops between cities; a minimum day count for a long leg.
 
 ---
 

@@ -12,9 +12,9 @@
 //   Store.saveStops(trip, stops, patch?) -> { ok } | { ok:false, reason }   (patch as updateTrip, in the same write:
 //                                     one city name per city renames stops, days and stays together)
 //   Store.updateTrip(trip, patch)  -> { ok } | { ok:false, reason }   (only name, startDate, endDate, days, stays, dismissed,
-//                                     startCity, endCity; each checked: a bad value is ignored, null clears it)
+//                                     startCity, endCity, cityOrder; each checked: a bad value is ignored, null clears it)
 // Stops may carry the Phase 1 fields day, time, keepDay, must, placeId, source, located, country, area, osmHours
-// (phase1-contract.md), and cityWas (decisions.md 2026-12-07). Trips may carry startCity and endCity. Each is checked on load and save; a bad value drops that field, never the stop.
+// (phase1-contract.md), and cityWas (decisions.md 2026-12-07). Trips may carry startCity, endCity and cityOrder. Each is checked on load and save; a bad value drops that field, never the stop.
 //   Store.deleteTrip(id)           -> boolean
 //   Store.restoreTrip(trip)        -> { ok } | { ok:false, reason }
 //   Store.loadTripsNotice() / Store.saveTripsNotice(seen), Store.onTripsChanged(fn), Store.newId()
@@ -42,7 +42,7 @@ const Store = (() => {
 
   const VERSION = 1;                 // trip format version this code understands (data-model.md 4.3)
   const ID = /^[a-z0-9-]{1,40}$/;    // trip ids; also the key suffix and the ?trip= value
-  const PATCHABLE = ["name", "startDate", "endDate", "days", "stays", "dismissed", "startCity", "endCity"];
+  const PATCHABLE = ["name", "startDate", "endDate", "days", "stays", "dismissed", "startCity", "endCity", "cityOrder"];
 
   // ---- small helpers ----
 
@@ -111,12 +111,16 @@ const Store = (() => {
   // startCity, endCity: where the trip starts and ends, a city name (planner.js matches it to a group by the
   // same-city rule; a name that matches no group is ignored there, not here).
   const isCityName = str(120);
+  // cityOrder: the traveler's own order of the planner's rows, row names (planner.js). Bad names left out, each name
+  // once, at most 60; an empty list is no list (the automatic order).
+  const cleanCityOrder = (list) => [...new Set((Array.isArray(list) ? list : []).filter(isCityName))].slice(0, 60);
 
   // On read, a bad date or list is left out of the trip in memory (the stored text changes at the next save).
   function cleanTripFields(t) {
     const out = { ...t };
     for (const k of ["startDate", "endDate"]) if (k in out && !isDate(out[k])) delete out[k];
     for (const k of ["startCity", "endCity"]) if (k in out && !isCityName(out[k])) delete out[k];
+    if ("cityOrder" in out) { out.cityOrder = cleanCityOrder(out.cityOrder); if (!out.cityOrder.length) delete out.cityOrder; }
     for (const [k, clean] of [["days", cleanDays], ["stays", cleanStays], ["dismissed", cleanDismissed]]) if (k in out) out[k] = clean(out[k]);
     return out;
   }
@@ -180,6 +184,7 @@ const Store = (() => {
   // name is cut to 80. Dates: a valid "YYYY-MM-DD", or null / "" to clear; anything else is ignored.
   // days, stays and dismissed: a list (bad entries left out), or null to clear; anything else is ignored.
   // startCity, endCity: a name up to 120 characters, or null / "" to clear; anything else is ignored.
+  // cityOrder: a list of names (bad ones left out, each once, at most 60), or null (or a list with none left) to clear.
   function updateTrip(trip, patch) {
     return putTrip(trip, cleanPatch(patch));
   }
@@ -200,6 +205,11 @@ const Store = (() => {
       if (p[k] === null) p[k] = undefined;
       else if (Array.isArray(p[k])) p[k] = clean(p[k]);
       else delete p[k];
+    }
+    if ("cityOrder" in p) {
+      if (p.cityOrder === null) p.cityOrder = undefined;
+      else if (Array.isArray(p.cityOrder)) { const list = cleanCityOrder(p.cityOrder); p.cityOrder = list.length ? list : undefined; }
+      else delete p.cityOrder;
     }
     return p;
   }

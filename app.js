@@ -31,7 +31,7 @@ function unify(tr) {
   const u = Planner.unifyCities(tr, tr.stops);
   if (!u.changed) return false;
   const patch = {};
-  for (const k of ["days", "stays", "startCity", "endCity"]) if (k in u) patch[k] = tr[k] = u[k];
+  for (const k of ["days", "stays", "startCity", "endCity", "cityOrder"]) if (k in u) patch[k] = tr[k] = u[k];
   tr.stops = u.stops;
   if (tr === trip) stops = tr.stops;
   if (!tr.readOnly) noteSave(Store.saveStops(tr, tr.stops, patch), tr);
@@ -118,13 +118,13 @@ function nearestOrder(items) {
 }
 
 // Group stops by city (one city under two names, Roma and Rome, is one group: Planner.sameCityGroups),
-// order the cities (from the trip's start city to its end city when it has them, as the plan does),
+// order the cities (her own order when she made one, else from the trip's start city to its end city, as the plan does),
 // then order the stops inside each city
 function organize(list = stops, tr = trip) {
   const own = tr && tr.stops === list ? tr : null;
   const groups = Planner.sameCityGroups(list, own).map(({ city, stops, lat, lng }) => ({ city, stops, lat, lng }));
-  const route = own && (own.startCity || own.endCity) ? Planner.cityOrder(own, list) : [];
-  const order = route.some((g) => g.start || g.end) ? route.flatMap((g) => g.cities) : null;
+  const route = own && (own.startCity || own.endCity || hasOrder(own)) ? Planner.cityOrder(own, list) : [];
+  const order = route.some((g) => g.start || g.end) || (own && hasOrder(own)) ? route.flatMap((g) => g.cities) : null;
   const rank = (g) => (order.includes(g.city) ? order.indexOf(g.city) : Infinity);
   const ordered = order ? [...groups].sort((a, b) => rank(a) - rank(b)) : nearestOrder(groups);
 
@@ -162,7 +162,7 @@ function render() {
   drawMap(groups);
 }
 
-// By city: today's list
+// By city: today's list. With two or more rows she can move, each row's first city header has up and down arrows (ux.md E3).
 function renderCity(groups) {
   const box = $("groups");
   if (!stops.length) {
@@ -171,12 +171,22 @@ function renderCity(groups) {
     let n = 0;
     suggCompute("city");
     const top = suggSummaryHtml() + suggMoreHtml() + (undoReady() ? `<div class="dayTools">${undoLastHtml()}</div>` : "");
-    box.innerHTML = top + groups.map((g) => `
+    const o = orderInfo(), legs = Planner.longLegs(trip, stops), seen = new Set();
+    box.innerHTML = orderLineHtml(o) + top + groups.map((g, gi) => {
+      const row = o.rows.find((r) => r.cities.includes(g.city)), first = !!row && !seen.has(row);
+      if (row) seen.add(row);
+      const nextRow = groups[gi + 1] && o.rows.find((r) => r.cities.includes(groups[gi + 1].city));
+      const leg = row && nextRow && nextRow !== row ? legs.find((l) => l.from === row.city && l.to === nextRow.city) : null;
+      const tag = o.on && row && (row.start || row.end) && first
+        ? `<span class="cityTag">${esc(t(row.start && row.end ? "cityTagBoth" : row.start ? "cityTagStart" : "cityTagEnd"))}</span>` : "";
+      return `
       <div class="group">
-        <div class="groupHead">
-          <div class="cityName" data-city="${esc(g.city)}" tabindex="-1"><span class="dot" style="background:${g.color}"></span>${esc(g.city)}</div>
+        <div class="groupHead${o.on ? " ordered" : ""}">
+          <div class="cityHead"><div class="cityName" data-city="${esc(g.city)}" tabindex="-1"><span class="dot" style="background:${g.color}"></span>${esc(g.city)}</div>${tag}</div>
+          ${o.on && first && !row.start && !row.end ? orderBtnsHtml(o, row) : ""}
           <a class="go" href="${directionsLink(g.stops)}" target="_blank" rel="noopener">${esc(t("openInGoogleMaps"))}</a>
         </div>
+        ${o.on && row ? orderNoteHtml(row, first) : ""}
         <ol class="stops">
           ${g.stops.map((s, i) => {
             n++;
@@ -194,9 +204,160 @@ function renderCity(groups) {
             </li>`;
           }).join("")}
         </ol>
-      </div>`).join("");
+      </div>${leg ? legHtml(leg) : ""}`;
+    }).join("");
   }
 }
+
+// ---------- City order by hand, and the long-leg note (ux.md Part E) ----------
+// A row is the planner's unit: cities that share days (Firenze + Pisa). Her order is trip.cityOrder, the main city of each row.
+const hasOrder = (tr) => !!tr && Array.isArray(tr.cityOrder) && tr.cityOrder.length > 0;
+let orderUndo = null, orderTimer = 0, legsNow = [];    // orderUndo: { tripId, old } for the 8 s Undo after Reset
+
+// The rows, and whether she can move any: two or more rows that are not the start or the end. Otherwise no controls.
+function orderInfo() {
+  const rows = Planner.cityOrder(trip, stops), movable = rows.filter((r) => !r.start && !r.end).length;
+  return { rows, movable, on: !trip.readOnly && movable >= 2 };
+}
+const orderUndoLive = () => (orderUndo && trip && orderUndo.tripId === trip.id && !hasOrder(trip) ? orderUndo : null);
+
+// One status line for screen readers (#pageStatus). The same sentence twice in a row still gets read out.
+function say(text) {
+  const el = $("pageStatus");
+  el.textContent = el.textContent === text ? text + "\u00a0" : text;
+}
+
+function orderLineHtml(o) {
+  if (!o.on) return "";
+  const line = (key) => `<p id="orderState" class="orderState" tabindex="-1">${esc(t(key))}</p>`;
+  const body = orderUndoLive() ? line("orderResetDone") + `<button type="button" id="orderUndoBtn" class="link">${esc(t("tripUndo"))}</button>`
+    : hasOrder(trip) ? line("orderStateYours") + `<button type="button" id="orderResetBtn" class="btnSecondary">${esc(t("orderReset"))}</button>`
+    : line("orderStateSuggested");
+  return `<div class="orderBar">${body}</div>`;
+}
+
+// Up and down on the header of a row's first city. An arrow that can't move stays focusable (aria-disabled) and says why when pressed.
+function orderBtnsHtml(o, row) {
+  const i = o.rows.indexOf(row), n = o.rows.length, names = listOf(row.cities);
+  const off = { up: i === 0 || o.rows[i - 1].start, down: i === n - 1 || o.rows[i + 1].end };
+  const btn = (dir) => `<button type="button" class="orderBtn ${dir}" data-city="${esc(row.city)}" data-dir="${dir}"${off[dir] ? ' aria-disabled="true"' : ""} aria-label="${esc(t(dir === "up" ? "orderMoveUp" : "orderMoveDown", { names, i: i + 1, n }))}"></button>`;
+  return `<div class="orderBtns">${btn("up")}${btn("down")}</div>`;
+}
+
+function orderNoteHtml(row, first) {
+  const text = !first ? t("orderWith", { main: row.city }) : row.start ? t("orderPinFirst") : row.end ? t("orderPinLast") : "";
+  return text ? `<p class="orderNote">${esc(text)}</p>` : "";
+}
+
+// The long travel day note: text and a train icon (not colour alone). Link: transit directions between the two row centres, never driving.
+function legHtml(l) {
+  const km = new Intl.NumberFormat(LANG).format(Math.round(l.km / 10) * 10);
+  const href = `https://www.google.com/maps/dir/?api=1&travelmode=transit&origin=${l.fromAt.lat},${l.fromAt.lng}&destination=${l.toAt.lat},${l.toAt.lng}`;
+  return `<div class="legNote"><span class="ico ico-train" aria-hidden="true"></span><div class="legText">
+    <p class="legTitle">${esc(t("legLongTitle"))}</p>
+    <p class="legDetail">${esc(t("legLongDetail", { from: l.from, to: l.to, km }))}</p>
+    <a class="legLink" href="${esc(href)}" target="_blank" rel="noopener" aria-label="${esc(t("legLongLinkNamed", { from: l.from, to: l.to }))}">${esc(t("legLongLink"))} <span aria-hidden="true">↗</span></a>
+  </div></div>`;
+}
+
+// The plan is behind her order (the By day notice shows). The sentence is added only the first time it falls behind.
+const planBehind = () => hasPlan() && Planner.orderStale(trip, stops);
+function keptSentence(before) {
+  if (before || !planBehind()) return "";
+  staleLater = false;
+  return " " + t("orderPlanKept");
+}
+
+function saveOrder(names) {
+  noteSave(Store.updateTrip(trip, { cityOrder: names }), trip);
+  if (names) trip.cityOrder = names; else delete trip.cityOrder;
+}
+
+function blockedText(name, dir, blocked) {
+  const rows = Planner.cityOrder(trip, stops), row = rows.find((r) => r.cities.includes(name)), city = row?.city ?? name;
+  const pin = rows.find((r) => (blocked === "start" ? r.start : r.end));
+  if (blocked === "start" && pin) return t("orderCantUpStart", { city, pin: pin.city });
+  if (blocked === "end" && pin) return t("orderCantDownEnd", { city, pin: pin.city });
+  return t(dir === "up" ? "orderFirst" : "orderLast", { city });
+}
+
+function moveRow(btn) {
+  if (!trip || trip.readOnly) return;
+  const name = btn.dataset.city, dir = btn.dataset.dir;
+  const names = listOf((Planner.cityOrder(trip, stops).find((r) => r.cities.includes(name)) || { cities: [name] }).cities);
+  const r = Planner.moveCity(trip, stops, name, dir);
+  if (r.blocked || !r.names) return say(blockedText(name, dir, r.blocked));
+  const before = planBehind();
+  clearTimeout(orderTimer); orderUndo = null;
+  saveOrder(r.names);
+  render();
+  const again = [...$("groups").querySelectorAll(".orderBtn")].find((b) => b.dataset.city === name && b.dataset.dir === dir);
+  if (again) { again.focus({ preventScroll: true }); again.closest(".groupHead").scrollIntoView({ block: "nearest" }); }
+  else $("orderState")?.focus();
+  say(t(dir === "up" ? "orderMovedUp" : "orderMovedDown", { names, i: r.position, n: r.count }) + keptSentence(before));
+}
+
+function resetOrder() {
+  if (!trip || trip.readOnly || !hasOrder(trip)) return;
+  const old = trip.cityOrder.slice(), before = planBehind();
+  saveOrder(null);
+  orderUndo = { tripId: trip.id, old };
+  render();
+  startOrderTimer();
+  $("orderState")?.focus();
+  say(t("orderResetDone") + keptSentence(before));
+}
+
+function undoReset() {
+  const u = orderUndoLive();
+  if (!u) return;
+  const before = planBehind();
+  clearTimeout(orderTimer); orderUndo = null;
+  saveOrder(u.old);
+  render();
+  ($("orderResetBtn") || $("orderState"))?.focus();
+  say(t("orderResetUndone") + keptSentence(before));
+}
+
+// The Undo line lasts 8 s and waits while the pointer or focus is on it, as the other Undo lines do
+function startOrderTimer() {
+  clearTimeout(orderTimer);
+  orderTimer = setTimeout(() => {
+    orderUndo = null;
+    const bar = $("groups").querySelector(".orderBar");
+    if (!bar || !trip) return;
+    const had = bar.contains(document.activeElement);
+    bar.outerHTML = orderLineHtml(orderInfo());
+    if (had) $("orderState")?.focus();
+  }, 8000);
+}
+const inOrderBar = (el) => !!el?.closest?.(".orderBar");
+$("groups").addEventListener("mouseover", (e) => { if (orderUndoLive() && inOrderBar(e.target)) clearTimeout(orderTimer); });
+$("groups").addEventListener("focusin", (e) => { if (orderUndoLive() && inOrderBar(e.target)) clearTimeout(orderTimer); });
+const leaveBar = (e) => { if (orderUndoLive() && inOrderBar(e.target) && !inOrderBar(e.relatedTarget)) startOrderTimer(); };
+$("groups").addEventListener("mouseout", (e) => { if (!inOrderBar(document.activeElement)) leaveBar(e); });
+$("groups").addEventListener("focusout", leaveBar);
+
+$("groups").addEventListener("click", (e) => {
+  const b = e.target.closest("button");
+  if (!b || !trip) return;
+  if (b.classList.contains("orderBtn")) moveRow(b);
+  else if (b.id === "orderResetBtn") resetOrder();
+  else if (b.id === "orderUndoBtn") undoReset();
+});
+
+// A stop in a new city while she has her own order: the new row goes where the rule puts it and is saved at once (ux.md E2.E).
+// before: every city name the trip had. Returns the main cities of the new rows.
+function extendOrder(cur, before) {
+  const fresh = Planner.cityOrder(cur, cur.stops).filter((r) => !r.cities.some((c) => before.has(c))).map((r) => r.city);
+  if (fresh.length) {
+    const names = Planner.setCityOrder(cur, cur.stops, cur.cityOrder).cityOrder;
+    noteSave(Store.updateTrip(cur, { cityOrder: names }), cur);
+    if (names) cur.cityOrder = names; else delete cur.cityOrder;
+  }
+  return fresh;
+}
+const orderNewText = (fresh) => (fresh.length === 1 ? t("orderNewOne", { city: fresh[0] }) : fresh.length > 1 ? t("orderNewMany", { n: fresh.length }) : "");
 
 // ---------- Drawing the map ----------
 // restart: number each group from 1 (a day). hotels: stays drawn as a house instead of a number.
@@ -441,19 +602,21 @@ $("add").addEventListener("submit", async (e) => {
   try {
     const place = picked && address === picked.formatted ? picked : await geocode(address);
     const stop = { id: Store.newId(), name, note, address, added: Date.now(), ...place };
-    if (!addStopTo(target, stop)) return;          // the trip was deleted while we were looking
+    const put = addStopTo(target, stop);
+    if (!put) return;                               // the trip was deleted while we were looking
     if (trip?.id !== target) return;                // you moved to another trip; the stop was saved in the first one
     const saved = stopById(stop.id) || stop;        // its city may be the trip's name for it (Roma, not Rome)
     render();
     $("add").reset();
     picked = null;
     $("name").focus();
+    const newRows = orderNewText(put.fresh) ? " " + orderNewText(put.fresh) : "";
     if (hasPlan()) {                                 // a plan exists: the new stop has no day yet
       const text = t("addedUnplanned", { name, city: saved.city });
       const dups = dupCountFor(stop.id);
-      message(text + (dups ? " " + t("suggDupFound", { n: dups }) : ""), "ok");
+      message(text + (dups ? " " + t("suggDupFound", { n: dups }) : "") + newRows, "ok");
       showToast(text, { label: t("stopMove"), act: () => openMove(stop.id), trip: target });
-    } else message(t("stopAdded", { name, city: saved.city }), "ok");
+    } else message(t("stopAdded", { name, city: saved.city }) + newRows, "ok");
     const m = markerById[stop.id];
     if (m) openInfo(saved, m);
   } catch {
@@ -468,9 +631,10 @@ $("add").addEventListener("submit", async (e) => {
 function addStopTo(id, stop) {
   const cur = trip?.id === id ? trip : Store.loadTrip(id);
   if (!cur || cur.readOnly) return false;
+  const before = hasOrder(cur) ? new Set(Planner.cityOrder(cur, cur.stops).flatMap((r) => r.cities)) : null;
   cur.stops.push(stop);
   if (!unify(cur)) save(cur, cur.stops);           // a "Rome" stop in a Roma trip is saved as Roma
-  return true;
+  return { fresh: before ? extendOrder(cur, before) : [] };     // the main cities of rows that are new to her own order
 }
 
 // Remove (×) and click-to-show-on-map, in By city and in the day view
@@ -568,7 +732,7 @@ $("importBtn").addEventListener("click", async () => {
   const have = new Set(stops.map((s) => s.name.trim().toLowerCase()));
   const todo = list.filter((p) => !have.has(p.name.toLowerCase()));
   const already = list.length - todo.length;
-  const missing = [];
+  const missing = [], fresh = new Set();
   let added = 0;
 
   $("importBtn").disabled = true;
@@ -578,7 +742,9 @@ $("importBtn").addEventListener("click", async () => {
       const place = await findListPlace(p);
       const stop = { id: Store.newId(), name: p.name, note: p.note,
         address: [p.name, p.address].filter(Boolean).join(", "), added: Date.now(), ...place };
-      if (!addStopTo(target, stop)) break;          // the trip was deleted
+      const put = addStopTo(target, stop);
+      if (!put) break;                              // the trip was deleted
+      put.fresh.forEach((c) => fresh.add(c));
       added++;
       if (trip?.id === target) render();
     } catch {
@@ -594,6 +760,8 @@ $("importBtn").addEventListener("click", async () => {
   if (missing.length) parts.push(t("importMissing", { n: missing.length }));
   const dups = hasPlan() ? suggRaw().list.filter((s) => s.kind === "duplicate").length : 0;
   if (dups) parts.push(t("suggDupFound", { n: dups }));
+  const newRows = orderNewText([...new Set([...fresh].map((c) => Planner.matchCity(trip, stops, c)).filter(Boolean))]);
+  if (newRows) parts.push(newRows);
   say(parts.join(" "), missing.length ? "err" : "ok");
   $("importMissing").innerHTML = missing.map((n) => `<li>${esc(n)}</li>`).join("");
   $("importMissing").hidden = !missing.length;
@@ -863,6 +1031,7 @@ function fillCities(tr) {
     $(id).disabled = !cities.length;
   });
   $("tripCitiesLive").textContent = "";
+  $("tripCitiesKeeps").hidden = !hasOrder(tr);
   citiesHint();
 }
 
@@ -1470,7 +1639,7 @@ function currentCounts() {
 
 function renderSetup() {
   const dates = tripDateList(), total = dates.length;
-  const key = [trip.id, total, replanning, trip.startCity || "", trip.endCity || "", stops.map((s) => s.city).join("|")].join("~");
+  const key = [trip.id, total, replanning, trip.startCity || "", trip.endCity || "", (trip.cityOrder || []).join("|"), stops.map((s) => s.city).join("|")].join("~");
   if (!setup || setup.key !== key) setup = { key, counts: currentCounts() };
   const counts = setup.counts, one = counts.length <= 1;
   if (one && counts[0]) counts[0].days = total;
@@ -1506,12 +1675,14 @@ function renderSetup() {
 
 // "Starts in Milano. Ends in Roma. [Change]" and, for a round trip, how its days are laid out (ux.md D3, D5)
 function endsHtml(from, to) {
-  const a = from?.city, b = to?.city;
-  const line = a && b ? (a === b ? t("planStartsEndsIn", { city: a }) : `${t("planStartsIn", { city: a })} ${t("planEndsIn", { city: b })}`)
-    : a ? t("planStartsIn", { city: a }) : b ? t("planEndsIn", { city: b }) : t("planAppPicks");
+  const a = from?.city, b = to?.city, manual = hasOrder(trip) && orderInfo().movable >= 2;
+  const base = a && b ? (a === b ? t("planStartsEndsIn", { city: a }) : `${t("planStartsIn", { city: a })} ${t("planEndsIn", { city: b })}`)
+    : a ? t("planStartsIn", { city: a }) : b ? t("planEndsIn", { city: b }) : "";
+  const line = manual ? [base, t("orderStateYours")].filter(Boolean).join(" ") : base || t("planAppPicks");
   const btn = trip.readOnly ? "" : ` <button type="button" id="daySetupEndsBtn" class="link" aria-label="${esc(t("planEndsLabel"))}">${esc(t(a || b ? "planEndsChange" : "planEndsSet"))}</button>`;
-  const round = a && a === b ? `<p id="daySetupRound" class="daySetupRound muted">${esc(t("planRoundTrip", { city: a }))}</p>` : "";
-  return `<p id="daySetupEnds" class="daySetupEnds muted"><span id="daySetupEndsText">${esc(line)}</span>${btn}</p>${round}`;
+  const order = manual && !trip.readOnly ? ` <button type="button" id="daySetupOrderBtn" class="link" aria-label="${esc(t("planOrderChangeLabel"))}">${esc(t("planOrderChange"))}</button>` : "";
+  const round = a && a === b && !manual ? `<p id="daySetupRound" class="daySetupRound muted">${esc(t("planRoundTrip", { city: a }))}</p>` : "";
+  return `<p id="daySetupEnds" class="daySetupEnds muted"><span id="daySetupEndsText">${esc(line)}</span>${btn}${order}</p>${round}`;
 }
 
 // Rewrites the numbers and the count line in place, so a focused stepper keeps focus
@@ -1557,6 +1728,11 @@ $("daySetup").addEventListener("click", (e) => {
   }
   if (e.target.closest("#planDaysBtn")) planFlow();
   if (e.target.closest("#daySetupEndsBtn") && trip && !trip.readOnly) { openTripDialog("edit", trip.id); dlgOpener = "daySetupEndsBtn"; $("tripStartCity").focus(); }
+  if (e.target.closest("#daySetupOrderBtn")) {      // her order lives in By city
+    view = "city"; replanning = false; suggMoreOpen = false;
+    render();
+    ($("orderState") || $("groups").querySelector(".orderBtn"))?.focus();
+  }
   if (e.target.closest("#daySetupKey a")) $("keyBox").open = true;
 });
 
@@ -1774,6 +1950,7 @@ function renderDayView() {
 
   $("hotelHolder").append($("hotelBox"));         // park it so the body can be rebuilt
   suggCompute("day");
+  legsNow = Planner.longLegs(trip, stops);
   let html = suggSummaryHtml() + (hoursChecked ? "" : `<p class="dayNote"><span class="ico ico-clock" aria-hidden="true"></span><span>${esc(t("hoursNotSaved"))}</span></p>`);
   const drawn = [], hotels = [];
   let restart = true;
@@ -1825,6 +2002,15 @@ function perCityCounts(days) {
   return [...per].map(([city, n]) => ({ city, days: n }));
 }
 
+// The long-leg note on the first day in the next row, when the day before is in the previous row (ux.md E5)
+function dayLegHtml(i) {
+  const days = plannedDays();
+  if (!legsNow.length || !days[i] || !days[i - 1]) return "";
+  const a = Planner.matchCity(trip, stops, days[i - 1].city), b = Planner.matchCity(trip, stops, days[i].city);
+  const leg = a && b && a !== b ? legsNow.find((l) => l.from === a && l.to === b) : null;
+  return leg ? legHtml(leg) : "";
+}
+
 function dayBlockHtml(d, i, n, list, stay, color, single) {
   const heading = t("dayHeading", { date: dayShort(d.date), city: d.city });
   const moved = list.filter((s) => moveInfo.get(s.id)?.to === d.date).length;
@@ -1832,7 +2018,7 @@ function dayBlockHtml(d, i, n, list, stay, color, single) {
   const mine = sg.items.filter((x) => x.date === d.date).length;
   let h = `<div class="dayBlock"><h3 class="dayHeading" tabindex="-1"><span class="dot" style="background:${esc(color)}"></span>${esc(heading)}</h3>
     ${dayTypeHtml(d, i)}<p class="dayMeta">${esc(t("dayPosition", { i: i + 1, n }) + " · " + t("stopsCount", { n: list.length }) + (!single && mine ? " · " + t("suggCount", { n: mine }) : ""))}</p>
-    ${single ? suggMoreHtml() : ""}${cards.map((x) => suggCardHtml(x)).join("")}`;
+    ${dayLegHtml(i)}${single ? suggMoreHtml() : ""}${cards.map((x) => suggCardHtml(x)).join("")}`;
   if (single && list.length) {
     const wide = window.matchMedia("(min-width: 700px)").matches;
     const links = Hours.dayLinks(list, stay, wide ? { maxWaypoints: Hours.MAX_WAYPOINTS.other } : {});

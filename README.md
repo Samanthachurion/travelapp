@@ -6,7 +6,8 @@ A simple trip planner for anywhere in the world, using Google Maps.
    (You can also type the address yourself.)
 2. The app finds it on the map, **groups stops by city**, and puts each city's stops in an
    easy order (each next stop is the closest one left). One city under two names (Roma and Rome,
-   Bogotá and Bogota) is one group, shown and saved under the name most of its stops use.
+   Bogotá and Bogota) is one group, shown and saved under the name most of its stops use. Places in
+   Vatican City count as Roma.
 3. Click **Open in Google Maps** next to a city to get walking directions for that day.
 
 ## My trips
@@ -37,6 +38,10 @@ in the same colors as the map, how many stops and cities it has, and which citie
   where you said, a note offers **Plan days again** (or **Not now**). If a stop with a fixed time would land in another city's
   days, the setup names it before you plan, and the stop keeps its date. A city you chose that has no places now is kept and
   marked "(no places now)". To use a city that isn't listed, add a place there first.
+- **Your own city order.** In **By city**, the up and down arrows on each city move it earlier or later in the trip (the
+  starting city stays first and the ending city last). **Reset to suggested order** brings back the app's order, with Undo.
+  A day plan you already made keeps its order until you choose **Plan days again**. When two cities in a row are far apart,
+  a **Long travel day** note shows with a link to public transport directions in Google Maps.
 - The day picker (previous, next, a list, **All days**, **Unplanned**) shows one day at a time with numbered stops,
   walking times ("about 15 min walk", with a flag when two stops are far apart), and **Open this day in Google Maps**
   (long days split into parts). The map shows only that day.

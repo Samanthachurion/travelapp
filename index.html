@@ -146,7 +146,7 @@
         <div id="groups"></div>
         <div id="dayArea" hidden>
           <div id="dayStaleNote" class="notice" role="status" hidden>
-            <p data-i18n="planStale">Your days don't follow your starting and ending cities yet. Plan the days again to fix that. Fixed times stay on their days.</p>
+            <p data-i18n="planStale">Your days don't follow your city order yet. Plan the days again to fix that. Fixed times stay on their days.</p>
             <div class="noticeActions">
               <button type="button" id="dayStalePlan" class="btnSecondary" data-i18n="planAgain">Plan days again</button>
               <button type="button" id="dayStaleLater" class="link" data-i18n="suggNotNow">Not now</button>
@@ -244,6 +244,7 @@
         <label for="tripEndCity" data-i18n="tripEndCityLabel">Ending city</label>
         <select id="tripEndCity" aria-describedby="tripCitiesLive tripCitiesHint"></select>
         <p id="tripCitiesLive" class="muted" aria-live="polite"></p>
+        <p id="tripCitiesKeeps" class="muted" data-i18n="tripCitiesKeepsOrder" hidden>Your own city order is kept. The starting city goes first and the ending city last.</p>
         <p id="tripCitiesHint" class="muted" data-i18n="tripCitiesHint">Any means the app picks the order. Only cities with a place are listed. Not there? Add a place in that city first, then come back.</p>
       </div>
       <div class="sheetActions">

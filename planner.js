@@ -16,11 +16,18 @@
 //   a date the city order gives to another group (city: the stop's group, dayCity: the day's).
 // Same city (docs/decisions.md 2026-12-07): Planner.cityKey(name), Planner.sameCityGroups(stops, trip?) ->
 //   [{ city, names, keys, country, stops, lat, lng }], Planner.unifyCities(trip, stops) -> { changed, stops, days?,
-//   stays?, startCity?, endCity? } (one name per city; app.js saves it in one write).
+//   stays?, startCity?, endCity?, cityOrder? } (one name per city; app.js saves it in one write).
 // Start and end city (ux.md Part D; trip.startCity, trip.endCity name a group by the same-city rule, else ignored):
 //   Planner.cityOrder(trip, stops) -> [{ city, cities, start, end }] in travel order (suggestDays and planDays follow it)
 //   Planner.matchCity(trip, stops, name) -> the group's city, or null when no stops are there now
-//   Planner.orderStale(trip, stops) -> true when the saved plan doesn't start / end in those cities
+//   Planner.orderStale(trip, stops) -> true when the saved plan doesn't start / end in those cities, or (with a
+//                                      trip.cityOrder) its rows come in another order than cityOrder() gives now
+// The traveler's own order (trip.cityOrder: row names; decisions.md 2026-12-07 "Cities in your own order"):
+//   cityOrder() follows it (start first and end last still win; a row not listed goes right after the row before it
+//   in the automatic order; ux.md E4);
+//   Planner.setCityOrder(trip, stops, names), Planner.resetCityOrder(trip) -> { cityOrder } patch for Store.updateTrip;
+//   Planner.moveCity(trip, stops, name, "up" | "down") -> { names, position, count, blocked: null | "start" | "end" | "edge" }
+//   Planner.longLegs(trip, stops) -> [{ from, to, km, reason: "far" | "wholeDay", fromAt, toAt }] between consecutive rows
 // Groups: towns within RULES.areaKm count as one place, and a small town (Pisa) shares the days of a nearby base
 // (Florence). A group's `city` is its main city, the value of trip.days[].city; `cities` lists its members.
 // Extras for the UI: Planner.applyPlan(stops, plan), Planner.unplannedStops(trip, stops),
@@ -57,6 +64,15 @@ const Planner = (() => {
                           // Sedico-Belluno 10 km); over the 1-3 km between two halves of one city's sights
     sameNameKm: 50,       // the same name (case and accents aside) is one city within this chain distance
                           // (Paris, France and Paris, Texas stay two)
+    // A state that lies wholly inside one city (decisions.md 2026-12-07 "Vatican City is part of Roma"): its stops
+    // count as the host country's and join a group of it whose centre is within km; the host city's name is kept.
+    // Only states inside a single city belong here: Monaco and San Marino are not, so they stay their own cities.
+    // VA: Roma's own limits run at least about 10 km out from the Vatican on every side, so 8 km reaches only Roma.
+    enclaves: Object.freeze({ VA: Object.freeze({ in: "IT", km: 8 }) }),
+    longLegKm: 250,       // longLegs: a move between rows longer than this, straight line, is a long travel day ("far")
+    wholeDayLegKm: 120,   // ...or longer than this into or out of a whole-day or marked (day trip, night away) row
+                          // ("wholeDay": Cinque Terre hangs off the fast lines; start-end-review.md §Minimal rule changes)
+    maxCityOrder: 60, cityNameMax: 120, // trip.cityOrder: at most 60 names of at most 120 characters (as store.js)
     satelliteKm: 75, satelliteStops: 2, // a town with at most 2 stops and at most halfDayMin of load joins the
                                         // days of the nearest group with more stops within 75 km (Pisa, Florence)
     gapSearch: 2,         // a day boundary may move up to 2 stops to sit at the largest walking gap
@@ -150,13 +166,17 @@ const Planner = (() => {
   // The name compared: no accents, no case, no punctuation, and no " (US)" / " (2)" that sameCityGroups adds.
   const cityKey = (name) => String(name ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase()
     .replace(/\s*\((?:[a-z]{2}|\d+)\)\s*$/, "").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
-  const sameLand = (a, b) => !a || !b || a === b;                       // an unknown country matches any
+  const land = (c) => enclaveOf(c)?.in ?? c;                     // Vatican City (VA) counts as Italy
+  const sameLand = (a, b) => !a || !b || land(a) === land(b);           // an unknown country matches any
   const countryOf = (s) => (typeof s?.country === "string" && /^[A-Z]{2}$/.test(s.country) ? s.country : "");
+  const enclaveOf = (c) => (Object.prototype.hasOwnProperty.call(RULES.enclaves, c) ? RULES.enclaves[c] : null);
 
   // Stops grouped into cities, in the order added: [{ city, names, keys, country, stops, lat, lng }].
   // 1. The same name (cityKey) and country, each stop within sameNameKm of one already in.
-  // 2. Different names whose centres are within sameCityKm, same country (Roma and Rome).
-  // city: the name most of its stops use; ties: a name in trip.days or trip.stays, then the first added. Two groups
+  // 2. Different names whose centres are within sameCityKm, same country (Roma and Rome). An enclave's stops (Vatican
+  //    City, RULES.enclaves) count as the host country's and join within the enclave's own km.
+  // city: the name most of its stops use (an enclave's stops count only when the group has no others, so Roma stays
+  // Roma); ties: a name in trip.days or trip.stays, then the first added. Two groups
   // with one name (Paris in France and in Texas) get " (US)" (the country) or " (2)" on the later one.
   function sameCityGroups(stops, trip) {
     const list = (Array.isArray(stops) ? stops : []).filter((s) => s && typeof s.city === "string" && hasLL(s))
@@ -170,18 +190,25 @@ const Planner = (() => {
       if (a) { a.stops.push(s); a.country ||= c; } else atoms.push({ key, country: c, stops: [s] });
     }
     const groups = [];
+    // The join distance: an enclave's own km when one side is only enclave stops so far, else sameCityKm.
+    const reach = (x, a) => Math.max(RULES.sameCityKm, (a.enclave || x.enclave)?.km ?? 0);
     for (const a of atoms) {
       centre(a);
-      const g = groups.find((x) => sameLand(x.country, a.country) && km(x, a) <= RULES.sameCityKm);
-      if (g) { g.stops = g.stops.concat(a.stops).sort((x, y) => list.indexOf(x) - list.indexOf(y)); g.country ||= a.country; centre(g); }
-      else groups.push(centre({ country: a.country, stops: a.stops.slice() }));
+      a.enclave = enclaveOf(a.country);
+      const g = groups.find((x) => sameLand(x.country, a.country) && km(x, a) <= reach(x, a));
+      if (g) {
+        g.stops = g.stops.concat(a.stops).sort((x, y) => list.indexOf(x) - list.indexOf(y));
+        if (!g.country || (g.enclave && !a.enclave)) g.country = a.country || g.country;  // Roma's IT, not the Vatican's VA
+        g.enclave = g.enclave && a.enclave;
+        centre(g);
+      } else groups.push(centre({ country: a.country, enclave: a.enclave, stops: a.stops.slice() }));
     }
     const planned = new Set([...(Array.isArray(trip?.days) ? trip.days : []), ...(Array.isArray(trip?.stays) ? trip.stays : [])]
       .map((d) => d?.city).filter((c) => typeof c === "string"));
     const seen = [];
     for (const g of groups) {
-      const count = new Map();
-      for (const s of g.stops) count.set(s.city, (count.get(s.city) || 0) + 1);
+      const count = new Map(), own = g.stops.filter((s) => !enclaveOf(countryOf(s)));
+      for (const s of own.length ? own : g.stops) count.set(s.city, (count.get(s.city) || 0) + 1);
       const most = Math.max(...count.values());
       const tied = [...count.keys()].filter((n) => count.get(n) === most);   // in first-added order
       let city = tied.find((n) => planned.has(n)) ?? tied[0];
@@ -192,7 +219,7 @@ const Planner = (() => {
         city = `${base} (${tag})`;
       }
       g.city = city;
-      g.names = [...count.keys()];
+      g.names = [...new Set(g.stops.map((s) => s.city))];
       g.keys = new Set(g.names.map(cityKey));
       seen.push(g);
     }
@@ -202,7 +229,8 @@ const Planner = (() => {
   // One name per city in the stored data: stops, trip.days (city and a day trip's host) and trip.stays renamed to
   // their group's name, and startCity / endCity when they name a group. Nothing is removed and no day moves; a renamed
   // stop keeps its first name in cityWas.
-  // -> { changed, stops, days?, stays?, startCity?, endCity? } (each only when the trip has it). Input is not changed.
+  // -> { changed, stops, days?, stays?, startCity?, endCity?, cityOrder? } (each only when the trip has it; cityOrder
+  // only when a name in it changed). Input is not changed.
   function unifyCities(trip, stops) {
     const groups = sameCityGroups(stops, trip);
     const groupOf = new Map();
@@ -237,6 +265,11 @@ const Planner = (() => {
     for (const k of ["startCity", "endCity"]) if (typeof trip?.[k] === "string") {
       out[k] = rename(trip[k]);
       if (out[k] !== trip[k]) out.changed = true;
+    }
+    // The traveler's city order: each name renamed; a name listed twice after renaming (Rome and Roma) is kept once.
+    if (Array.isArray(trip?.cityOrder)) {
+      const list = [...new Set(trip.cityOrder.map((n) => rename(n)))];
+      if (list.length !== trip.cityOrder.length || list.some((n, i) => n !== trip.cityOrder[i])) { out.cityOrder = list; out.changed = true; }
     }
     if (Array.isArray(trip?.stays)) out.stays = trip.stays.map((x) => {
       if (!x || typeof x !== "object") return x;
@@ -278,7 +311,7 @@ const Planner = (() => {
       for (const sat of g.satellites || []) { g.stops = g.stops.concat(sat.stops); g.cities.push(...sat.cities.map((c) => c.city)); }
       delete g.satellites;
     }
-    return travelOrder(groups, list, trip);
+    return manualOrder(travelOrder(groups, list, trip), trip);
   }
 
   // ---- start and end city (ux.md Part D) ----
@@ -329,6 +362,75 @@ const Planner = (() => {
     return shortest(tries.map((p) => untangle(p, !!s, !!e)));
   }
 
+  // ---- the traveler's own city order (trip.cityOrder, row names) ----
+
+  // The rows trip.cityOrder names, in its order, each once. A name with no row now is skipped, not removed, so an
+  // Undo that brings its stops back also brings back its place.
+  function listedGroups(groups, trip) {
+    const out = [];
+    for (const n of Array.isArray(trip?.cityOrder) ? trip.cityOrder : []) {
+      const g = groupNamed(groups, n);
+      if (g && !out.includes(g)) out.push(g);
+    }
+    return out;
+  }
+
+  // The traveler's order wins over the automatic one (ux.md E4): the start row first and the end row last (a round
+  // trip pins only the start: its last row is the app's guess), the listed rows in her order between them, and each
+  // row she hasn't listed (a city added later) right after the row before it in the automatic order, or at the start
+  // of the middle when that row is the start or there is none.
+  function manualOrder(order, trip) {
+    const listed = listedGroups(order, trip);
+    if (!listed.length) return order;
+    const { s, e, round } = ends(order, trip), end = round ? null : e;
+    const mid = listed.filter((g) => g !== s && g !== end);
+    order.forEach((g, i) => {
+      if (g === s || g === end || mid.includes(g)) return;
+      mid.splice(i && mid.includes(order[i - 1]) ? mid.indexOf(order[i - 1]) + 1 : 0, 0, g);
+    });
+    return [...(s ? [s] : []), ...mid, ...(end ? [end] : [])];
+  }
+
+  const orderName = (n) => typeof n === "string" && n.length > 0 && n.length <= RULES.cityNameMax;
+
+  // The patch to save ({ cityOrder }, for Store.updateTrip) for the order names asks for: every current row by its
+  // main city, in the order cityOrder() then gives (pins kept, rows not named placed by the rule above), each once.
+  // Names with no row now (from names or the saved order) stay, after the name before them, so a row whose stops come
+  // back (Undo) takes its place again. At most 60: names with no row go first. No usable name: { cityOrder: null }.
+  function setCityOrder(trip, stops, names) {
+    const want = [...new Set((Array.isArray(names) ? names : []).filter(orderName))];
+    if (!want.length) return { cityOrder: null };
+    const rows = cityGroups(usable(stops), { ...trip, cityOrder: want }), next = rows.map((g) => g.city), kept = new Set();
+    for (const list of [want, Array.isArray(trip?.cityOrder) ? trip.cityOrder.filter(orderName) : []]) {
+      let after = -1;
+      for (const n of list) {
+        const g = groupNamed(rows, n);
+        if (g) after = next.indexOf(g.city);
+        else if (!next.some((x) => cityKey(x) === cityKey(n))) { next.splice(++after, 0, n); kept.add(n); }
+      }
+    }
+    for (let i = next.length - 1; i >= 0 && next.length > RULES.maxCityOrder; i--) if (kept.has(next[i])) next.splice(i, 1);
+    return { cityOrder: next.slice(0, RULES.maxCityOrder) };
+  }
+  const resetCityOrder = () => ({ cityOrder: null });
+
+  // One step up or down for the row named (any city in it). -> { names, position, count, blocked }: names is the
+  // order to save (setCityOrder's list) or null when nothing moved; position (1-based, 0 = no such row) and count are
+  // in rows after the move. blocked: null, "start" (the start row, or a move above it), "end" (the end row, or a move
+  // below it), or "edge" (already first or last, an unknown name or direction).
+  function moveCity(trip, stops, name, dir) {
+    const rows = cityGroups(usable(stops), trip), { s, e, round } = ends(rows, trip), end = round ? null : e;
+    const g = groupNamed(rows, name), i = rows.indexOf(g), j = dir === "up" ? i - 1 : dir === "down" ? i + 1 : i;
+    const stay = (blocked) => ({ names: null, position: i + 1, count: rows.length, blocked });
+    if (!g) return stay("edge");
+    if (g === s || rows[j] === s) return stay("start");
+    if (g === end || rows[j] === end) return stay("end");
+    if (j === i || j < 0 || j >= rows.length) return stay("edge");
+    const order = rows.map((x) => x.city);
+    [order[i], order[j]] = [order[j], order[i]];
+    return { names: setCityOrder(trip, stops, order).cityOrder, position: j + 1, count: rows.length, blocked: null };
+  }
+
   // The trip's city groups in travel order, for the setup and By city: [{ city, cities, start, end }].
   // A round trip marks one group with both start and end.
   function cityOrder(trip, stops) {
@@ -348,7 +450,36 @@ const Planner = (() => {
     if (!days.length) return false;
     const groups = cityGroups(usable(stops), trip), { s, round } = ends(groups, trip);
     const e = round ? null : groupNamed(groups, trip?.endCity);
-    return (!!s && groupNamed(groups, days[0].city) !== s) || (!!e && groupNamed(groups, days[days.length - 1].city) !== e);
+    if ((!!s && groupNamed(groups, days[0].city) !== s) || (!!e && groupNamed(groups, days[days.length - 1].city) !== e)) return true;
+    // With the traveler's own order, the middle too (ux.md E8): the rows with days must first appear in trip.days in
+    // the order cityOrder() gives now. Without one, only the ends count (as before): the automatic order is a draft
+    // that shifts as places are added, and clearing a start city or Reset flags nothing.
+    if (!listedGroups(groups, trip).length) return false;
+    const seq = [];
+    for (const d of days) { const g = groupNamed(groups, d.city); if (g && !seq.includes(g)) seq.push(g); }
+    return groups.filter((g) => seq.includes(g)).some((g, i) => g !== seq[i]);
+  }
+
+  // Moves between rows (in the current order) that make a long travel day:
+  // [{ from, to, km, reason, fromAt: { lat, lng }, toAt: { lat, lng } }], from / to the rows' main cities, km the
+  // straight line between the rows' own centres (fromAt, toAt; one decimal, the UI rounds). reason "far": over
+  // RULES.longLegKm; "wholeDay": over RULES.wholeDayLegKm into or out of a row that is a whole day by itself (one
+  // day's worth of visits, over wholeDayShare of it: Cinque Terre) or has a day marked day trip or night away.
+  // No leg from the last row back to the first (a round trip's way home).
+  function longLegs(trip, stops) {
+    const rows = cityGroups(usable(stops), trip);
+    const marked = new Set((Array.isArray(trip?.days) ? trip.days : []).filter((d) => d && DAY_TYPES.includes(d.type))
+      .map((d) => groupNamed(rows, d.city)).filter(Boolean));
+    const whole = (g) => marked.has(g) || (groupLoad(g) > RULES.wholeDayShare * RULES.dayMin && groupLoad(g) <= RULES.dayMin &&
+      g.stops.length <= RULES.perDay);
+    const at = (g) => ({ lat: +g.lat.toFixed(5), lng: +g.lng.toFixed(5) });
+    const out = [];
+    for (let i = 1; i < rows.length; i++) {
+      const a = rows[i - 1], b = rows[i], d = km(a, b);
+      const reason = d > RULES.longLegKm ? "far" : d > RULES.wholeDayLegKm && (whole(a) || whole(b)) ? "wholeDay" : null;
+      if (reason) out.push({ from: a.city, to: b.city, km: Math.round(d * 10) / 10, reason, fromAt: at(a), toAt: at(b) });
+    }
+    return out;
   }
   const groupLoad = (g) => g.stops.reduce((t, s) => t + stopLoad(s), 0);
 
@@ -423,9 +554,10 @@ const Planner = (() => {
       const have = out.find((o) => o.group === g);
       if (have) have.days += days(e.days); else out.push({ group: g, days: days(e.days) });
     }
-    // A start or end city fixes the order, whatever order the list has (a setup made before the cities were chosen).
+    // A start or end city, or the traveler's own order, fixes the order, whatever order the list has (a setup made
+    // before they were chosen).
     const { s, e } = ends(groups, trip);
-    if (!Array.isArray(daysPerCity) || s || e) out.sort((x, y) => groups.indexOf(x.group) - groups.indexOf(y.group));
+    if (!Array.isArray(daysPerCity) || s || e || listedGroups(groups, trip).length) out.sort((x, y) => groups.indexOf(x.group) - groups.indexOf(y.group));
     return out.concat(groups.filter((g) => !out.some((o) => o.group === g)).map((g) => ({ group: g, days: 0 })));
   }
 
@@ -1164,7 +1296,8 @@ const Planner = (() => {
   const setTransit = (trip, a, b, on) => { const t = { ...trip, dismissed: dismissedOf(trip).filter((x) => x !== `transit:${a}-${b}`) };
     if (on) addDismissed(t, [`transit:${a}-${b}`]); return t; };
 
-  return Object.freeze({ RULES, cityKey, sameCityGroups, unifyCities, cityOrder, matchCity, orderStale, tripDates, suggestDays, planDays, dayStops, isOpenOn, isOpenAt, walkMinutes, farApart,
+  return Object.freeze({ RULES, cityKey, sameCityGroups, unifyCities, cityOrder, setCityOrder, resetCityOrder, moveCity, longLegs,
+    matchCity, orderStale, tripDates, suggestDays, planDays, dayStops, isOpenOn, isOpenAt, walkMinutes, farApart,
     applyPlan, unplannedStops, visitMinutes,
     suggest, hiddenSuggestions, applySuggestion, tripPatch, showHidden, isTransit, setTransit });
 })();

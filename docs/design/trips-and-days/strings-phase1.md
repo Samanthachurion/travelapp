@@ -363,3 +363,54 @@ Notes:
 - "Ciudad de inicio / de fin" follow the existing **Fecha de inicio / Fecha de fin**.
 - Spanish `Cualquiera` is correct for a feminine noun ("ciudad") and reads fine in a select.
 - No plurals here: every sentence names one city. `{date}` comes from `Intl`, as elsewhere.
+
+## 16. City order by hand and long legs (Wren, 2026-12-07)
+
+Design: `ux.md` Part E. `{city}`, `{names}`, `{from}`, `{to}`, `{pin}` are city names as the app shows them (data, never translated).
+`{names}` is a row's cities joined with `Intl.ListFormat` ("Firenze and Pisa" / "Firenze y Pisa"). `{i}`, `{n}` come from the data
+(`{i}` is the row's position, `{n}` the number of rows). `{km}` is rounded to the nearest 10 and formatted with `Intl.NumberFormat`.
+Reuse: `tripUndo`, `cityTagStart`, `cityTagEnd`, `cityTagBoth`. Nothing here needs a plural form (`orderNewMany` is only used for 2 or more).
+
+### New
+
+| Key | English | Spanish | Where |
+|---|---|---|---|
+| `orderStateSuggested` | Cities are in the app's suggested order. Use the arrows to change it. | Las ciudades están en el orden que sugiere la app. Usa las flechas para cambiarlo. | Line under the summary in By city (controls showing, no manual order) |
+| `orderStateYours` | Cities are in your order. | Las ciudades están en tu orden. | Same line with a manual order; also the setup line |
+| `orderReset` | Reset to suggested order | Volver al orden sugerido | Text button beside the line |
+| `orderResetDone` | Back to the suggested order. | Volviste al orden sugerido. | Undo line and status after Reset (with `tripUndo`) |
+| `orderResetUndone` | Your city order is back. | Tu orden de ciudades volvió. | Status after Undo |
+| `orderMoveUp` (names, i, n) | Move {names} up, {i} of {n} | Mover {names} hacia arriba, {i} de {n} | `aria-label` of the up arrow (icon only, no visible text) |
+| `orderMoveDown` (names, i, n) | Move {names} down, {i} of {n} | Mover {names} hacia abajo, {i} de {n} | `aria-label` of the down arrow |
+| `orderMovedUp` (names, i, n) | Moved {names} up. Now in position {i} of {n}. | Moviste {names} hacia arriba. Ahora está en la posición {i} de {n}. | Status after a move (`{i}` is the new position) |
+| `orderMovedDown` (names, i, n) | Moved {names} down. Now in position {i} of {n}. | Moviste {names} hacia abajo. Ahora está en la posición {i} de {n}. | Same |
+| `orderPlanKept` | Your days keep the old order until you plan them again. | Tus días mantienen el orden anterior hasta que los planifiques de nuevo. | Added to the move status the first time the plan falls behind |
+| `orderCantUpStart` (city, pin) | {city} can't go above {pin}. It's your starting city. | {city} no puede ir antes de {pin}. Es tu ciudad de inicio. | Status when pressing the unavailable up arrow under the start |
+| `orderCantDownEnd` (city, pin) | {city} can't go below {pin}. It's your ending city. | {city} no puede ir después de {pin}. Es tu ciudad de fin. | Status when pressing the unavailable down arrow above the end |
+| `orderFirst` (city) | {city} is already first. | {city} ya es la primera. | Status, no start city, up arrow on the first row |
+| `orderLast` (city) | {city} is already last. | {city} ya es la última. | Status, no end city, down arrow on the last row |
+| `orderPinFirst` | Stays first. Change it in Edit trip. | Va al inicio. Cámbialo en Editar viaje. | Small text under the start row's header (only when arrows show) |
+| `orderPinLast` | Stays last. Change it in Edit trip. | Va al final. Cámbialo en Editar viaje. | Same, end row |
+| `orderWith` (main) | Moves with {main} | Se mueve con {main} | Small text on the other city blocks of a row |
+| `orderNewOne` (city) | {city} was added to your city order. | Se añadió {city} a tu orden de ciudades. | Added to the add-stop or import status when one new row appears with a manual order |
+| `orderNewMany` (n) | {n} new cities were added to your city order. Check it in By city. | Se añadieron {n} ciudades nuevas a tu orden de ciudades. Revísalo en Por ciudad. | Same, 2 or more |
+| `planOrderChange` | Change order | Cambiar orden | Button after the setup line when the order is hers (opens By city) |
+| `planOrderChangeLabel` | Change the order of cities | Cambiar el orden de las ciudades | `aria-label` of that button (starts with its visible words) |
+| `tripCitiesKeepsOrder` | Your own city order is kept. The starting city goes first and the ending city last. | Se mantiene tu orden de ciudades. La ciudad de inicio va primero y la de fin al final. | Edit trip sheet, under the selects, only when the trip has a manual order |
+| `legLongTitle` | Long travel day, check train times | Día de viaje largo, revisa los horarios de tren | Heading of the note, in By city and in the day plan |
+| `legLongDetail` (from, to, km) | {from} to {to} · about {km} km in a straight line. | De {from} a {to} · unos {km} km en línea recta. | Second line of the note |
+| `legLongLink` | Check routes on Google Maps | Ver rutas en Google Maps | Link (transit directions, new tab) |
+| `legLongLinkNamed` (from, to) | Check routes on Google Maps, {from} to {to} (opens in a new tab) | Ver rutas en Google Maps, de {from} a {to} (se abre en una pestaña nueva) | `aria-label` of that link |
+
+### Changed
+
+| Key | Now | Becomes (en) | Becomes (es) | Why |
+|---|---|---|---|---|
+| `planStale` | Your days don't follow your starting and ending cities yet. Plan the days again to fix that. Fixed times stay on their days. | Your days don't follow your city order yet. Plan the days again to fix that. Fixed times stay on their days. | Tus días aún no siguen el orden de tus ciudades. Planifica los días de nuevo para arreglarlo. Las horas fijas se quedan en sus días. | One notice for start, end and a hand-made order |
+
+Notes:
+- The setup line is joined from existing parts: "Starts in Milano. Ends in Roma." then `orderStateYours` (in place of `planAppPicks`
+  when the order is hers), then **Change order** (`planOrderChange`). `planRoundTrip` shows only without a manual order.
+- Spanish "arriba / abajo" follow the app's "Mover"; "posición" is used (not "lugar", which means a place here).
+- "Check train times" is the owner's wording. The link says "routes" because transit may be a bus or a ferry elsewhere.
+- No exclamation marks, no blame. Each status says what happened; the move buttons and the Reset button say what they do.

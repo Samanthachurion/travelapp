@@ -363,6 +363,8 @@ a.brand:hover { text-decoration: underline; text-underline-offset: 4px; }
   --warn-bg: #fff6e0;    /* text (--text) on it: 15:1 */
   --warn-line: #b8860b;  /* 3:1+ border on --card and --warn-bg */
   --warn-ico: #8a5a00;   /* icon on --warn-bg: 5.6:1 */
+  --ico-train: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='5' y='3' width='14' height='14' rx='3'/%3E%3Cpath d='M5 11h14M9 21l2-4M15 21l-2-4M9 14h.01M15 14h.01'/%3E%3C/svg%3E");
+  --ico-arrow-up: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 19V5M6 11l6-6 6 6'/%3E%3C/svg%3E");
   --ico-minus: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round'%3E%3Cpath d='M5 12h14'/%3E%3C/svg%3E");
   --ico-plus: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round'%3E%3Cpath d='M12 5v14M5 12h14'/%3E%3C/svg%3E");
   --ico-walk: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 4v15M6 13l6 6 6-6'/%3E%3C/svg%3E");
@@ -383,7 +385,7 @@ a.brand:hover { text-decoration: underline; text-underline-offset: 4px; }
   flex: none; display: inline-block; width: 18px; height: 18px; background: currentColor;
   -webkit-mask: var(--ico) center / contain no-repeat; mask: var(--ico) center / contain no-repeat;
 }
-.ico-minus { --ico: var(--ico-minus); } .ico-plus { --ico: var(--ico-plus); } .ico-walk { --ico: var(--ico-walk); }
+.ico-train { --ico: var(--ico-train); } .ico-minus { --ico: var(--ico-minus); } .ico-plus { --ico: var(--ico-plus); } .ico-walk { --ico: var(--ico-walk); }
 .ico-warn { --ico: var(--ico-warn); color: var(--warn-ico); } .ico-clock { --ico: var(--ico-clock); }
 .ico-house { --ico: var(--ico-house); } .ico-check { --ico: var(--ico-check); color: var(--green-text); }
 .ico-prev { --ico: var(--ico-chevron); transform: scaleX(-1); } .ico-next { --ico: var(--ico-chevron); }
@@ -737,3 +739,43 @@ ol.dayList { list-style: none; margin: 0; padding: 0; }
 #dayStaleNote .btnSecondary { background: var(--card); color: var(--text); border: 1px solid var(--line); border-radius: 16px; padding: 0 16px; font-weight: 600; }
 #dayStaleNote .link { text-decoration: underline; text-underline-offset: 3px; font-weight: 600; }
 @media (max-width: 480px) { #dayStaleNote .noticeActions { flex: 1 1 100%; } #dayStaleNote .btnSecondary { flex: 1 1 100%; } }
+
+/* City order by hand and the long-leg note (ux.md Part E, ui-phase1.md). Content surfaces, not glass. */
+.orderBar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin: 8px 0 4px; }
+.orderState { margin: 0; flex: 1 1 220px; font-size: .92rem; color: var(--muted); overflow-wrap: anywhere; }
+.orderState:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; border-radius: 4px; }
+.orderBar .link { color: var(--green-text); min-height: 44px; padding: 0 12px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+.cityHead { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; min-width: 0; }
+.cityHead .cityTag { margin-left: 0; }
+.groupHead.ordered .cityHead { flex: 1 1 8rem; }
+.groupHead.ordered .cityName { min-width: 0; overflow-wrap: anywhere; }
+.groupHead.ordered .go { flex: 0 0 100%; display: inline-flex; align-items: center; min-height: 44px; }
+@media (min-width: 480px) { .groupHead.ordered .go { flex: none; margin-left: auto; } }
+.orderBtns { display: flex; gap: 8px; flex: none; }
+.orderBtn {
+  width: 44px; height: 44px; padding: 0; border-radius: 50%; display: grid; place-items: center;
+  background: var(--soft); color: var(--text); border: 1px solid var(--line);
+}
+.orderBtn::before {
+  content: ""; width: 20px; height: 20px; background: currentColor;
+  -webkit-mask: var(--ico-arrow-up) center / contain no-repeat; mask: var(--ico-arrow-up) center / contain no-repeat;
+}
+.orderBtn.down::before { transform: scaleY(-1); }
+.orderBtn:hover { filter: none; background: var(--card); border-color: var(--green-text); }
+.orderBtn[aria-disabled="true"] { opacity: .5; cursor: not-allowed; }
+.orderBtn[aria-disabled="true"]:hover { background: var(--soft); border-color: var(--line); }
+.orderBtn:focus-visible, .legLink:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.orderNote { margin: -2px 0 6px 20px; font-size: .85rem; color: var(--muted); overflow-wrap: anywhere; }
+.legNote {
+  display: flex; align-items: flex-start; gap: 10px; margin: 12px 0 0; padding: 10px 12px; border-radius: 12px;
+  background: var(--warn-bg); border: 1px solid var(--warn-line); color: var(--text); overflow-wrap: anywhere;
+}
+.legNote .ico { margin-top: 2px; }
+.legText { min-width: 0; flex: 1 1 auto; }
+.legText p { margin: 0 0 2px; }
+.legTitle { font-weight: 700; }
+.legDetail { font-size: .92rem; }
+.legLink { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; color: var(--green-text); font-weight: 600; text-underline-offset: 3px; }
+.dayBlock > .legNote { margin: 0 0 12px; }
+@media (prefers-contrast: more), (prefers-reduced-transparency: reduce) { .legNote, .orderBtn { border-color: var(--text); } }
+@media (forced-colors: active) { .legNote { border: 1px solid CanvasText; } .orderBtn { border: 1px solid ButtonText; } .orderBtn[aria-disabled="true"] { opacity: 1; border-style: dashed; color: GrayText; } }
