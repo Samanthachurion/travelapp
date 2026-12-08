@@ -152,10 +152,19 @@ function directionsLink(list) {
 const esc = (t) => String(t ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const fmtKm = (d) => (d < 1 ? `${Math.round(d * 1000)} m` : `${d.toFixed(1)} km`);
 
+// "Mar 3 to Mar 16 · 14 days · 59 places" when the trip has dates, else "59 stops in 7 cities"
+function summaryText(groups) {
+  const dates = tripDateList();
+  if (!dates.length) return stops.length ? t("tripSummary", { stops: stops.length, cities: groups.length }) : "";
+  const parts = [t("datesFromTo", { from: shortDate(dates[0]), to: shortDate(dates[dates.length - 1]) }), t("tripDaysCount", { n: dates.length })];
+  if (stops.length) parts.push(t("placesCount", { n: stops.length }));
+  return parts.join(" · ");
+}
+
 function render() {
   if (!trip) return;
   const groups = organize();
-  $("summary").textContent = stops.length ? t("tripSummary", { stops: stops.length, cities: groups.length }) : "";
+  $("summary").textContent = summaryText(groups);
   renderSwitch();
   const byDay = view === "day", byBudget = view === "budget";
   $("groups").hidden = byDay || byBudget;
@@ -180,11 +189,13 @@ function renderCity(groups) {
     suggCompute("city");
     const top = suggSummaryHtml() + suggMoreHtml() + (undoReady() ? `<div class="dayTools">${undoLastHtml()}</div>` : "");
     const o = orderInfo(), legs = Planner.longLegs(trip, stops), seen = new Set();
+    readTickets();
     box.innerHTML = orderLineHtml(o) + top + groups.map((g, gi) => {
       const row = o.rows.find((r) => r.cities.includes(g.city)), first = !!row && !seen.has(row);
       if (row) seen.add(row);
       const nextRow = groups[gi + 1] && o.rows.find((r) => r.cities.includes(groups[gi + 1].city));
       const leg = row && nextRow && nextRow !== row ? legs.find((l) => l.from === row.city && l.to === nextRow.city) : null;
+      const timed = g.stops.some((x) => TIME_RE.test(x.time));      // a time column only where a stop has a fixed time
       const tag = o.on && row && (row.start || row.end) && first
         ? `<span class="cityTag">${esc(t(row.start && row.end ? "cityTagBoth" : row.start ? "cityTagStart" : "cityTagEnd"))}</span>` : "";
       return `
@@ -195,25 +206,19 @@ function renderCity(groups) {
           <a class="go" href="${directionsLink(g.stops)}" target="_blank" rel="noopener">${esc(t("openInGoogleMaps"))}</a>
         </div>
         ${o.on && row ? orderNoteHtml(row, first) : ""}
-        <ol class="stops">
-          ${g.stops.map((s, i) => {
-            n++;
-            const hop = i > 0 ? `<li class="hop">↓ ${fmtKm(km(g.stops[i - 1], s))}</li>` : "";
-            return `${hop}
-            <li class="stop" data-id="${esc(s.id)}">
-              <span class="num" style="background:${g.color}">${n}</span>
-              <div class="stopBody">
-                <div class="stopName">${esc(s.name)}${timeBadge(s)}${mustBadge(s, false)}</div>
-                <div class="stopAddr">${esc(s.formatted)}</div>
-                ${s.note ? `<div class="stopNote">${esc(s.note)}</div>` : ""}
-                ${(() => { const c = stopCard(s.id, ["duplicate"]); return c ? suggCardHtml(c) : ""; })()}
-              </div>
-              ${delButton(s)}
-            </li>`;
-          }).join("")}
-        </ol>
+        <div class="stopsCard">
+          <ol class="stops">
+            ${g.stops.map((s, i) => {
+              n++;
+              const hop = i > 0 ? `<li class="hop">↓ ${fmtKm(km(g.stops[i - 1], s))}</li>` : "";
+              return hop + rowHtml(s, { num: n, showTime: timed, alerts: alertsHtml(dupCardHtml(s)) });
+            }).join("")}
+          </ol>
+          ${cardFootHtml(g.stops, false)}
+        </div>
       </div>${leg ? legHtml(leg) : ""}`;
     }).join("");
+    watchPhotos();
   }
 }
 
@@ -369,7 +374,9 @@ const orderNewText = (fresh) => (fresh.length === 1 ? t("orderNewOne", { city: f
 
 // ---------- Drawing the map ----------
 // restart: number each group from 1 (a day). hotels: stays drawn as a house instead of a number.
+let lastDraw = null;    // the last drawMap call, so the map can be redrawn when its box changes size (Expand map)
 function drawMap(groups, { restart = false, hotels = [] } = {}) {
+  lastDraw = { groups, restart, hotels };
   if (!map) return;
   overlays.forEach((o) => o.setMap(null));   // switching trips starts from a clean map
   overlays = [];
@@ -397,7 +404,9 @@ function drawMap(groups, { restart = false, hotels = [] } = {}) {
       markerById[s.id] = m;
     });
     if (path.length > 1) {
-      overlays.push(new google.maps.Polyline({ map, path, strokeColor: g.color, strokeOpacity: 0.8, strokeWeight: 3 }));
+      // The route is dashed: an invisible line carries a repeating dash symbol
+      overlays.push(new google.maps.Polyline({ map, path, strokeColor: g.color, strokeOpacity: 0, strokeWeight: 3,
+        icons: [{ icon: { path: "M 0,-1 0,1", strokeOpacity: 0.85, strokeColor: g.color, strokeWeight: 3, scale: 1 }, offset: "0", repeat: "12px" }] }));
     }
   });
 
@@ -422,10 +431,12 @@ function openInfo(s, marker) {
 window.initMap = function () {
   map = new google.maps.Map($("map"), {
     center: WORLD_VIEW.center, zoom: WORLD_VIEW.zoom,
-    mapTypeControl: false, streetViewControl: false, fullscreenControl: true,
+    mapTypeControl: false, streetViewControl: false, fullscreenControl: false, clickableIcons: false,   // Expand map replaces Google's full screen button
   });
   info = new google.maps.InfoWindow();
   $("mapNote").hidden = true;
+  $("mapExpand").hidden = mapFull;
+  applyMapMode();
   render();   // does nothing until a trip is open
   refreshStale();
 };
@@ -433,11 +444,55 @@ window.initMap = function () {
 // Google calls this if the key is wrong or not allowed on this website
 window.gm_authFailure = function () {
   $("mapNote").hidden = false;
+  setMapFull(false);
+  $("mapExpand").hidden = true;
   // A visitor can't fix the site's key, so they get a plain message and no key card
   if (SITE_KEY) { $("mapNote").textContent = t("mapUnavailable"); return; }
   $("mapNote").textContent = t("mapKeyRejected");
   $("keyBox").open = true;
 };
+
+// ---------- The map strip and Expand map ----------
+// Phone: a short strip that doesn't catch the finger (so the page still scrolls); Expand map opens it full screen.
+// Laptop: a sticky box on the right. Both use the same Expand map button.
+const phoneMq = window.matchMedia("(max-width: 820px)");
+let mapFull = false, mapOpener = null;
+const mapOthers = () => [document.querySelector(".top"), document.querySelector(".tripHead"), document.querySelector(".panel"), document.querySelector(".foot")];
+
+function applyMapMode() {
+  if (!map) return;
+  const strip = phoneMq.matches && !mapFull;
+  map.setOptions?.({ gestureHandling: strip ? "none" : mapFull ? "greedy" : "auto", zoomControl: !strip, keyboardShortcuts: !strip });
+}
+
+function redrawMap() {
+  if (!map) return;
+  window.google?.maps?.event?.trigger?.(map, "resize");
+  if (lastDraw) drawMap(lastDraw.groups, { restart: lastDraw.restart, hotels: lastDraw.hotels });
+}
+
+function setMapFull(on) {
+  if (on === mapFull) return;
+  if (on) mapOpener = document.activeElement;       // before the Expand button is hidden
+  mapFull = on;
+  const w = $("mapWrap");
+  w.classList.toggle("full", on);
+  document.body.classList.toggle("mapOpen", on);
+  if (on) { w.setAttribute("role", "dialog"); w.setAttribute("aria-modal", "true"); w.setAttribute("aria-label", t("mapExpandedLabel")); }
+  else { w.removeAttribute("role"); w.removeAttribute("aria-modal"); w.setAttribute("aria-label", t("mapLabel")); }
+  mapOthers().forEach((el) => { if (el) el.inert = on; });      // nothing behind the map can take focus
+  $("mapExpand").hidden = on || !map;
+  $("mapClose").hidden = !on;
+  applyMapMode();
+  requestAnimationFrame(redrawMap);
+  if (on) $("mapClose").focus();
+  else { (mapOpener && mapOpener.isConnected && !mapOpener.hidden ? mapOpener : $("mapExpand")).focus?.(); mapOpener = null; }
+}
+$("mapExpand").addEventListener("click", () => setMapFull(true));
+$("mapClose").addEventListener("click", () => setMapFull(false));
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && mapFull) { e.preventDefault(); setMapFull(false); } });
+phoneMq.addEventListener?.("change", () => { applyMapMode(); requestAnimationFrame(redrawMap); });
+$("addPlaceBtn").addEventListener("click", () => { $("add").scrollIntoView({ block: "center" }); $("name").focus({ preventScroll: true }); });
 
 // The Google Maps script loads once, the first time a trip is opened (never on the trips list).
 let mapsStarted = false;
@@ -656,12 +711,17 @@ function stopClick(e) {
     render();
     return true;
   }
-  if (e.target.closest("button, a")) return false;
-  const li = e.target.closest(".stop");
-  if (li && map) {
-    const s = stops.find((x) => x.id === li.dataset.id);
-    const m = markerById[li.dataset.id];
-    if (s && m) { map.panTo(m.getPosition()); map.setZoom(Math.max(map.getZoom(), 15)); openInfo(s, m); }
+  const tg = e.target.closest(".rowToggle");
+  if (tg && tg.closest(".stop")) {                 // tap a row: open or close its detail, and show it on the map
+    const li = tg.closest(".stop"), more = li.querySelector(".rowMore"), open = more.hidden;
+    more.hidden = !open; tg.setAttribute("aria-expanded", String(open));
+    if (open) openRows.add(li.dataset.id); else openRows.delete(li.dataset.id);
+    const s = stops.find((x) => x.id === li.dataset.id), m = markerById[li.dataset.id];
+    if (s && m && map) {
+      map.panTo(m.getPosition());
+      if (!phoneMq.matches || mapFull) { map.setZoom(Math.max(map.getZoom(), 15)); openInfo(s, m); }   // a 132 px strip has no room for a pop-up
+    }
+    return true;
   }
   return false;
 }
@@ -896,6 +956,7 @@ function renderList() {
 const cardLink = (id) => [...$("tripsView").querySelectorAll(".tripLink")].find((a) => new URL(a.href).searchParams.get("trip") === id);
 
 function showList(focus) {
+  setMapFull(false);       // Back from an expanded map: un-inert the header and footer, let the page scroll again
   trip = null; stops = [];
   show("tripsView");
   document.title = t("tripPageTitle", { name: t("tripsTitle") });
@@ -907,6 +968,7 @@ function showList(focus) {
 
 // ---- the planner ----
 function showNotFound(focus) {
+  setMapFull(false);
   trip = null; stops = [];
   show("tripNotFound");
   document.title = t("tripPageTitle", { name: t("tripNotFoundTitle") });
@@ -916,6 +978,8 @@ function showNotFound(focus) {
 // Clears everything typed or shown for the previous trip.
 function resetPlanner() {
   resetDayState();
+  photoAbort.abort(); photoAbort = new AbortController(); photoPending.clear(); openRows.clear();   // photos asked for the trip we left are dropped
+  setMapFull(false);
   clearTimeout(typingTimer);
   $("add").reset();
   picked = null;
@@ -1313,8 +1377,7 @@ function defaultDay(dates) {
   const today = localToday();
   return dates.includes(today) ? today : dates[0] || "unplanned";
 }
-const timeBadge = (s) => (TIME_RE.test(s.time) ? ` <span class="timeBadge"><span class="ico ico-clock" aria-hidden="true"></span><time datetime="${esc(s.time)}">${esc(t("fixedBadge", { time: fmtClock(s.time) }))}</time></span>` : "");
-const delButton = (s) => (trip.readOnly ? "" : `<button class="del" data-del="${esc(s.id)}" title="${esc(t("removeStop"))}" aria-label="${esc(t("removeStopNamed", { name: s.name }))}">×</button>`);
+const delButton = (s) => (trip.readOnly ? "" : `<button class="del" data-del="${esc(s.id)}" title="${esc(t("removeStop"))}" aria-label="${esc(t("removeStopNamed", { name: s.name }))}">${esc(t("removeStop"))}</button>`);
 
 // ---------- Suggestions: the app recommends, the traveler taps (ux.md Part C, ui-phase1.md section 13) ----------
 // Planner.suggest reads the saved plan. Nothing changes until a button is tapped; every tap can be undone.
@@ -1871,63 +1934,226 @@ function stopHoursHtml(s) {
   return "";
 }
 
-// ---- the day view ----
-function dayRowsHtml(list, { stay = null, color, showStay = false }) {
-  const out = [], ro = !!trip.readOnly;
-  const anchor = (label, withBtn) => `<li class="dayAnchor"><span class="anchorMark"><span class="ico ico-house" aria-hidden="true"></span></span>
-    <span class="anchorText">${esc(label)}</span>${withBtn && !ro ? `<button type="button" class="rowBtn" id="changeHotelBtn" aria-label="${esc(t("hotelChangeNamed", { name: stay.name }))}">${esc(t("hotelChange"))}</button>` : ""}</li>`;
-  const walk = (a, b) => {
-    const d = fmtKm(km(a, b)), min = Planner.walkMinutes(a, b);
-    if (a.id && b.id) {
-      if (Planner.isTransit(trip, a.id, b.id)) { out.push(transitLegHtml(a, b)); return; }
-      const card = legCard(a.id, b.id);
-      if (card) { out.push(suggLegHtml(card)); return; }
+// ---------- Compact rows: time, thumbnail, name and a small line (docs/design/layout) ----------
+// Everything the old row showed is still there: warnings and suggestions stay under the row; the address, note,
+// buttons and photo credit open when the row is tapped.
+const openRows = new Set();      // stop ids whose detail is open (kept across redraws)
+const TICKET_TYPES = { museum: "typeMuseum", church: "typeChurch", monument: "typeMonument", park: "typePark" };
+const clock24 = (min) => `${Math.floor(min / 60)}:${String(min % 60).padStart(2, "0")}`;
+const timeMin = (hm) => +hm.slice(0, 2) * 60 + +hm.slice(3);
+const fmtVisit = (min) => (min < 60 ? t("minutesShort", { m: min }) : t("visitHM", { h: Math.floor(min / 60), m: min % 60 }));
+const aboutText = (min) => (min < 60 ? t("aboutMinutes", { m: Math.max(5, Math.round(min / 5) * 5) }) : t("aboutHours", { h: fmtNum(Math.round(min / 30) / 2) }));
+
+// https only, and only the Wikimedia host that really serves it (a lookalike such as upload.wikimedia.org@evil.example is refused)
+const httpsHost = (u, host) => { try { const x = new URL(u); return x.protocol === "https:" && x.hostname === host && !x.username && !x.password; } catch { return false; } };
+const photoOf = (s) => { try { return typeof Photos !== "undefined" ? Photos.cached(s) : null; } catch { return null; } };
+const photoUrl = (p) => (p && (httpsHost(p.url, "thumb.wikimedia.org") || httpsHost(p.url, "upload.wikimedia.org")) ? p.url : null);
+
+// Ticket prices come from the Budget engine (estimates, or her own price). Free only when the place type is known to be free.
+let ticketNow = new Map();       // stop id -> { text, say } | "free"
+function readTickets() {
+  ticketNow = new Map();
+  try {
+    if (typeof Budget === "undefined" || !trip) return;
+    const B = Budget.compute(trip, stops);
+    for (const l of B.lines) {
+      if (l.kind !== "stop" || !l.unit) continue;
+      if (!(l.unit.amount > 0)) { ticketNow.set(l.stopId, "free"); continue; }
+      const cents = l.tag === "yours" && !Number.isInteger(l.unit.amount), v = cents ? l.unit.amount : Math.round(l.unit.amount);
+      const shown = money(v, l.unit.currency, { cents });
+      ticketNow.set(l.stopId, l.tag === "yours" ? { text: shown, say: shown } : { text: "~" + shown, say: t("priceAbout", { amount: shown }) });
     }
+    for (const c of B.cities) for (const id of c.free) { const s = stopById(id); if (s && TICKET_TYPES[s.ticket] && !ticketNow.has(id)) ticketNow.set(id, "free"); }
+  } catch { ticketNow = new Map(); }       // a price that can't be worked out is left out, never an error
+}
+
+function rowSubHtml(s, fixed) {
+  const bits = [];
+  if (TICKET_TYPES[s.ticket]) bits.push(esc(t(TICKET_TYPES[s.ticket])));
+  bits.push(esc(fmtVisit(Planner.visitMinutes(s))));
+  const tk = ticketNow.get(s.id);
+  if (tk === "free") bits.push(esc(t("priceFree")));
+  else if (tk) bits.push(`<span aria-hidden="true">${esc(tk.text)}</span><span class="sr">${esc(tk.say)}</span>`);
+  if (fixed) bits.push(`<span class="rowFixed">${esc(t("fixedWord"))}</span>`);
+  return bits.join(" · ");
+}
+
+function thumbHtml(s) {
+  const p = photoOf(s), url = photoUrl(p);
+  if (url) return `<span class="rowThumb has" data-photo="${esc(s.id)}"><img src="${esc(url)}" width="52" height="52" loading="lazy" decoding="async" alt=""></span>`;
+  return `<span class="rowThumb pin"${p === undefined ? ` data-photo="${esc(s.id)}"` : ""}><span class="ico ico-pin" aria-hidden="true"></span></span>`;
+}
+
+function creditHtml(s) {
+  const p = photoOf(s);
+  return `<p class="photoCredit" data-credit-for="${esc(s.id)}"${photoUrl(p) ? "" : " hidden"}>${photoUrl(p) ? creditLinkHtml(p) : ""}</p>`;
+}
+function creditLinkHtml(p) {
+  const text = esc(p && p.credit && p.license ? t("photoCredit", { who: p.credit, lic: p.license }) : "");
+  return httpsHost(p.page, "commons.wikimedia.org") ? `<a href="${esc(p.page)}" target="_blank" rel="noopener noreferrer">${text}</a>` : text;
+}
+
+// o: { num, showTime, at (minutes, planned), walk (minutes from the previous stop), day (show the day buttons), unp, alerts }
+function timeColHtml(s, o) {
+  if (!o.showTime) return "";
+  const fixed = TIME_RE.test(s.time), min = fixed ? timeMin(s.time) : o.at;
+  if (!Number.isFinite(min)) return `<span class="rowTime"></span>`;
+  const walk = o.walk >= 1 ? `<small><span aria-hidden="true">${esc(t("minutesShort", { m: o.walk }))}</span><span class="sr">${esc(t("walkFromPrev", { m: o.walk }))}</span></small>` : "";
+  return `<span class="rowTime"><b><time datetime="${hhmm(min)}">${clock24(min)}</time></b>${walk}</span>`;
+}
+
+function rowHtml(s, o) {
+  const ro = !!trip.readOnly, fixed = TIME_RE.test(s.time) && !o.unp, open = openRows.has(s.id), id = esc(s.id);
+  const btns = ro || !o.day ? "" : `<div class="stopActions">${mustButton(s)}${rowBtn("move", s, t("stopMove"), t("stopMoveNamed", { name: s.name }), ' aria-haspopup="dialog"')}${
+    rowBtn("time", s, t(fixed ? "fixedChange" : "fixedSet"), t(fixed ? "fixedChangeNamed" : "fixedSetNamed", { name: s.name }))}</div>`;
+  const unpBtns = ro || !o.unp ? "" : `<div class="stopActions">${rowBtn("move", s, t("stopMove"), t("stopMoveNamed", { name: s.name }), ' aria-haspopup="dialog"')}</div>`;
+  return `<li class="stop${o.day ? " dayStop" : ""}${o.unp ? " unplanned" : ""}" data-id="${id}">
+    <button type="button" class="rowLine rowToggle" aria-expanded="${open}" aria-controls="more-${id}">
+      ${timeColHtml(s, o)}${thumbHtml(s)}
+      <span class="rowText"><span class="stopName">${o.num ? esc(o.num + ". ") : ""}${esc(s.name)}${mustBadge(s, !!o.day && !o.unp && !ro)}</span><span class="rowSub">${rowSubHtml(s, fixed)}</span></span>
+      <span class="ico ico-chev rowChev" aria-hidden="true"></span>
+    </button>
+    ${o.alerts || ""}
+    <div class="rowMore" id="more-${id}"${open ? "" : " hidden"}>
+      ${s.formatted ? `<div class="stopAddr">${esc(s.formatted)}</div>` : ""}
+      ${s.note ? `<div class="stopNote">${esc(s.note)}</div>` : ""}
+      ${btns}${unpBtns}${delButton(s)}${creditHtml(s)}
+    </div>
+  </li>`;
+}
+
+const alertsHtml = (h) => (h ? `<div class="rowAlerts">${h}</div>` : "");
+const dupCardHtml = (s) => { const c = stopCard(s.id, ["duplicate"]); return c ? suggCardHtml(c) : ""; };
+
+// The footer of a card of rows: the times note (days only) and the Wikimedia credit once a photo shows
+function cardFootHtml(list, times) {
+  const any = list.some((s) => photoUrl(photoOf(s))), hasPhotos = typeof Photos !== "undefined";
+  if (!times && !hasPhotos) return "";
+  return `<p class="cardFoot"${times || any ? "" : " hidden"}>${times ? `<span>${esc(t("rowGuide"))}</span> ` : ""}${hasPhotos ? `<span class="photosNote"${any ? "" : " hidden"}>${esc(t("photosFrom"))}</span>` : ""}</p>`;
+}
+
+// ---- Photos: look up only what is near the screen, then swap the picture in without moving anything ----
+let photoIO = null, photoAbort = new AbortController();
+const photoPending = new Set();
+
+function watchPhotos() {
+  if (typeof Photos === "undefined" || !("IntersectionObserver" in window)) return;
+  photoIO?.disconnect();
+  photoIO ??= new IntersectionObserver((entries) => entries.forEach((en) => {
+    if (en.isIntersecting) { photoIO.unobserve(en.target); lookupPhoto(en.target.dataset.photo); }
+  }), { rootMargin: "200px 0px" });
+  document.querySelectorAll("#groups .rowThumb.pin[data-photo], #dayBody .rowThumb.pin[data-photo]").forEach((el) => photoIO.observe(el));
+}
+
+function lookupPhoto(id) {
+  const s = stopById(id);
+  if (!s || photoPending.has(id)) return;
+  photoPending.add(id);
+  Promise.resolve().then(() => Photos.lookup(s, { signal: photoAbort.signal }))
+    .then((p) => { if (p && photoUrl(p) && stopById(id)) showPhoto(id, p); })
+    .catch(() => {})
+    .finally(() => photoPending.delete(id));
+}
+
+function showPhoto(id, p) {
+  const url = photoUrl(p);
+  document.querySelectorAll(".rowThumb[data-photo]").forEach((el) => {
+    if (el.dataset.photo !== id || el.classList.contains("has")) return;
+    const img = document.createElement("img");
+    img.width = 52; img.height = 52; img.loading = "lazy"; img.decoding = "async"; img.alt = "";
+    img.setAttribute("src", url);
+    el.classList.remove("pin"); el.classList.add("has");
+    el.replaceChildren(img);
+    el.closest(".stopsCard")?.querySelectorAll(".cardFoot, .photosNote").forEach((x) => { x.hidden = false; });
+  });
+  document.querySelectorAll(".photoCredit[data-credit-for]").forEach((el) => {
+    if (el.dataset.creditFor !== id) return;
+    el.innerHTML = creditLinkHtml(p); el.hidden = false;
+  });
+}
+// A picture that fails to load goes back to the icon tile
+document.addEventListener("error", (e) => {
+  const img = e.target;
+  if (!(img instanceof HTMLImageElement) || !img.closest(".rowThumb")) return;
+  const el = img.closest(".rowThumb");
+  el.classList.remove("has"); el.classList.add("pin");
+  el.replaceChildren(Object.assign(document.createElement("span"), { className: "ico ico-pin" }));
+  el.firstChild.setAttribute("aria-hidden", "true");
+  // No picture shown, so no credit for it; the Commons note stays only while another picture in the card shows
+  const id = el.dataset.photo;
+  if (id) document.querySelectorAll(".photoCredit[data-credit-for]").forEach((c) => { if (c.dataset.creditFor === id) { c.hidden = true; c.textContent = ""; } });
+  const card = el.closest(".stopsCard");
+  if (card && !card.querySelector(".rowThumb.has")) {
+    card.querySelectorAll(".photosNote").forEach((x) => { x.hidden = true; });
+    card.querySelectorAll(".cardFoot").forEach((f) => { if (![...f.children].some((c) => !c.hidden)) f.hidden = true; });
+  }
+}, true);
+
+// ---- the day view ----
+// When each stop starts (the planner's own clock: 9:30, visits plus walks, lunch at 12:30) and the walk from the one before.
+function daySchedule(list, stay) {
+  const R = Planner.RULES, out = new Map();
+  let clock = R.startMin, pos = stay || null, lunched = false;
+  list.forEach((s) => {
+    const walk = pos ? legMinutes(pos, s) : 0, fixed = TIME_RE.test(s.time) ? timeMin(s.time) : 0;
+    const at = Math.max(clock + walk, fixed);
+    out.set(s.id, { at });
+    clock = at + Planner.visitMinutes(s) + R.stopOverheadMin;
+    if (!lunched && clock > R.lunchAt) { clock += R.lunchMin; lunched = true; }
+    pos = s;
+  });
+  return out;
+}
+
+function dayRowsHtml(list, { stay = null, color, showStay = false }) {
+  const out = [], ro = !!trip.readOnly, sched = daySchedule(list, stay);
+  const house = (extra) => `<span class="rowThumb house"><span class="ico ico-house" aria-hidden="true"></span></span>${extra}`;
+  const anchor = (cls, time, name, sub, withBtn) => `<li class="dayAnchor ${cls}"><div class="rowLine">${time}${house(`<span class="rowText"><span class="stopName">${esc(name)}</span>${sub ? `<span class="rowSub">${esc(sub)}</span>` : ""}</span>`)}</div>${
+    withBtn && !ro ? `<button type="button" class="rowBtn" id="changeHotelBtn" aria-label="${esc(t("hotelChangeNamed", { name: stay.name }))}">${esc(t("hotelChange"))}</button>` : ""}</li>`;
+  // A plain walk goes into the time column. Rides, far walks, transit and suggestions keep their own row.
+  const walk = (a, b) => {
+    if (a.id && b.id) {
+      if (Planner.isTransit(trip, a.id, b.id)) { out.push(transitLegHtml(a, b)); return null; }
+      const card = legCard(a.id, b.id);
+      if (card) { out.push(suggLegHtml(card)); return null; }
+    }
+    const d = fmtKm(km(a, b)), min = Planner.walkMinutes(a, b);
     if (km(a, b) > RIDE_KM) {                       // a day trip or a hop between towns: not a walk
       out.push(`<li class="hop walk far"><span class="ico ico-warn" aria-hidden="true"></span><span>${esc(t("rideLeg", { km: d, min: fmtMinutes(legMinutes(a, b)) }))}</span></li>`);
-      return;
+      return null;
     }
-    out.push(Planner.farApart(a, b)
-      ? `<li class="hop walk far"><span class="ico ico-warn" aria-hidden="true"></span><span>${esc(d + " · " + t("walkFar", { min }))}</span></li>`
-      : `<li class="hop walk"><span class="ico ico-walk" aria-hidden="true"></span><span>${esc(t("walkAbout", { km: d, min }))}</span></li>`);
+    if (Planner.farApart(a, b)) {
+      out.push(`<li class="hop walk far"><span class="ico ico-warn" aria-hidden="true"></span><span>${esc(d + " · " + t("walkFar", { min }))}</span></li>`);
+      return null;
+    }
+    return min;
   };
-  if (showStay && stay) out.push(anchor(t("dayStart", { name: stay.name }), true));
+  if (showStay && stay) out.push(anchor("start", `<span class="rowTime"><b class="rowStart">${esc(t("rowStart"))}</b></span>`, stay.name, t("rowHotel"), true));
   let prev = showStay && stay ? stay : null, area = null;
   list.forEach((s, i) => {
-    if (prev) walk(prev, s);
+    const w = prev ? walk(prev, s) : null;
     if (s.area && s.area !== area) {
       let n = 1;
       while (list[i + n] && list[i + n].area === s.area) n++;
       out.push(`<li class="areaHead"><h4>${esc(t("areaHeading", { area: s.area, n }))}</h4></li>`);
     }
     area = s.area || null;
-    out.push(dayStopHtml(s, i + 1, color, list));
+    out.push(dayStopHtml(s, i + 1, color, list, { at: sched.get(s.id)?.at, walk: w }));
     prev = s;
   });
-  if (showStay && stay && list.length) { walk(prev, stay); out.push(anchor(t("dayEnd", { name: stay.name }), false)); }
+  if (showStay && stay && list.length) { walk(prev, stay); out.push(anchor("end", `<span class="rowTime"></span>`, t("dayEnd", { name: stay.name }), "", false)); }
   return out.join("");
 }
 
-function dayStopHtml(s, num, color, dayList) {
-  const ro = !!trip.readOnly, unp = num === null;
+function dayStopHtml(s, num, color, dayList, extra = {}) {
+  const unp = num === null;
   const dayCity = unp ? s.city : plannedDays().find((d) => d.date === s.day)?.city;
   const trippy = !unp && dayCity && s.city !== dayCity    // a satellite town sharing a base city's days (Pisa from Florence)
     ? `<p class="stopHours"><span class="ico ico-walk" aria-hidden="true"></span>${esc(t("dayTripTo", { city: s.city }))}</p>` : "";
   const same = TIME_RE.test(s.time) && dayList.some((o) => o.id !== s.id && o.time === s.time && o.day === s.day)
     ? `<p class="stopHours">${esc(t("fixedSameTime", { time: fmtClock(s.time) }))}</p>` : "";
-  const btns = ro ? "" : `<div class="stopActions">${unp ? "" : mustButton(s)}${rowBtn("move", s, t("stopMove"), t("stopMoveNamed", { name: s.name }), ' aria-haspopup="dialog"')}${
-    unp ? "" : rowBtn("time", s, t(TIME_RE.test(s.time) ? "fixedChange" : "fixedSet"), t(TIME_RE.test(s.time) ? "fixedChangeNamed" : "fixedSetNamed", { name: s.name }))}</div>`;
-  return `<li class="stop dayStop${unp ? " unplanned" : ""}" data-id="${esc(s.id)}">
-    ${unp ? "" : `<span class="num" style="background:${esc(color)}">${num}</span>`}
-    <div class="stopBody">
-      <div class="stopName">${esc(s.name)}${unp ? "" : timeBadge(s)}${mustBadge(s, !unp && !ro)}</div>
-      <div class="stopAddr">${esc(s.formatted)}</div>
-      ${s.note ? `<div class="stopNote">${esc(s.note)}</div>` : ""}
-      ${trippy}${unp ? "" : stopHoursHtml(s)}${same}${(() => { const c = unp ? null : stopCard(s.id, ["duplicate"]); return c ? suggCardHtml(c) : ""; })()}
-      ${btns}
-    </div>
-    ${delButton(s)}
-  </li>`;
+  const alerts = trippy + (unp ? "" : stopHoursHtml(s)) + same + (unp ? "" : dupCardHtml(s));
+  return rowHtml(s, { num: unp ? null : num, showTime: !unp, at: extra.at, walk: extra.walk, day: !unp, unp, alerts: alertsHtml(alerts) });
 }
 
 function renderDays(groups) {
@@ -1948,25 +2174,24 @@ function renderDayView() {
   const colors = new Map(organize().map((g) => [g.city, g.color]));
   const col = (c) => colors.get(c) || COLORS[0];
 
-  // picker (options rebuilt only when they change)
-  const opts = days.map((d) => `<option value="${esc(d.date)}">${esc(t(d.type === "dayTrip" ? "dayOptDayTrip" : d.type === "overnight" ? "dayOptNight" : "dayHeading", { date: dayShort(d.date), city: d.city }))}</option>`).join("")
-    + `<option value="all">${esc(t("dayAll"))}</option><option value="unplanned">${esc(t("dayUnplanned", { n: unplanned.length }))}</option>`;
-  if (opts !== pickerHtml) { $("daySelect").innerHTML = opts; pickerHtml = opts; }
-  $("daySelect").value = dayShown;
-  const at = dates.indexOf(dayShown);
-  $("dayPrev").disabled = at <= 0;
-  $("dayNext").disabled = at < 0 || at >= dates.length - 1;
+  // the day buttons (rebuilt only when they change, so focus stays on the button she pressed)
+  const chip = (day, top, sub, cls = "") => `<button type="button" class="dayChip${cls}" data-day="${esc(day)}"><span class="chipTop">${esc(top)}</span>${sub ? `<span class="chipSub">${esc(sub)}</span>` : ""}</button>`;
+  const opts = days.map((d) => chip(d.date, `${fmtDate(d.date, { weekday: "short" })} ${fmtDate(d.date, { day: "numeric" })}`, d.city)).join("")
+    + chip("all", t("dayAll"), "", " plain") + chip("unplanned", t("dayUnplanned", { n: unplanned.length }), "", " plain");
+  if (opts !== pickerHtml) { $("dayStrip").innerHTML = opts; pickerHtml = opts; }
+  markDayChips();
 
   $("hotelHolder").append($("hotelBox"));         // park it so the body can be rebuilt
   suggCompute("day");
   legsNow = Planner.longLegs(trip, stops);
+  readTickets();
   let html = suggSummaryHtml() + (hoursChecked ? "" : `<p class="dayNote"><span class="ico ico-clock" aria-hidden="true"></span><span>${esc(t("hoursNotSaved"))}</span></p>`);
   const drawn = [], hotels = [];
   let restart = true;
   if (dayShown === "unplanned") {
     html += `<div class="dayBlock"><h3 class="dayHeading" tabindex="-1">${esc(t("dayUnplanned", { n: unplanned.length }))}</h3>
       <p class="dayMeta">${esc(t(unplanned.length ? "dayUnplannedIntro" : "dayUnplannedNone"))}</p>
-      ${unplanned.length ? `<ol class="stops dayList">${unplanned.map((s) => dayStopHtml(s, null, "", unplanned)).join("")}</ol>` : ""}</div>`;
+      ${unplanned.length ? `<div class="stopsCard"><ol class="stops dayList">${unplanned.map((s) => dayStopHtml(s, null, "", unplanned)).join("")}</ol>${cardFootHtml(unplanned, false)}</div>` : ""}</div>`;
     drawn.push({ color: "#6b7280", stops: unplanned });
   } else {
     const shown = dayShown === "all" ? days : days.filter((d) => d.date === dayShown);
@@ -1986,6 +2211,21 @@ function renderDayView() {
   if (slot) { slot.replaceWith($("hotelBox")); prepHotel(slot.dataset.city); }
   setBusy(!!hoursRun);
   drawMap(drawn, { restart, hotels });
+  watchPhotos();
+}
+
+// The current day's button: filled, aria-current="date" (the All days and Unplanned buttons use "true"), and scrolled into view
+function markDayChips() {
+  const strip = $("dayStrip");
+  let cur = null;
+  strip.querySelectorAll(".dayChip").forEach((b) => {
+    const on = b.dataset.day === dayShown;
+    if (on) { b.setAttribute("aria-current", /^\d/.test(b.dataset.day) ? "date" : "true"); cur = b; } else b.removeAttribute("aria-current");
+  });
+  if (cur) {
+    const left = cur.offsetLeft - (strip.clientWidth - cur.offsetWidth) / 2;
+    if (Math.abs(strip.scrollLeft - left) > 1) strip.scrollTo({ left: Math.max(0, left), behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+  }
 }
 
 // Minutes a day asks for: each visit and its overhead, plus the walks (the planner's own numbers)
@@ -2021,12 +2261,12 @@ function dayLegHtml(i) {
 }
 
 function dayBlockHtml(d, i, n, list, stay, color, single) {
-  const heading = t("dayHeading", { date: dayShort(d.date), city: d.city });
+  const heading = t("dayHeadingFull", { i: i + 1, date: dayShort(d.date), city: d.city });
   const moved = list.filter((s) => moveInfo.get(s.id)?.to === d.date).length;
   const cards = single ? dayCards(d.date) : [], cardFull = cards.some((x) => x.s.kind === "dayFull");
   const mine = sg.items.filter((x) => x.date === d.date).length;
   let h = `<div class="dayBlock"><h3 class="dayHeading" tabindex="-1"><span class="dot" style="background:${esc(color)}"></span>${esc(heading)}</h3>
-    ${dayTypeHtml(d, i)}<p class="dayMeta">${esc(t("dayPosition", { i: i + 1, n }) + " · " + t("stopsCount", { n: list.length }) + (!single && mine ? " · " + t("suggCount", { n: mine }) : ""))}</p>
+    ${dayTypeHtml(d, i)}<p class="dayMeta">${esc([t("placesCount", { n: list.length }), ...(list.length ? [aboutText(dayLoad(list))] : [])].join(" · ") + (!single && mine ? " · " + t("suggCount", { n: mine }) : ""))}</p>
     ${dayLegHtml(i)}${single ? suggMoreHtml() : ""}${cards.map((x) => suggCardHtml(x)).join("")}`;
   if (single && list.length) {
     const wide = window.matchMedia("(min-width: 700px)").matches;
@@ -2041,7 +2281,7 @@ function dayBlockHtml(d, i, n, list, stay, color, single) {
   const unknown = hoursChecked ? list.filter((s) => !hoursMap.has(s.id)).length : 0;
   if (unknown > 1) h += `<p class="dayNote"><span>${esc(t("hoursUnknownCount", { n: unknown }))}</span></p>`;
   h += list.length
-    ? `<ol class="stops dayList">${dayRowsHtml(list, { stay, color, showStay: single })}</ol>`
+    ? `<div class="stopsCard"><ol class="stops dayList">${dayRowsHtml(list, { stay: stay || null, color, showStay: single })}</ol>${cardFootHtml(list, true)}</div>`
     : `<div class="dayState"><p>${esc(t("dayEmpty"))}</p><button type="button" class="btnSecondary" data-act="addstop">${esc(t("dayAddStop"))}</button></div>`;
   if (single) {
     h += `<div data-hotel-slot data-city="${esc(d.city)}"></div>
@@ -2059,16 +2299,18 @@ function selectDay(v) {
   $("dayStatus").textContent = d ? `${t("dayHeading", { date: dayShort(v), city: d.city })}, ${t("stopsCount", { n: Planner.dayStops(trip, stops, v).length })}`
     : v === "all" ? t("dayAll") : t("dayUnplanned", { n: unplannedList().length });
 }
-$("daySelect").addEventListener("change", () => selectDay($("daySelect").value));
-const stepDay = (by) => {
-  const dates = plannedDays().map((d) => d.date), i = dates.indexOf(dayShown);
-  if (i < 0 || !dates[i + by]) return;
-  selectDay(dates[i + by]);
-  const mine = $(by > 0 ? "dayNext" : "dayPrev");
-  if (mine.disabled) $(by > 0 ? "dayPrev" : "dayNext").focus();    // the end of the trip: keep focus on a working button
-};
-$("dayPrev").addEventListener("click", () => stepDay(-1));
-$("dayNext").addEventListener("click", () => stepDay(1));
+$("dayStrip").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-day]");
+  if (b && trip) selectDay(b.dataset.day);
+});
+// Arrow keys, Home and End move between the day buttons (Tab reaches them all as well)
+$("dayStrip").addEventListener("keydown", (e) => {
+  const keys = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -1, ArrowDown: 1 };
+  const all = [...$("dayStrip").querySelectorAll(".dayChip")], i = all.indexOf(document.activeElement);
+  if (i < 0 || !(e.key in keys || e.key === "Home" || e.key === "End")) return;
+  e.preventDefault();
+  all[e.key === "Home" ? 0 : e.key === "End" ? all.length - 1 : Math.min(all.length - 1, Math.max(0, i + keys[e.key]))].focus();
+});
 
 $("dayBody").addEventListener("click", (e) => {
   if (suggClick(e) || stopClick(e)) return;
@@ -2091,7 +2333,7 @@ function startReplan() { replanning = true; setup = null; render(); $("planDaysB
 // "Your days don't follow your starting and ending cities yet" (ux.md D2.B): only a notice; nothing reshuffles until Plan my days
 let staleLater = false;          // "Not now": hidden for this visit to the trip
 $("dayStalePlan").addEventListener("click", startReplan);
-$("dayStaleLater").addEventListener("click", () => { staleLater = true; $("dayStaleNote").hidden = true; $("daySelect").focus(); });
+$("dayStaleLater").addEventListener("click", () => { staleLater = true; $("dayStaleNote").hidden = true; ($("dayStrip").querySelector("[aria-current]") || $("dayStrip").querySelector(".dayChip"))?.focus(); });
 const staleShown = () => !!trip && !trip.readOnly && !staleLater && !replanning && hasPlan() && Planner.orderStale(trip, stops);
 
 // Keep on Monday: back to the first day and never moved by a re-plan (keepDay)
@@ -2106,6 +2348,9 @@ function keepOnDay(id, date) {
 }
 
 function focusRow(id, act) {
+  openRows.add(id);                                    // the buttons live in the row's detail: open it
+  [...$("dayBody").querySelectorAll(".stop")].find((x) => x.dataset.id === id)?.querySelector(".rowToggle")?.setAttribute("aria-expanded", "true");
+  [...$("dayBody").querySelectorAll(".stop")].find((x) => x.dataset.id === id)?.querySelector(".rowMore")?.removeAttribute("hidden");
   const el = [...$("dayBody").querySelectorAll(`.stopActions [data-act="${act}"]`)].find((x) => x.dataset.id === id);
   (el || $("dayBody").querySelector(".dayHeading"))?.focus();
 }

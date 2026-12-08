@@ -119,8 +119,8 @@ const rowOf = (page, id) => page.locator(`#dayBody .stop[data-id="${id}"]`);
 const status = (page) => txt(page, "#msg");
 const sideways = (page) => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
 const waitMap = (page) => page.waitForFunction(() => window.google && document.querySelector("#mapNote").hidden);
-const dayOptions = (page) => page.$$eval("#daySelect option", (o) => o.map((x) => x.textContent));
-const selected = (page) => page.evaluate(() => document.querySelector("#daySelect").value);
+const dayOptions = (page) => page.$$eval("#dayStrip .dayChip", (o) => o.map((x) => x.textContent.replace(/\s+/g, " ").trim()));
+const selected = (page) => page.evaluate(() => document.querySelector('#dayStrip [aria-current]')?.dataset.day);
 async function toByDay(page) { await page.check('input[name="planView"][value="day"]'); }
 // Sets the steppers, e.g. {Roma: 3, Napoli: 1, Firenze: 2}. The key is the group's main city (data-city).
 async function setCounts(page, want) {
@@ -232,31 +232,31 @@ const { ctx: C, page: P } = await open({ seed: seedMain });
   ok(t1.days.length === 6 && t1.days[0].city === "Roma" && t1.days[3].city === "Napoli" && t1.days[5].city === "Firenze", "3c days saved: 3 Roma, 1 Napoli, 2 Firenze: " + t1.days.map((d) => d.city).join());
   ok(t1.stops.every((s) => /^2027-03-/.test(s.day)), "3d every stop has a day");
   const opts = await dayOptions(P);
-  ok(opts.length === 8 && /^Mon, Mar 8 · Roma$/.test(opts[0]) && opts[6] === "All days" && /^Unplanned \(0\)$/.test(opts[7]), "3e picker: 6 days, All days, Unplanned (0): " + opts.join(" | "));
+  ok(opts.length === 8 && /^Mon 8Roma$/.test(opts[0]) && opts[6] === "All days" && /^Unplanned \(0\)$/.test(opts[7]), "3e day buttons: 6 days, All days, Unplanned (0): " + opts.join(" | "));
   const stored = JSON.stringify(await P.evaluate(() => ({ ...localStorage })));
   ok(!/regularOpeningHours|weekdayDescriptions|periods|"fetched"/.test(stored), "3f nothing about opening hours in localStorage");
   const pday = t1.stops.find((s) => s.id === "p1").day;
-  await P.selectOption("#daySelect", pday);
+  await P.click(`#dayStrip [data-day="${pday}"]`);
   ok(/Day trip to Pisa/.test(await rowOf(P, "p1").textContent()), "3g Pisa shares Firenze's days: its row says 'Day trip to Pisa'");
-  await P.selectOption("#daySelect", "2027-03-08");
+  await P.click(`#dayStrip [data-day="${"2027-03-08"}"]`);
 }
 
 // ---------- 4. The day view, picker, notes, links ----------
 {
   ok((await selected(P)) === "2027-03-08", "4a the first day is shown");
-  ok(await P.isDisabled("#dayPrev") && !(await P.isDisabled("#dayNext")), "4b Previous is disabled on the first day");
-  ok((await txt(P, ".dayHeading")) === "Mon, Mar 8 · Roma" && /Day 1 of 6 · \d stops?/.test(await txt(P, ".dayMeta")), "4c heading and 'Day 1 of 6': " + (await txt(P, ".dayMeta")));
-  await P.click("#dayNext");
-  ok((await selected(P)) === "2027-03-09" && (await P.evaluate(() => document.activeElement.id)) === "dayNext", "4d Next steps to Tuesday and keeps focus on the button");
+  ok((await P.locator("#dayStrip .dayChip").first().getAttribute("aria-current")) === "date", "4b the first day button is the current one (aria-current=date)");
+  ok((await txt(P, ".dayHeading")) === "Day 1 · Mon, Mar 8 · Roma" && /^\d places?( · about [\d.]+ h| · about \d+ min)?$/.test(await txt(P, ".dayMeta")), "4c heading 'Day 1 · Mon, Mar 8 · Roma' and '5 places · about 6 h': " + (await txt(P, ".dayMeta")));
+  await P.click('#dayStrip [data-day="2027-03-09"]');
+  ok((await selected(P)) === "2027-03-09" && (await P.evaluate(() => document.activeElement.dataset.day)) === "2027-03-09", "4d tapping Tuesday shows it and keeps focus on that button");
   ok((await txt(P, "#dayStatus")).startsWith("Tue, Mar 9 · Roma, "), "4e a status line says which day is showing: " + (await txt(P, "#dayStatus")));
-  await P.selectOption("#daySelect", "2027-03-13");
-  ok(await P.isDisabled("#dayNext") && !(await P.isDisabled("#dayPrev")), "4f Next is disabled on the last day");
-  await P.selectOption("#daySelect", "all");
+  await P.click(`#dayStrip [data-day="${"2027-03-13"}"]`);
+  ok((await selected(P)) === "2027-03-13" && (await P.locator("#dayStrip [aria-current]").count()) === 1, "4f the last day is current, and only one button is");
+  await P.click(`#dayStrip [data-day="${"all"}"]`);
   const heads = await all(P, "#dayBody .dayHeading");
-  ok(heads.length === 6 && (await P.locator("#dayBody .dayLinks").count()) === 0 && (await P.isDisabled("#dayPrev")) && (await P.isDisabled("#dayNext")), "4g All days: a heading per day, no links, prev/next disabled");
-  await P.selectOption("#daySelect", "unplanned");
+  ok(heads.length === 6 && (await P.locator("#dayBody .dayLinks").count()) === 0 && (await selected(P)) === "all", "4g All days: a heading per day, no links, the All days button is current");
+  await P.click(`#dayStrip [data-day="${"unplanned"}"]`);
   ok((await txt(P, ".dayHeading")) === "Unplanned (0)" && (await txt(P, ".dayMeta")) === "Every stop has a day.", "4h Unplanned with nothing in it says so");
-  await P.selectOption("#daySelect", "2027-03-08");
+  await P.click(`#dayStrip [data-day="${"2027-03-08"}"]`);
   const links = await P.$$eval("#dayBody .dayLinks a", (a) => a.map((x) => ({ href: x.href, target: x.target, rel: x.rel, text: x.textContent.replace(/\s+/g, " ").trim() })));
   ok(links.length === 1 && links[0].target === "_blank" && /noopener/.test(links[0].rel) && /Open this day in Google Maps/.test(links[0].text) && links[0].href.startsWith("https://www.google.com/maps/"), "4i one link, new tab, noopener: " + (links[0]?.text));
   // numbering per day
@@ -275,7 +275,7 @@ const { ctx: C, page: P } = await open({ seed: seedMain });
   const t1 = await trip(P, "t1");
   const colo = t1.stops.find((s) => s.id === "r1");
   ok(colo.day !== "2027-03-08", "5a Colosseum (closed Mondays) was not left on Monday: " + colo.day);
-  await P.selectOption("#daySelect", colo.day);
+  await P.click(`#dayStrip [data-day="${colo.day}"]`);
   const row = await rowOf(P, "r1").textContent();
   ok(/Closed on Monday\. Moved to \w+, Mar \d+\./.test(row.replace(/\s+/g, " ")), "5b the row says it was moved because it's closed: " + row.replace(/\s+/g, " ").slice(0, 160));
   ok(/1 stop moved because it's closed\./.test(await txt(P, "#dayBody")), "5c the day says how many stops moved: " + (await txt(P, "#dayBody")).slice(0, 120));
@@ -287,13 +287,13 @@ const { ctx: C, page: P } = await open({ seed: seedMain });
   const after = await trip(P, "t1");
   const colo2 = after.stops.find((s) => s.id === "r1");
   ok(colo2.day === "2027-03-08" && colo2.keepDay === true, "5g Keep on Monday puts it back on Monday and sets keepDay");
-  await P.selectOption("#daySelect", "2027-03-08");
+  await P.click(`#dayStrip [data-day="${"2027-03-08"}"]`);
   ok(/Closed on Monday\. Pick another day\.|Closed on Monday\./.test(await rowOf(P, "r1").textContent()), "5h on Monday it is flagged closed, not moved");
 }
 
 // ---------- 6. Move and Undo; keepDay; a re-plan keeps a hand move ----------
 {
-  await P.selectOption("#daySelect", "2027-03-08");
+  await P.click(`#dayStrip [data-day="${"2027-03-08"}"]`);
   const t1 = await trip(P, "t1");
   const mon = t1.stops.filter((s) => s.day === "2027-03-08");
   const target = mon.find((s) => s.id !== "r1");
@@ -321,7 +321,7 @@ const { ctx: C, page: P } = await open({ seed: seedMain });
   await mv.click();
   await P.click("#moveUnplanned");
   ok(!("day" in (await trip(P, "t1")).stops.find((s) => s.id === target.id)) && /Unplanned \(1\)/.test((await dayOptions(P)).pop()), "6j Move to Unplanned drops the day; the picker counts it");
-  await P.selectOption("#daySelect", "unplanned");
+  await P.click(`#dayStrip [data-day="${"unplanned"}"]`);
   const unRow = rowOf(P, target.id);
   ok((await unRow.locator('.stopActions [data-act="time"]').count()) === 0 && (await unRow.locator(".num").count()) === 0 && (await unRow.locator('.stopActions [data-act="move"]').count()) === 1, "6k an unplanned row has Move only: no number, no Set time");
   // move it to Wed by hand then re-plan: it stays
@@ -334,7 +334,7 @@ const { ctx: C, page: P } = await open({ seed: seedMain });
   const t1 = await trip(P, "t1");
   const target = t1.stops.find((s) => s.keepDay && s.day === "2027-03-10");   // moved by hand at the end of section 6
   ok((await trip(P, "t1")).stops.find((s) => s.id === target.id).day === "2027-03-10", "6l moved by hand to Wednesday");
-  await P.selectOption("#daySelect", "2027-03-08");
+  await P.click(`#dayStrip [data-day="${"2027-03-08"}"]`);
   await P.click("#replanBtn");
   ok(await P.isVisible("#daySetup") && (await P.locator(".cityDay .stepVal").allTextContents()).join() === "3,1,2", "6m Plan days again shows the setup with today's split (3, 1, 2)");
   await P.click("#planDaysBtn");
@@ -346,7 +346,7 @@ const { ctx: C, page: P } = await open({ seed: seedMain });
 
 // ---------- 7. Fixed times ----------
 {
-  await P.selectOption("#daySelect", "2027-03-08");
+  await P.click(`#dayStrip [data-day="${"2027-03-08"}"]`);
   const set = P.locator('#dayBody .stop[data-id="r1"] .stopActions [data-act="time"]');
   ok((await set.textContent()) === "Set time" && (await set.getAttribute("aria-label")) === "Set time for Colosseum", "7a Set time names the stop");
   await set.focus(); await P.keyboard.press("Enter");
@@ -360,7 +360,7 @@ const { ctx: C, page: P } = await open({ seed: seedMain });
   ok(!(await P.isVisible("#timeDialog")) && /^Fixed Colosseum at 10:00/.test(await status(P)), "7f saved: " + (await status(P)));
   const fixed = (await trip(P, "t1")).stops.find((s) => s.id === "r1");
   ok(fixed.time === "10:00" && fixed.day === "2027-03-08", "7g the time is saved with the day");
-  ok(/Fixed 10:00/.test(await rowOf(P, "r1").locator(".timeBadge").textContent()), "7h the row shows 'Fixed 10:00'");
+  ok(/^10:00/.test(await rowOf(P, "r1").locator(".rowTime").textContent()) && /Fixed time/.test(await rowOf(P, "r1").locator(".rowFixed").textContent()), "7h the row shows 10:00 in the time column and the words 'Fixed time'");
   ok((await P.evaluate(() => document.activeElement.dataset.act + ":" + document.activeElement.textContent)) === "time:Change time", "7i focus returns to the stop's button, now 'Change time'");
   if (await rowOf(P, "r1").locator(".suggNot").count()) await rowOf(P, "r1").locator(".suggNot").click();   // Phase 1b: a suggestion card replaces the plain warning until Not now
   ok(/This stop is fixed, so it didn't move/.test(await rowOf(P, "r1").textContent()) && (await rowOf(P, "r1").locator(".stopWarn button").textContent()) === "Change day", "7j closed that day and fixed: says so and offers Change day");
@@ -379,7 +379,7 @@ const { ctx: C, page: P } = await open({ seed: seedMain });
   ok(rp.find((s) => s.id === "r1").time === "10:00" && rp.find((s) => s.id === "r1").day === "2027-03-08", "7n Plan days again keeps the fixed stop on its day and time");
   ok(/This stop is fixed, so it didn't move/.test(await rowOf(P, "r1").textContent()), "7o and still says it's closed rather than moving it");
   // time-level: Duomo opens at 13:00
-  await P.selectOption("#daySelect", (await trip(P, "t1")).stops.find((s) => s.id === "f1").day);
+  await P.click(`#dayStrip [data-day="${(await trip(P, "t1")).stops.find((s) => s.id === "f1").day}"]`);
   await P.locator('#dayBody .stop[data-id="f1"] .stopActions [data-act="time"]').click();
   await P.fill("#timeInput", "08:00"); await P.click("#timeSave");
   await dismissAll(P);
@@ -391,7 +391,7 @@ const { ctx: C, page: P } = await open({ seed: seedMain });
   ok(/^Moved Duomo to Saturday, Mar 13\. Still fixed at 8:00 AM\./.test(await txt(P, "#tripToastText")) && (await trip(P, "t1")).stops.find((s) => s.id === "f1").time === "08:00", "7q a hand move keeps the fixed time and says so: " + (await txt(P, "#tripToastText")));
   await P.click("#tripToastUndo");
   // remove the time from Colosseum
-  await P.selectOption("#daySelect", "2027-03-08");
+  await P.click(`#dayStrip [data-day="${"2027-03-08"}"]`);
   await P.locator('#dayBody .stop[data-id="r1"] .stopActions [data-act="time"]').click();
   await P.click("#timeRemoveBtn");
   const rm = (await trip(P, "t1")).stops.find((s) => s.id === "r1");
@@ -419,7 +419,7 @@ const { ctx: C, page: P } = await open({ seed: seedMain });
   ok(after.endDate === "2027-03-11" && after.days.length === 4 && !("day" in d) && !("time" in d), "8f confirmed: dates shortened, the stop is unplanned and its time cleared");
   ok(/^2 days removed\. \d+ stops? (is|are) now unplanned\. 1 fixed time was cleared\.$/.test(await status(P)), "8g the status says what happened: " + (await status(P)));
   ok(after.stops.length === MAIN.length, "8h no stop was deleted");
-  await P.selectOption("#daySelect", "unplanned");
+  await P.click(`#dayStrip [data-day="${"unplanned"}"]`);
   ok(/Unplanned \(\d+\)/.test(await txt(P, ".dayHeading")) && (await rowOf(P, "f1").count()) === 1, "8i the stop is in Unplanned");
   // a stop added now has no day: 'It's unplanned' with a Move button
   await P.evaluate(() => { document.querySelector("#name").value = "Trevi Two"; document.querySelector("#address").value = "Trevi Two, Roma"; });
@@ -437,7 +437,7 @@ const { ctx: C, page: P } = await open({ seed: seedMain });
   ok(kept.keepDay === true && kept.day === "2027-03-08", "9e Keep on Monday survived the reload");
   // Check opening hours: progress, then results; it only warns, it never moves
   const before = (await trip(P, "t1")).stops.map((s) => s.id + s.day).join();
-  await P.selectOption("#daySelect", "2027-03-08");
+  await P.click(`#dayStrip [data-day="${"2027-03-08"}"]`);
   await P.click("#checkHoursBtn");
   await P.waitForFunction(() => !document.querySelector("#hoursProgress").hidden && /^Checking opening hours… \d+ of 12$/.test(document.querySelector("#hoursProgressText").textContent));
   ok(await P.isDisabled("#checkHoursBtn"), "9f while checking, the button is disabled and the progress line shows 'n of 12'");
@@ -454,7 +454,7 @@ const { ctx: C, page: P } = await open({ seed: seedMain });
   ok(detailsAfter - detailsBefore === 1, "9k Try again asks only about the one that failed (" + (detailsAfter - detailsBefore) + ")");
   // Hours unknown (Google has none for the Vatican) shows with a link out
   const vday = (await trip(P, "t1")).stops.find((s) => s.id === "r6").day;
-  await P.selectOption("#daySelect", vday);
+  await P.click(`#dayStrip [data-day="${vday}"]`);
   const vr = rowOf(P, "r6");
   ok(/Hours unknown/.test(await vr.textContent()) && (await vr.locator(".stopHours a").getAttribute("href")).startsWith("https://www.google.com/maps/") && (await vr.locator(".stopHours a").getAttribute("rel")).includes("noopener"), "9l Hours unknown + a Check on Google Maps link");
   const stored = JSON.stringify(await P.evaluate(() => ({ ...localStorage })));
@@ -480,11 +480,11 @@ const { ctx: C, page: P } = await open({ seed: seedMain });
   await P.click("#hotelAddBtn");
   await P.waitForSelector("#dayBody .dayAnchor");
   const anchors = await all(P, "#dayBody .dayAnchor");
-  ok(anchors.length === 2 && anchors[0].startsWith("Start: Hotel Raphael") && anchors[1] === "Back to Hotel Raphael", "10f start and back rows: " + anchors.join(" | "));
-  ok((await P.locator("#dayBody .hop.walk").count()) === 3, "10g walking rows hotel to first stop, between, and last stop to hotel");
+  ok(anchors.length === 2 && anchors[0].startsWith("StartHotel Raphael") && anchors[1].startsWith("Back to Hotel Raphael"), "10f start and back rows: " + anchors.join(" | "));
+  ok((await P.locator("#dayBody .rowTime small, #dayBody .hop.walk").count()) >= 2, "10g the walk from the hotel to the first stop and the one between the stops show (under the times, or as a row when far); the way back shows only when far");
   const farr = (await trip(P, "far")).stays;
   ok(farr.length === 1 && farr[0].city === "Roma" && farr[0].name === "Hotel Raphael" && farr[0].placeId, "10h the hotel is saved on the trip for that city");
-  ok((await P.locator("#dayBody .stop").count()) === 2 && /2 stops/.test(await txt(P, ".dayMeta")), "10i the hotel is not counted as a stop");
+  ok((await P.locator("#dayBody .stop").count()) === 2 && /^2 places/.test(await txt(P, ".dayMeta")), "10i the hotel is not counted as a stop");
   ok(/^Where you're staying: Hotel Raphael$/.test(await txt(P, "#hotelSummary")), "10j the card now names the hotel");
   const link = await P.getAttribute("#dayBody .dayLinks a", "href");
   ok(link.includes("origin=41.899") && link.includes("destination=41.899"), "10k the day link starts and ends at the hotel");
@@ -605,7 +605,7 @@ const PLANNED = (extra = {}) => {
   await es.page.waitForSelector("#daySetup:not([hidden])");
   ok((await txt(es.page, "#daySetupTitle")) === "Planifica tus días" && /1 día/.test(await txt(es.page, "#daySetupRange")) && (await txt(es.page, "#planDaysBtn")) === "Planificar mis días", "13i the setup is in Spanish, '1 día'");
   await es.page.click("#planDaysBtn"); await es.page.waitForSelector("#dayView:not([hidden])");
-  ok(/Día 1 de 1 · 1 parada/.test(await txt(es.page, ".dayMeta")) && (await es.page.locator('#dayBody .stopActions [data-act="move"]').textContent()) === "Mover", "13j the day view is in Spanish: 'Día 1 de 1 · 1 parada', Mover");
+  ok(/^1 lugar\b/.test(await txt(es.page, ".dayMeta")) && (await es.page.locator('#dayBody .stopActions [data-act="move"]').textContent()) === "Mover", "13j the day view is in Spanish: '1 lugar', Mover");
   ok(/lun/.test(await txt(es.page, ".dayHeading")), "13k dates follow the app language: " + (await txt(es.page, ".dayHeading")));
   await es.ctx.close();
 }
@@ -622,10 +622,10 @@ const PLANNED = (extra = {}) => {
     ok((await sideways(page)) <= 0, `14 ${tag}: By city, no sideways scroll`);
     await toByDay(page);
     ok((await sideways(page)) <= 0, `14 ${tag}: day view, no sideways scroll`);
-    await page.selectOption("#daySelect", "all");
+    await page.click(`#dayStrip [data-day="${"all"}"]`);
     ok((await sideways(page)) <= 0, `14 ${tag}: All days, no sideways scroll`);
-    await page.selectOption("#daySelect", "2027-03-08");
-    const small = await page.evaluate(() => [...document.querySelectorAll("#dayBody .rowBtn, #dayBody .del, #dayPrev, #dayNext, #daySelect, #checkHoursBtn, #replanBtn, #clear, #viewSwitch .seg span")]
+    await page.click(`#dayStrip [data-day="${"2027-03-08"}"]`);
+    const small = await page.evaluate(() => [...document.querySelectorAll("#dayBody .rowBtn, #dayBody .del, #dayStrip .dayChip, #checkHoursBtn, #replanBtn, #clear, #viewSwitch .seg span")]
       .filter((el) => el.offsetParent).map((el) => ({ n: el.className || el.id, h: Math.round(el.getBoundingClientRect().height), w: Math.round(el.getBoundingClientRect().width) })).filter((b) => b.h < 44 || b.w < 44 && !/seg|rowBtn|link/.test(b.n)));
     ok(small.length === 0, `14 ${tag}: day controls are at least 44 px: ` + JSON.stringify(small));
     await page.click("#editTripBtn");
@@ -662,8 +662,10 @@ const PLANNED = (extra = {}) => {
   ok(await page.evaluate(() => document.querySelector("#moveDialog").contains(document.activeElement) || document.activeElement === document.body), "15d Tab stays in the Move sheet");
   await page.keyboard.press("Escape");
   // day picker by keyboard
-  await page.focus("#dayNext"); await page.keyboard.press("Enter");
-  ok((await selected(page)) === "2027-03-09" && (await page.evaluate(() => document.activeElement.id)) === "dayPrev", "15e Enter steps the day; on the last day focus moves to Previous instead of being lost");
+  await page.focus('#dayStrip [data-day="2027-03-08"]'); await page.keyboard.press("ArrowRight");
+  ok((await page.evaluate(() => document.activeElement.dataset.day)) === "2027-03-09", "15e ArrowRight moves focus to the next day button");
+  await page.keyboard.press("Enter");
+  ok((await selected(page)) === "2027-03-09", "15e2 Enter on a day button shows that day");
   // the By city | By day switch by arrow keys
   await page.focus('input[name="planView"][value="day"]'); await page.keyboard.press("ArrowLeft");
   ok(await page.isChecked('input[name="planView"][value="city"]') && await page.isVisible("#groups"), "15f arrow keys switch By city | By day");

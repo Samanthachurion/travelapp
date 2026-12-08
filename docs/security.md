@@ -81,7 +81,11 @@ The live site doesn't send a CSP yet. The tested policy is `knowledge/security/e
 sign-in tests (`knowledge/qa-engineer/examples/04-sign-in-stub.mjs`) run under it with no violations. With
 sign-in, `connect-src` includes `https://*.supabase.co` (narrow it to your project's host once known). The Budget view's
 exchange rates come from `https://api.frankfurter.dev` (also in `connect-src`; a plain GET with no key and only currency codes
-sent; the answer is checked as numbers before it is used). The Agent Console
+sent; the answer is checked as numbers before it is used). Place photos (`photos.js`) read
+`https://en.wikipedia.org`, `https://es.wikipedia.org`, `https://it.wikipedia.org` and `https://commons.wikimedia.org` (`connect-src`,
+plain GETs with only a place name, a city and coordinates) and show pictures from `https://thumb.wikimedia.org` and `https://upload.wikimedia.org` (`img-src`). The three
+Wikipedias are listed one by one, not as `https://*.wikipedia.org`, because the code only ever asks those three (add a host here and in
+`photos.js` `LANGS` together). The Agent Console
 calls only its own `/api/` functions (`'self'`), so it needs nothing more.
 `script-src` stays `'self' https://maps.googleapis.com` because supabase-js is served from this site.
 Adding `_headers` to the live site is a separate change for `netlify-engineer` and `security`, tested with the

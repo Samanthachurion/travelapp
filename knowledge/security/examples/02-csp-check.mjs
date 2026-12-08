@@ -28,7 +28,7 @@ await page.waitForFunction(() => document.querySelector("#mapNote").hidden);
 await page.fill("#name", "<img src=x onerror=alert(1)>"); await page.press("#name", "Escape");
 await page.fill("#address", "trevi"); await page.click("#addBtn");
 await page.waitForFunction(() => document.querySelector("#msg").textContent.includes("Added"));
-ok((await page.textContent(".stopName")) === "<img src=x onerror=alert(1)>", "a hostile stop name shows as text");
+ok((await page.textContent(".stopName")) === "1. <img src=x onerror=alert(1)>", "a hostile stop name shows as text");
 ok((await page.$$("img[src='x']")).length === 0, "no <img> was injected");
 ok((await page.evaluate(() => window.__violations)).length === 0, "the app runs with no CSP violations");
 await page.evaluate(() => { const s = document.createElement("script"); s.textContent = "window.__pwned = 1"; document.body.append(s); });

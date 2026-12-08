@@ -45,7 +45,7 @@ const open = async (id) => { await P.goto(url + "/?trip=" + id); await P.waitFor
 // 1. By city: one Roma group, one Firenze group; the saved trip converges
 await open("t1");
 ok(JSON.stringify(await heads()) === JSON.stringify(["Roma", "Firenze"]), "1a By city shows one Roma group and one Firenze group: " + (await heads()).join(", "));
-ok(/7 stops in 2 cities|7.*2/.test(await P.textContent("#summary")), "1b summary counts 2 cities: " + (await P.textContent("#summary")));
+ok(/7 (stops in 2 cities|places)/.test(await P.textContent("#summary")), "1b summary counts the 7 places: " + (await P.textContent("#summary")));
 const t1 = await stored("t1");
 ok(t1.v === 1 && t1.stops.length === 7 && t1.stops.filter((s) => s.city === "Roma").length === 5 && t1.stops.filter((s) => s.city === "Firenze").length === 2 &&
   t1.stops.find((s) => s.id === "r3").cityWas === "Rome" && t1.stops.find((s) => s.id === "f2").cityWas === "Florence", "1c saved with one name per city, cityWas kept, v: 1, no stop lost");

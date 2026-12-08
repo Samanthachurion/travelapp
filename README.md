@@ -25,6 +25,26 @@ in the same colors as the map, how many stops and cities it has, and which citie
 - Trips are saved in your browser on this device only. A link to a trip doesn't open it on another device.
 - The map (Google Maps) loads only when you open a trip, not on the list.
 
+## The trip page layout
+
+- **Phone:** the trip's name, its dates ("Mar 3 to Mar 16 · 14 days · 59 places") and **Edit trip** at the top; a short map
+  strip (about 132 px) with numbered pins and a dashed route; then **By city | By day | Budget**. The strip doesn't catch your
+  finger, so the page scrolls normally. **Expand map** opens the map full screen; **Close map** or **Esc** returns.
+- **Laptop (wider than 820 px):** the list takes about two thirds of the width and the map sits on the right third, sticky,
+  with the same **Expand map** button. The header holds the view switch and **Add a place** on one row (on a phone, **Add a
+  place** is the green + beside the switch; it jumps to the form below the list).
+- **Rows:** each stop is a compact row inside one white card: a time column (By day), a 52 px photo, the name, and a small
+  line with the type, the visit time and the ticket price from the Budget ("Free" when free; "~" marks an estimate). A stop
+  with a fixed time says **Fixed time** in green; the hotel is the first row ("Start"). Tap a row to open its address, note,
+  **Must-see / Move / Set time / Remove** and the photo credit. Warnings and suggestions stay visible under the row.
+  By city uses the same rows, with a time column only where a stop has a fixed time.
+- **Times are a guide:** the day starts at 9:30 and adds each visit and walk (the planner's own numbers); a fixed time always
+  wins. The walk from the stop before is under the time ("4 min"); rides over 3 km and far walks keep their own line.
+- **Photos** come from Wikipedia and Wikimedia Commons (free licences only), looked up only for rows near the screen. A place
+  without a free photo shows a pin. Each photo's author and licence are linked in the row's detail, and each card says
+  "Photos from Wikimedia Commons". Wikipedia and Wikimedia Commons are sent only the place's name, its city and its
+  coordinates: never your notes, trip name or account. Found photos are remembered in this browser for up to 90 days.
+
 ## Plan day by day
 
 - **Edit trip** has **Start date** and **End date** (both optional; **Clear dates** empties them). Cards show the dates, and
@@ -42,9 +62,9 @@ in the same colors as the map, how many stops and cities it has, and which citie
   starting city stays first and the ending city last). **Reset to suggested order** brings back the app's order, with Undo.
   A day plan you already made keeps its order until you choose **Plan days again**. When two cities in a row are far apart,
   a **Long travel day** note shows with a link to public transport directions in Google Maps.
-- The day picker (previous, next, a list, **All days**, **Unplanned**) shows one day at a time with numbered stops,
-  walking times ("about 15 min walk", with a flag when two stops are far apart), and **Open this day in Google Maps**
-  (long days split into parts). The map shows only that day.
+- A row of **day buttons** ("Tue 3 / Milano", plus **All days** and **Unplanned**) shows one day at a time with numbered stops,
+  walking times (a flag when two stops are far apart), and **Open this day in Google Maps** (long days split into parts).
+  Tap a day and the map strip shows only that day. Arrow keys move between the buttons.
 - **Move** puts a stop on another day (**Undo** for 15 seconds; a re-plan never undoes a hand move). **Set time** fixes a day
   and time for a stop (a booking, a meeting); planning never moves it. Shortening the dates asks first if it would clear a fixed time.
 - **Add place to stay** (per city) makes each day start and end at your hotel.

@@ -172,8 +172,8 @@ const legsOn = (page, sel = "#groups") => page.evaluate((s) => [...document.quer
 // the legs the planner says (the oracle), as "from>to km-rounded"
 const legSig = (tr, list = ITALY) => Planner.longLegs(tr, list).map((l) => `${l.from}>${l.to} ${Math.round(l.km / 10) * 10}`);
 const pageLegSig = async (page, sel = "#groups") => (await legsOn(page, sel)).map((l) => { const m = /^(.*) to (.*) · about ([\d,.\s]+) km/.exec(l.detail || ""); return m ? `${m[1]}>${m[2]} ${m[3].replace(/[,\s]/g, "")}` : "?"; });
-const numbersOk = (page) => page.evaluate(() => { const nn = [...document.querySelectorAll("#groups .stop .num")].map((e) => +e.textContent); return nn.every((v, i) => v === i + 1) && nn.length; });
-const stopNames = (page) => page.locator("#groups .stopName").allTextContents().then((a) => a.map((x) => x.trim()));
+const numbersOk = (page) => page.evaluate(() => { const nn = [...document.querySelectorAll("#groups .stop .stopName")].map((e) => parseInt(e.textContent, 10)); return nn.every((v, i) => v === i + 1) && nn.length; });
+const stopNames = (page) => page.locator("#groups .stopName").allTextContents().then((a) => a.map((x) => x.trim().replace(/^\d+\. /, "")));
 
 // ======================================================================================================
 console.log("# 1. The owner's trip, By city, 390 px: arrows, pins, blocked presses, rows that move together, focus, saved, reload");
@@ -382,7 +382,7 @@ const markersOk = async (page) => { const m = await page.evaluate(() => __marker
     const PL = planned(rc), tr = trOf(PL);
     const c2 = await ctxFor({ seed: { [T("own")]: PL } });
     const Q = watch(await c2.newPage());
-    await open(Q, "own"); await goDay(Q); await Q.selectOption("#daySelect", "all");
+    await open(Q, "own"); await goDay(Q); await Q.click(`#dayStrip [data-day="${"all"}"]`);
     const dl = await dayLegs(Q);
     const exp = []; PL.days.forEach((d, i) => { if (!i) return; const a = Planner.matchCity(tr, PL.stops, PL.days[i - 1].city), b = Planner.matchCity(tr, PL.stops, d.city);
       const l = a !== b && Planner.longLegs(tr, PL.stops).find((x) => x.from === a && x.to === b); if (l) exp.push({ d: d.city, s: `${l.from} to ${l.to} · about ${Math.round(l.km / 10) * 10} km in a straight line.` }); });
@@ -396,7 +396,7 @@ const markersOk = async (page) => { const m = await page.evaluate(() => __marker
   { // the plan is out of date (her order differs): only legs that are still long legs and still between consecutive days show
     const PL = planned(OWN()), mine = { ...PL, cityOrder: HER };
     const c3 = await ctxFor({ seed: { [T("own")]: mine } });
-    const Q = watch(await c3.newPage()); await open(Q, "own"); await goDay(Q); await Q.selectOption("#daySelect", "all");
+    const Q = watch(await c3.newPage()); await open(Q, "own"); await goDay(Q); await Q.click(`#dayStrip [data-day="${"all"}"]`);
     const dl = await dayLegs(Q), tr = trOf(mine);
     const exp = []; PL.days.forEach((d, i) => { if (!i) return; const a = Planner.matchCity(tr, PL.stops, PL.days[i - 1].city), b = Planner.matchCity(tr, PL.stops, d.city);
       if (a !== b && Planner.longLegs(tr, PL.stops).some((x) => x.from === a && x.to === b)) exp.push(d.city); });
@@ -690,7 +690,7 @@ const HOSTILE = { img: "<img src=x onerror=window.__xss=1>", svg: "\"><svg onloa
       await cb.close();
     }
     if (w === 390 || w === 1200) {
-      await P.selectOption && await goDay(P); await P.selectOption("#daySelect", "all").catch(() => {});
+      await P.selectOption && await goDay(P); await P.click(`#dayStrip [data-day="${"all"}"]`).catch(() => {});
       ok((await sideways(P)) <= 1 && (await P.locator("#dayView .legNote").count()) === 2, `11d ${tag}: By day with both notes, no sideways scroll`);
       await P.screenshot({ path: join(SHOTS, `18-byday-${w}-${scheme}.png`) });
       await goCity(P);
@@ -726,7 +726,7 @@ const HOSTILE = { img: "<img src=x onerror=window.__xss=1>", svg: "\"><svg onloa
   const ctx = await ctxFor({ seed: { [T("evil")]: plan } });
   const P = watch(await ctx.newPage()); await P.addInitScript(() => { window.__xss = undefined; });
   await open(P, "evil"); await goCity(P);
-  const clean = async (where) => { const r = await P.evaluate(() => ({ xss: window.__xss, hooks: document.querySelectorAll("[onerror],[onload]").length, imgs: document.querySelectorAll("#groups img, #dayView img, #daySetup img, #pageStatus *").length, bold: document.querySelectorAll("#groups b, #dayView b").length }));
+  const clean = async (where) => { const r = await P.evaluate(() => ({ xss: window.__xss, hooks: document.querySelectorAll("[onerror],[onload]").length, imgs: document.querySelectorAll("#groups img, #dayView img, #daySetup img, #pageStatus *").length, bold: document.querySelectorAll("#groups b:not(.rowTime b), #dayView b:not(.rowTime b)").length }));
     ok(r.xss === undefined && r.hooks === 0 && r.imgs === 0 && r.bold === 0, `11h ${where}: no injected element, no onerror/onload attribute, window.__xss undefined`); };
   await clean("By city");
   const hs = await heads(P);
@@ -744,7 +744,7 @@ const HOSTILE = { img: "<img src=x onerror=window.__xss=1>", svg: "\"><svg onloa
   await clean("By city after moves");
   const sv = await saved(P, "evil");
   ok(Array.isArray(sv) && sv.includes(HOSTILE.img) && sv.includes(HOSTILE.svg), "11n moving rows with such names works and saves them as given");
-  await goDay(P); await P.selectOption("#daySelect", "all");
+  await goDay(P); await P.click(`#dayStrip [data-day="${"all"}"]`);
   const dl = await dayLegs(P);
   ok(dl.length >= 1 && dl.some((x) => x.detail.includes("<") || x.head.includes("<")), "11o By day: notes and headings show the names: " + dl.length + " note(s)");
   await clean("By day");

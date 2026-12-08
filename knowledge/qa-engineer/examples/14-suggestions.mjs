@@ -129,7 +129,7 @@ const txt = (page, sel) => page.evaluate((s) => document.querySelector(s)?.textC
 const all = (page, sel) => page.$$eval(sel, (l) => l.map((e) => e.textContent.replace(/\s+/g, " ").trim()));
 const sideways = (page) => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
 const waitMap = (page) => page.waitForFunction(() => window.google && document.querySelector("#mapNote").hidden);
-const selected = (page) => page.evaluate(() => document.querySelector("#daySelect").value);
+const selected = (page) => page.evaluate(() => document.querySelector('#dayStrip [aria-current]')?.dataset.day);
 const toByDay = (page) => page.check('input[name="planView"][value="day"]');
 const toByCity = (page) => page.check('input[name="planView"][value="city"]');
 const canon = (o) => JSON.stringify(o, (k, v) => (v && typeof v === "object" && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : 1))) : v));
@@ -202,7 +202,7 @@ console.log("# 1. The owner's Italy list: Firenze, Sedico, Colosseum, duplicates
 
   // the far town (Sedico)
   const sday = firstOf(ITALY, "Sedico");
-  await page.selectOption("#daySelect", sday);
+  await page.click(`#dayStrip [data-day="${sday}"]`);
   ok((await cards(page)).includes("farTown"), "1x the far-town card is on Sedico's day");
   const fm = await txt(page, '.suggCard[data-kind="farTown"] .suggMsg');
   ok(/^Sedico is about [\d.]+ h from Venezia each way\. It takes a whole day\.$/.test(fm), "1y message: " + fm);
@@ -213,7 +213,7 @@ console.log("# 1. The owner's Italy list: Firenze, Sedico, Colosseum, duplicates
   t1 = await trip(page);
   ok(t1.days.find((d) => d.date === sday)?.type === "dayTrip" && t1.days.find((d) => d.date === sday).host === "Venezia", "1z1 the day is saved as a day trip from Venezia");
   ok(/^Day trip from Venezia$/.test(await txt(page, ".dayTag.dayTrip")) && (await all(page, ".dayNote")).some((n) => /^About [\d.]+ h each way\. Leave by 8:30/.test(n)), "1z2 the day says so in words: tag and note");
-  ok(/Day trip/.test((await all(page, "#daySelect option")).find((o) => o.includes("Sedico")) || ""), "1z3 the picker says Day trip too");
+  ok(/Day trip/.test((await all(page, "#dayBody .dayTag")).join(" ")), "1z3 the day heading says Day trip too");
   ok(t1.stops.length === 60 && t1.stops.filter((s) => s.day === sday).length === 2, "1z4 both stops stay on that day");
   await page.click("#undoLastBtn");
   ok(await saved(page) === before, "1z5 Undo restores");
@@ -225,7 +225,7 @@ console.log("# 1. The owner's Italy list: Firenze, Sedico, Colosseum, duplicates
   console.log("   Ancient Rome:", JSON.stringify(info.names), info.days.join(","));
   ok(info.names.length === 3 && new Set(info.days).size === 1, "1z6 Colosseum, Forum and Palatine share one day");
   ok(!info.full.some((n) => /colosse|roman forum|palatin/i.test(n)), "1z7 no day-full option offers to move any of them: " + info.full.filter(Boolean).slice(0, 4).join("; "));
-  await page.selectOption("#daySelect", info.days[0]);
+  await page.click(`#dayStrip [data-day="${info.days[0]}"]`);
   const colo = await cards(page);
   console.log("   cards on the Colosseum day:", colo.join(","));
   if (colo.includes("dayFull")) await page.locator('#dayBody .suggCard[data-kind="dayFull"] .suggBtn.btnPrimary').first().click();
@@ -292,7 +292,7 @@ console.log("# 2. Not now and Show hidden");
   ok(!(await page.isVisible("#tripToast")), "2f no Undo toast for Not now");
   const t1 = await trip(page);
   ok(t1.dismissed.length === 1 && JSON.stringify(t1.days) === JSON.stringify(ITALY.days), "2g only the hidden id is saved; the plan is untouched");
-  await page.reload(); await waitMap(page); await toByDay(page); await page.selectOption("#daySelect", firstOf(ITALY, "Firenze"));
+  await page.reload(); await waitMap(page); await toByDay(page); await page.click(`#dayStrip [data-day="${firstOf(ITALY, "Firenze")}"]`);
   ok(!(await cards(page)).includes("cityOver") && await page.isVisible("#suggShowHidden"), "2h it stays hidden after a reload (remembered per trip)");
   await page.click("#suggShowHidden");
   ok((await cards(page)).includes("cityOver") && (await trip(page)).dismissed == null || (await trip(page)).dismissed?.length === 0, "2i Show hidden brings it back and forgets the Not now");
@@ -342,7 +342,7 @@ console.log("# 4. A fixed stop on a closed day, and a fixed time outside the hou
   const hoursById = { PLACE_a_0123456789: week([0, 2, 3, 4, 5, 6], [9, 0], [19, 0]), PLACE_b_0123456789: week(ALLDAYS, [10, 0], [18, 0]),
     PLACE_c_0123456789: week(ALLDAYS, [9, 0], [19, 0]), PLACE_d_0123456789: week(ALLDAYS, [9, 0], [19, 0]) };
   const { ctx, page } = await open({ seed: { [T("t2")]: SC }, path: "/?trip=t2", cfg: { hoursById, delay: 5 } });
-  await waitMap(page); await toByDay(page); await page.selectOption("#daySelect", "2027-03-08");
+  await waitMap(page); await toByDay(page); await page.click(`#dayStrip [data-day="${"2027-03-08"}"]`);
   ok(!(await cards(page)).includes("fixedClosed"), "4a before the hours check there is no closed-stop card");
   await page.click("#checkHoursBtn");
   await page.waitForSelector("#dayBody .suggCard[data-kind=fixedClosed]");
@@ -366,7 +366,7 @@ console.log("# 4. A fixed stop on a closed day, and a fixed time outside the hou
   await page.click('.suggCard[data-kind="fixedClosed"] .suggNot');
   ok((await txt(page, "#dayBody .stopWarn"))?.startsWith("Closed on Monday"), "4k Not now brings the plain warning (and its Change day button) back: " + (await txt(page, "#dayBody .stopWarn")));
   // outside the hours: Change time to the opening time
-  await page.selectOption("#daySelect", "2027-03-09");
+  await page.click(`#dayStrip [data-day="${"2027-03-09"}"]`);
   const before2 = await saved(page, "t2");
   const labs2 = await btnTexts(page, '.suggCard[data-kind="fixedClosed"]');
   ok(/^Change time to 10:00 AM/.test(labs2[0]) && labs2.some((l) => /^Check the hours/.test(l)) && !labs2.some((l) => /Remove time/.test(l)), "4l a fixed 8:00 before opening: Change time to 10:00 AM first, no move (the day is open): " + labs2.join(" | "));
@@ -395,7 +395,7 @@ console.log("# 5. The 3-card cap, a far leg and transit, must-see");
   await waitMap(page);
   ok(await txt(page, "#suggCount") === "4 possible duplicates" && (await page.$$("#groups .suggCard")).length === 3, "5a By city: the count says 4, only 3 cards show");
   ok(await txt(page, "#suggMore") === "Show 1 more suggestion" && await page.getAttribute("#suggMore", "aria-expanded") === "false", "5b 'Show 1 more suggestion' is offered");
-  await toByDay(page); await page.selectOption("#daySelect", "2027-03-10");
+  await toByDay(page); await page.click(`#dayStrip [data-day="${"2027-03-10"}"]`);
   ok((await page.$$("#dayBody .suggCard")).length === 3 && await txt(page, "#suggCount") === "4 suggestions", "5c By day: 3 cards on the day, the count still says 4");
   ok(await txt(page, "#suggMore") === "Show 1 more suggestion", "5d the day offers 'Show 1 more suggestion'");
   await page.click("#suggMore");
@@ -403,7 +403,7 @@ console.log("# 5. The 3-card cap, a far leg and transit, must-see");
   ok((await active(page)).id === "suggMore", "5f focus stays on the button");
   await page.click("#suggMore");
   ok((await page.$$("#dayBody .suggCard")).length === 3, "5g closed again: 3 cards");
-  await page.selectOption("#daySelect", "all");
+  await page.click(`#dayStrip [data-day="${"all"}"]`);
   ok((await all(page, ".dayMeta")).some((m) => /· 4 suggestions$/.test(m)) && (await page.$$("#dayBody .suggCard")).length === 0, "5h All days: no cards, each day's line says how many it has");
   await ctx.close();
 }
@@ -413,7 +413,7 @@ console.log("# 5. The 3-card cap, a far leg and transit, must-see");
   const SC = rec("t4", "Far leg", [mk("A", "Piazza Venezia Nord", 41.9000, 12.4700, 1, { day: "2027-03-08" }), mk("B", "Giardino Lontano", 41.9180, 12.4700, 2, { day: "2027-03-08" }),
     mk("C", "Chiostro Vicino", 41.9182, 12.4702, 3, { day: "2027-03-09" })], { startDate: "2027-03-08", endDate: "2027-03-09", days: d2 });
   const { ctx, page } = await open({ seed: { [T("t4")]: SC }, path: "/?trip=t4" });
-  await waitMap(page); await toByDay(page); await page.selectOption("#daySelect", "2027-03-08");
+  await waitMap(page); await toByDay(page); await page.click(`#dayStrip [data-day="${"2027-03-08"}"]`);
   const before = await saved(page, "t4");
   ok((await page.$$("#dayBody .suggLeg")).length === 1, "5i the far leg is a card (the walking row grows the buttons)");
   const leg = await txt(page, "#dayBody .suggLeg");
@@ -430,7 +430,7 @@ console.log("# 5. The 3-card cap, a far leg and transit, must-see");
   await page.click("#undoLastBtn");
   ok(await saved(page, "t4") === before && (await page.$$("#dayBody .suggLeg")).length === 1, "5p Undo puts the card back, saved data identical");
   await tap(page, "#dayBody .suggLeg", "Use transit");
-  await page.reload(); await waitMap(page); await toByDay(page); await page.selectOption("#daySelect", "2027-03-08");
+  await page.reload(); await waitMap(page); await toByDay(page); await page.click(`#dayStrip [data-day="${"2027-03-08"}"]`);
   ok(await page.isVisible("#dayBody .hop.transit") && !(await page.isVisible("#dayBody .suggLeg")), "5q after a reload it is still transit and nobody asks again");
   await page.click('#dayBody .hop.transit button[data-act="walk"]');
   ok((await page.$$("#dayBody .suggLeg")).length === 1 && (await active(page)).kind === "far" && !((await trip(page, "t4")).dismissed || []).length, "5r Walk instead brings the walk (and its card) back, focus on the card");
@@ -447,7 +447,7 @@ console.log("# 5. The 3-card cap, a far leg and transit, must-see");
   ok(await page.getAttribute("#dayBody .stopName .mustBadge", "aria-hidden") === "true", "5y By day: the badge is hidden from screen readers (the button says it)");
   await toByCity(page);
   ok(await page.locator("#groups .mustBadge").count() === 2 && await page.locator("#groups .mustBadge").first().getAttribute("aria-hidden") === null && await page.locator("#groups .mustBtn").count() === 0, "5z By city: the badge is read aloud, and there is no toggle");
-  await toByDay(page); await page.selectOption("#daySelect", "2027-03-08");
+  await toByDay(page); await page.click(`#dayStrip [data-day="${"2027-03-08"}"]`);
   await page.click('#dayBody .mustBtn[data-id="B"]');
   const b = (await trip(page, "t4")).stops.find((s) => s.id === "B");
   ok(!("must" in b) && /is no longer a must-see\.$/.test(await txt(page, "#msg")), "5z1 off again: the flag is removed, status says so");

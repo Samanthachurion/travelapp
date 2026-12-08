@@ -511,3 +511,19 @@ See `docs/personalization.md` for all of the user's preferences.
   about 7 percent of her estimate at all three styles, for 1 and 2 travelers (Comfort for two is the widest, at -6.3%).
   The app is lower because her estimate also counts airport transfers and small extras, which the app leaves to
   "Other costs".
+
+## 2026-12-08: Place photos: free Wikipedia / Commons images, never Google Place Photos
+
+- **Decision (owner's choice):** places get a photo from Wikipedia / Wikimedia Commons when a free one exists (CC BY, CC BY-SA, CC0,
+  public domain); otherwise the app shows an icon. Google Place Photos are not used: they cost money per request and Google's terms
+  don't let us store them. Every photo shows its author and licence, linked to its Commons file page, as the licences require.
+- **How:** `photos.js` (`Photos.cached`, `Photos.lookup`, `Photos.creditText`), called by the layout for visible rows only. It finds an
+  article within 250 m whose title fits the name (UI language, the stop's country language, English), then reads the licence from
+  Commons. A wrong photo is worse than an icon, so matching is strict. Thumbnails are 250 and 500 px (Wikimedia's standard widths).
+- **Cost and limits:** no key, no money. At most 2 requests in flight, a 60 s pause on rate limiting, results cached in
+  `localStorage` (`itinerary-photos-v1`, 2,000 entries, 30 days found, 7 days none). Only the place name, city and coordinates (4 decimals)
+  are sent. No custom `User-Agent` (browsers can't; `Api-User-Agent` would add a CORS preflight).
+- **CSP:** `connect-src` adds the en, es and it Wikipedias and Commons by name (no wildcard); `img-src` adds `thumb.wikimedia.org` (where Commons thumbnails live) and `upload.wikimedia.org`. Query strings (utm tracking) are cut from picture URLs.
+- Endpoint shapes checked live by the orchestrator on 2026-12-08; see `docs/design/layout/photos.md`.
+- Test: `knowledge/maps-places-integration/examples/06-photos.mjs`.
+

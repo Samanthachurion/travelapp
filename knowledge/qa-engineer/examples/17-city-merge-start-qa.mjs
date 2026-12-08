@@ -209,7 +209,7 @@ ok(OLD.all.length > 0, "2a the old trip has suggestion cards to hide (" + OLD.al
     await goDay(P);
     const id0 = again[0].id;
     const dayOf = await P.evaluate((i) => Planner.suggest(trip, stops, null, hoursMap).find((s) => s.id === i).where.date || stops.find((s) => s.id === i.split(":")[1])?.day || "", id0);
-    if (dayOf && await P.locator("#daySelect").count()) await P.selectOption("#daySelect", dayOf).catch(() => {});
+    if (dayOf && await P.locator("#dayStrip").count()) await P.click(`#dayStrip [data-day="${dayOf}"]`).catch(() => {});
     const btn = P.locator(`[data-sugg="${id0}"] .suggNot`);
     if (await btn.count()) { await btn.first().click(); await P.waitForTimeout(300);
       ok(!(await sug(P)).some((c) => c.id === id0), "2m Not now on a returned card hides it again (and it stays hidden after reload)");

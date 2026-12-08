@@ -17,7 +17,7 @@ async function add(name, address) {
   await page.waitForFunction((n) => document.querySelector("#msg").textContent.includes(`Added "${n}"`), name);
 }
 for (const [n, a] of [["Colosseum", "colosseo"], ["Duomo", "duomo"], ["Trevi", "trevi"], ["Pantheon", "pantheon"]]) await add(n, a);
-const groups = await page.$$eval("#groups .group", (gs) => gs.map((g) => g.querySelector(".cityName").textContent + ": " + [...g.querySelectorAll(".stopName")].map((s) => s.textContent).join(", ")));
+const groups = await page.$$eval("#groups .group", (gs) => gs.map((g) => g.querySelector(".cityName").textContent + ": " + [...g.querySelectorAll(".stopName")].map((s) => s.textContent.replace(/^\d+\. /, "")).join(", ")));
 ok(groups.join(" | ") === "Roma: Colosseum, Trevi, Pantheon | Firenze: Duomo", "grouped by city, nearest-next inside Roma: " + groups.join(" | "));
 ok((await page.textContent("#summary")) === "4 stops in 2 cities", "summary line");
 ok(await page.isVisible("#mapNote"), "no key: the map note explains how to add one");
