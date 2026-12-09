@@ -12,7 +12,7 @@
 //   Ideas.reset(clearStorage?) / Ideas.flush()
 //
 // item = { id:"wd:Q123", qid, name, lat, lng, kinds:[interest keys], type (one interest key, "" when unknown), sitelinks (number | null),
-//          views60 (number | null: English Wikipedia views over 60 days), mustSee, visitMin, bookAhead, wiki (https URL we build), photo (Photos shape | null),
+//          views60 (number | null: English Wikipedia views over 60 days), desc (string | null: English one-line description), mustSee, visitMin, bookAhead, wiki (https URL we build), photo (Photos shape | null),
 //          fame (0..1), title (English article), aliases:[...], bookKey (string | null) }
 //
 // Rules this file keeps:
@@ -151,20 +151,21 @@ const Ideas = (() => {
   const wikiUrl = (title) => WIKI_PAGE + encodeURIComponent(title.replace(/ /g, "_")).replace(/[!'()*]/g, (c) => "%" + c.charCodeAt(0).toString(16).toUpperCase());
 
   // ---------- rows (what is stored) and items (what the app gets) ----------
-  // row = { q:"Q123", n:name, t:English title, a:[aliases], la, ln, v:views60|null, s:sitelinks|null, k:[kinds], f:Commons file|null }
+  // row = { q:"Q123", n:name, t:English title, a:[aliases], la, ln, v:views60|null, s:sitelinks|null, k:[kinds], f:Commons file|null, d:English short description|null (optional) }
   const okStr = (s, n) => typeof s === "string" && s.length > 0 && s.length <= n && !/[<>\u0000-\u001f]/.test(s);
   function rowOk(r) {
     return !!r && typeof r === "object" && QID.test(r.q) && okStr(r.n, 120) && okStr(r.t, 120) && hasLL({ lat: r.la, lng: r.ln }) &&
       Array.isArray(r.a) && r.a.length <= 4 && r.a.every((x) => okStr(x, 120)) && (r.v === null || (finite(r.v) && r.v >= 0 && r.v <= 1e9)) &&
       (r.s === null || (finite(r.s) && r.s >= 0 && r.s <= 1e4)) && Array.isArray(r.k) && r.k.length <= 11 && r.k.every((k) => KEYS.has(k)) &&
-      (r.f === null || (typeof r.f === "string" && r.f.length <= 200 && !/[<>|\u0000-\u001f]/.test(r.f)));
+      (r.f === null || (typeof r.f === "string" && r.f.length <= 200 && !/[<>|\u0000-\u001f]/.test(r.f))) &&
+      (r.d === undefined || r.d === null || okStr(r.d, 140));
   }
   const built = new WeakMap();
   function toItem(r) {
     let it = built.get(r);
     if (!it) {
       const base = { id: "wd:" + r.q, qid: r.q, name: r.n, title: r.t, aliases: r.a.slice(), lat: r.la, lng: r.ln, kinds: r.k.slice(), type: typeOf(r.k),
-        sitelinks: r.s, views60: r.v };
+        sitelinks: r.s, views60: r.v, desc: r.d || null };
       base.fame = fameOf(base);
       base.mustSee = base.fame >= MUST_SEE;
       base.visitMin = visitMinOf(base);
@@ -354,7 +355,7 @@ LIMIT ${SPARQL_LIMIT}`;
     async function pull(base) {                   // follows "continue" for at most MAX_ROUNDS requests
       let cont = {};
       for (let round = 0; round < MAX_ROUNDS; round++) {
-        const d = await wikiApi({ prop: "pageviews|pageimages", piprop: "name", pilicense: "free", pilimit: "max", pvipdays: "60", ...base, ...cont }, sig);
+        const d = await wikiApi({ prop: "pageviews|pageimages|pageprops", ppprop: "wikibase-shortdesc", piprop: "name", pilicense: "free", pilimit: "max", pvipdays: "60", ...base, ...cont }, sig);
         for (const n of [...(d?.query?.normalized || []), ...(d?.query?.redirects || [])]) if (typeof n?.from === "string" && typeof n?.to === "string") alias.set(n.from, n.to);
         for (const p of pagesOf(d)) {
           if (typeof p?.title !== "string") continue;
@@ -372,6 +373,7 @@ LIMIT ${SPARQL_LIMIT}`;
     const find = (t) => { let x = t; for (let k = 0; k < 3 && alias.has(x) && alias.get(x) !== x; k++) x = alias.get(x); return pages.get(x); };
     return { pages, find };
   }
+  const descOf = (p) => text(p?.pageprops?.["wikibase-shortdesc"], 140) || null;   // Wikipedia's one-line description (English)
   const fileOf = (p) => (typeof p?.pageimage === "string" && /^[^\u0000-\u001f<>|]{3,200}$/.test(p.pageimage) ? p.pageimage : null);
 
   // ---------- fallback: geosearch around the centre (no classes, no sitelinks) ----------
@@ -392,7 +394,7 @@ LIMIT ${SPARQL_LIMIT}`;
       if (!QID.test(q) || !title || title.includes("|") || !co || !hasLL({ lat: co.lat, lng: co.lon }) || NOT_A_SIGHT.test(desc)) continue;
       const kinds = KIND_WORDS.filter(([re]) => re.test(desc)).map(([, k]) => k);
       if (!kinds.length) continue;                       // without classes, only places whose description says what they are
-      rows.push({ q, n: title, t: title, a: [], la: r4(co.lat), ln: r4(co.lon), v: viewsOf(p.pageviews), s: null, k: [...new Set(kinds)], f: fileOf(p) });
+      rows.push({ q, n: title, t: title, a: [], la: r4(co.lat), ln: r4(co.lon), v: viewsOf(p.pageviews), s: null, k: [...new Set(kinds)], f: fileOf(p), d: desc || null });
     }
     return rows;
   }
@@ -414,7 +416,7 @@ LIMIT ${SPARQL_LIMIT}`;
     try { got = await wikiEnrich(top.map((r) => r.t), sig); } catch (e) { if (e.code === "aborted") throw e; partial = true; }
     const rows = top.map((r) => {
       const p = got?.find(r.t);
-      return { ...r, v: got ? viewsOf(p?.pageviews) : null, f: got ? fileOf(p) : null };
+      return { ...r, v: got ? viewsOf(p?.pageviews) : null, f: got ? fileOf(p) : null, d: got ? descOf(p) : null };
     });
     return withPhotos({ src: "w", rows: finishRows(rows), partial }, sig);   // partial: no page views, so it is shown but not cached
   }
@@ -429,7 +431,7 @@ LIMIT ${SPARQL_LIMIT}`;
     return rows.map((r) => ({ r, fame: fameOf({ sitelinks: r.s, views60: r.v }) }))
       .filter(({ r, fame }) => fame >= FLOOR_NEAR && !(r.chapel && fame < CHAPEL_FLOOR))
       .sort((a, b) => b.fame - a.fame || (b.r.s ?? 0) - (a.r.s ?? 0)).slice(0, ROW_CAP)
-      .map(({ r }) => ({ q: r.q, n: r.n, t: r.t, a: r.a, la: r.la, ln: r.ln, v: r.v, s: r.s, k: r.k, f: r.f }));
+      .map(({ r }) => ({ q: r.q, n: r.n, t: r.t, a: r.a, la: r.la, ln: r.ln, v: r.v, s: r.s, k: r.k, f: r.f, d: r.d ?? null }));
   }
 
   // ---------- public: forCity, cached ----------
