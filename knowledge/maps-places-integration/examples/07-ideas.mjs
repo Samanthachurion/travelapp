@@ -295,6 +295,34 @@ fresh(); const big = JSON.parse(JSON.stringify(SPARQL)); big.pad = "x".repeat(2.
 g = await Ideas.forCity(ROMA);
 ok(g.source === "geosearch" || g.status === "failed", "hostile: a body over 2 MB is not used");
 
+// ---- one-line description (wikibase-shortdesc, from the same Wikipedia call) ----
+fresh();
+wikiBody = (sp) => {
+  const want = (sp.get("titles") || "").split("|");
+  const pages = WIKI.query.pages.filter((p) => want.includes(p.title)).map((p) => ({ ...p, pageprops: { "wikibase-shortdesc":
+    p.title === "Colosseum" ? "Ancient amphitheatre in Rome, Italy" : p.title === "Pantheon, Rome" ? "<img src=x onerror=alert(1)>Roman temple\u0000 " + "y".repeat(400) : undefined } }));
+  return { batchcomplete: true, query: { normalized: [], pages } };
+};
+g = await Ideas.forCity(ROMA, { lang: "en" });
+{ const wc = calls.find((c) => c.url.host === "en.wikipedia.org").url.searchParams;
+  ok(wc.get("prop").split("|").includes("pageprops") && wc.get("ppprop") === "wikibase-shortdesc", "description: asked in the same Wikipedia call (prop=pageprops, ppprop=wikibase-shortdesc), no extra request");
+  ok(calls.length === 3, `description: still 3 requests per city (got ${calls.length})`);
+  const col = g.items.find((x) => x.title === "Colosseum"), pan = g.items.find((x) => x.title === "Pantheon, Rome"), other = g.items.find((x) => x.title !== "Colosseum" && x.title !== "Pantheon, Rome");
+  ok(col?.desc === "Ancient amphitheatre in Rome, Italy", "description: Colosseum gets its one-line description");
+  ok(pan && typeof pan.desc === "string" && !/[<>\u0000]/.test(pan.desc) && pan.desc.length <= 140, "description: hostile text is stripped of tags and control characters and capped at 140");
+  ok(other && other.desc === null, "description: a page without one gives desc null");
+  Ideas.flush(); Ideas.reset(false);
+  const back = await Ideas.forCity(ROMA, { lang: "en" });
+  ok(back.items.find((x) => x.title === "Colosseum")?.desc === "Ancient amphitheatre in Rome, Italy", "description: kept in the cache and read back"); }
+fresh();
+{ const old = { v: 1, cities: {} }; ls["itinerary-ideas-v1"] = JSON.stringify(old); Ideas.reset(false);
+  const r = await Ideas.forCity(ROMA, { lang: "en" }); Ideas.flush();
+  const saved = JSON.parse(ls["itinerary-ideas-v1"]); const k = Object.keys(saved.cities)[0];
+  const rowsNoD = saved.cities[k].rows.map(({ d, ...rest }) => rest); saved.cities[k].rows = rowsNoD;
+  ls["itinerary-ideas-v1"] = JSON.stringify(saved); Ideas.reset(false); calls = [];
+  const c2 = Ideas.cached(ROMA, { lang: "en" });
+  ok(r.status === "ok" && c2 && c2.items.length === r.items.length && c2.items.every((x) => x.desc === null), "description: an older cache without it still loads (desc null), no refetch needed"); }
+
 // ---- the fallback's own checks ----
 fresh(); sparqlStatus = 500;
 wikiBody = (p) => ({ batchcomplete: true, query: { pages: [
