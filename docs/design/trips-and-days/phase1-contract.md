@@ -35,7 +35,7 @@ Trip: `startDate`, `endDate` (`"YYYY-MM-DD"`), `days: [{ date, city }]`, `stays:
 lng, placeId?, source, located }]`.
 
 Stop, new fields: `day` (`"YYYY-MM-DD"`), `time` (`"HH:MM"`, 24 h, needs `day`; the fixed time), `keepDay`
-(`true`), `placeId`, `source` (`"google"` | `"osm"` | `"user"`), `located` (ms; absent means use `added`),
+(`true`), `placeId`, `source` (`"google"` | `"osm"` | `"user"` | `"wikidata"`, an idea added as a stop, 2026-12-09; any string up to 20 characters is kept), `located` (ms; absent means use `added`),
 `country` (ISO code), `area` (neighborhood, only if the lookup gives one), `osmHours` (OSM `opening_hours`
 text).
 

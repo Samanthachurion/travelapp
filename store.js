@@ -12,15 +12,18 @@
 //   Store.saveStops(trip, stops, patch?) -> { ok } | { ok:false, reason }   (patch as updateTrip, in the same write:
 //                                     one city name per city renames stops, days and stays together)
 //   Store.updateTrip(trip, patch)  -> { ok } | { ok:false, reason }   (only name, startDate, endDate, days, stays, dismissed,
-//                                     startCity, endCity, cityOrder, budget; each checked: a bad value is ignored, null clears it)
+//                                     startCity, endCity, cityOrder, budget, interests, hiddenIdeas; each checked: a bad value
+//                                     is ignored, null clears it)
 // Stops may carry the Phase 1 fields day, time, keepDay, must, placeId, source, located, country, area, osmHours
-// (phase1-contract.md), cityWas (decisions.md 2026-12-07) and ticket (budget.js). Trips may carry startCity, endCity, cityOrder
-// and budget (cleanBudget below). Each is checked on load and save; a bad value drops that field, never the stop.
+// (phase1-contract.md), cityWas (decisions.md 2026-12-07), ticket (budget.js) and wikidata (Ideas). Trips may carry startCity,
+// endCity, cityOrder, budget (cleanBudget below), interests and hiddenIdeas (Ideas, docs/design/ideas/).
+// Each is checked on load and save; a bad value drops that field, never the stop.
 //   Store.deleteTrip(id)           -> boolean
 //   Store.restoreTrip(trip)        -> { ok } | { ok:false, reason }
 //   Store.loadTripsNotice() / Store.saveTripsNotice(seen), Store.onTripsChanged(fn), Store.newId()
 // reason: "full" (storage full), "unavailable" (blocked or private mode), "newer" (trip made by newer code,
 // read-only), "unreadable" (migrate only: the old list can't be parsed), "bad" (a trip without a valid id).
+// A trip write that finds storage full first drops the photo and idea caches (CACHE_KEYS) and tries once more.
 
 const Store = (() => {
   const KEYS = Object.freeze({
@@ -43,7 +46,8 @@ const Store = (() => {
 
   const VERSION = 1;                 // trip format version this code understands (data-model.md 4.3)
   const ID = /^[a-z0-9-]{1,40}$/;    // trip ids; also the key suffix and the ?trip= value
-  const PATCHABLE = ["name", "startDate", "endDate", "days", "stays", "dismissed", "startCity", "endCity", "cityOrder", "budget"];
+  const PATCHABLE = ["name", "startDate", "endDate", "days", "stays", "dismissed", "startCity", "endCity", "cityOrder", "budget",
+    "interests", "hiddenIdeas"];
 
   // ---- small helpers ----
 
@@ -58,9 +62,26 @@ const Store = (() => {
     try { return JSON.parse(localStorage.getItem(key)); } catch { return undefined; }
   }
 
+  // Caches other files keep in this origin, owned there: they can be fetched again, a trip can't.
+  const CACHE_KEYS = Object.freeze([
+    "itinerary-photos-v1",   // photos.js (Photos.KEY)
+    "itinerary-ideas-v1",    // ideas.js (Ideas.KEY)
+  ]);
+
+  // A trip write that finds storage full drops the caches and tries once more (decisions.md 2026-12-09).
+  // Their owners keep a copy in memory and write a smaller one later, shrinking themselves if room is short.
   function write(key, value) {
-    try { localStorage.setItem(key, JSON.stringify(value)); return { ok: true }; }
-    catch (e) { return { ok: false, reason: why(e) }; }
+    const text = JSON.stringify(value);
+    try { localStorage.setItem(key, text); return { ok: true }; }
+    catch (e) {
+      const reason = why(e);
+      if (reason !== "full" || !key.startsWith(KEYS.tripPrefix)) return { ok: false, reason };
+      try {
+        for (const k of CACHE_KEYS) localStorage.removeItem(k);
+        localStorage.setItem(key, text);
+        return { ok: true };
+      } catch (e2) { return { ok: false, reason: why(e2) }; }
+    }
   }
 
   // ---- checking what is read (it is untrusted) ----
@@ -73,8 +94,13 @@ const Store = (() => {
     new Date(Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8))).toISOString().slice(0, 10) === d;
   const isTime = (t) => typeof t === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(t);
   const str = (max) => (v) => typeof v === "string" && v.length > 0 && v.length <= max;
+  // A Wikidata item id, "Q" and a number with no leading zero (Ideas; docs/design/ideas/data.md 6.3).
+  const isQid = (v) => typeof v === "string" && /^Q[1-9]\d{0,12}$/.test(v);
   // Optional stop fields: a value of the wrong shape is dropped, never the whole stop. (time needs day.)
-  const STOP_FIELDS = { day: isDate, keepDay: (v) => v === true, placeId: str(1000), source: str(20),
+  // source: where the place was found, "google", "osm", "user" or "wikidata" (an idea added as a stop). Any short string is kept,
+  // so a value from newer code survives an older tab; hours.js treats an unknown source like "google".
+  // wikidata: the stop's Wikidata item ("Q10285"), set when an idea is added, so Ideas can tell it is already saved.
+  const STOP_FIELDS = { day: isDate, keepDay: (v) => v === true, placeId: str(1000), source: str(20), wikidata: isQid,
     located: Number.isFinite, must: (v) => v === true, country: (v) => typeof v === "string" && /^[A-Z]{2}$/.test(v), area: str(120), osmHours: str(255),
     cityWas: str(120),     // cityWas: the stop's city before one-city-one-name renamed it (Planner.unifyCities); never shown
     ticket: (v) => ["museum", "church", "monument", "park"].includes(v) };  // ticket: the Budget's ticket type (budget.js)
@@ -116,6 +142,22 @@ const Store = (() => {
   // cityOrder: the traveler's own order of the planner's rows, row names (planner.js). Bad names left out, each name
   // once, at most 60; an empty list is no list (the automatic order).
   const cleanCityOrder = (list) => [...new Set((Array.isArray(list) ? list : []).filter(isCityName))].slice(0, 60);
+
+  // interests (Ideas, docs/design/ideas/travel.md section 1): absent = never asked (the app asks once), [] = skipped,
+  // else known keys, each once, in the order given. Unknown keys (from newer code too) are left out.
+  const INTERESTS = Object.freeze(["history", "art", "churches", "castles", "squares", "parks", "nature", "stage", "towers", "quarters", "kids"]);
+  const cleanInterests = (list) => [...new Set((Array.isArray(list) ? list : []).filter((k) => INTERESTS.includes(k)))];
+  // hiddenIdeas: ideas hidden with "Not for me", ids "wd:Q123". Newest last; each once (its newest place), the newest 500 kept.
+  // Only the last part of a huge list is read, so a crafted one costs little.
+  const IDEA_ID = /^wd:Q[1-9]\d{0,12}$/, HIDDEN_MAX = 500;
+  function cleanHiddenIdeas(list) {
+    const src = Array.isArray(list) ? list : [], seen = new Set(), out = [];
+    for (let i = src.length - 1; i >= 0 && out.length < HIDDEN_MAX; i--) {
+      const x = src[i];
+      if (typeof x === "string" && IDEA_ID.test(x) && !seen.has(x)) { seen.add(x); out.push(x); }
+    }
+    return out.reverse();
+  }
 
   // budget (docs/design/budget/ux.md section 11, budget.js): { travelers 1-20, rooms 1..travelers, style, homeCurrency,
   // localCurrency (code or null), rates { CODE: unitsPerUSD }, rateDate, rateManual { CODE: true }, items { key: item } }.
@@ -178,6 +220,8 @@ const Store = (() => {
     if ("cityOrder" in out) { out.cityOrder = cleanCityOrder(out.cityOrder); if (!out.cityOrder.length) delete out.cityOrder; }
     for (const [k, clean] of [["days", cleanDays], ["stays", cleanStays], ["dismissed", cleanDismissed]]) if (k in out) out[k] = clean(out[k]);
     if ("budget" in out) { out.budget = cleanBudget(out.budget); if (!out.budget) delete out.budget; }
+    if ("interests" in out) { if (Array.isArray(out.interests)) out.interests = cleanInterests(out.interests); else delete out.interests; }
+    if ("hiddenIdeas" in out) { out.hiddenIdeas = cleanHiddenIdeas(out.hiddenIdeas); if (!out.hiddenIdeas.length) delete out.hiddenIdeas; }
     return out;
   }
 
@@ -242,6 +286,10 @@ const Store = (() => {
   // days, stays and dismissed: a list (bad entries left out), or null to clear; anything else is ignored.
   // startCity, endCity: a name up to 120 characters, or null / "" to clear; anything else is ignored.
   // cityOrder: a list of names (bad ones left out, each once, at most 60), or null (or a list with none left) to clear.
+  // interests: a list of keys (unknown ones and repeats left out; [] is saved and means "skipped"), or null to clear
+  // ("never asked", the question shows again); anything else is ignored.
+  // hiddenIdeas: the whole list, newest last (bad ids and repeats left out, the newest 500 kept), or null (or a list with
+  // none left) to clear; anything else is ignored. Hide: [...(trip.hiddenIdeas || []), id]; bring back: filter it out.
   function updateTrip(trip, patch) {
     return putTrip(trip, cleanPatch(patch));
   }
@@ -267,6 +315,16 @@ const Store = (() => {
       if (p.cityOrder === null) p.cityOrder = undefined;
       else if (Array.isArray(p.cityOrder)) { const list = cleanCityOrder(p.cityOrder); p.cityOrder = list.length ? list : undefined; }
       else delete p.cityOrder;
+    }
+    if ("interests" in p) {
+      if (p.interests === null) p.interests = undefined;
+      else if (Array.isArray(p.interests)) p.interests = cleanInterests(p.interests);
+      else delete p.interests;
+    }
+    if ("hiddenIdeas" in p) {
+      if (p.hiddenIdeas === null) p.hiddenIdeas = undefined;
+      else if (Array.isArray(p.hiddenIdeas)) { const list = cleanHiddenIdeas(p.hiddenIdeas); p.hiddenIdeas = list.length ? list : undefined; }
+      else delete p.hiddenIdeas;
     }
     if ("budget" in p) {
       if (p.budget === null) p.budget = undefined;
@@ -380,7 +438,7 @@ const Store = (() => {
     try { localStorage.setItem(KEYS.voiceName, String(name || "")); return true; } catch { return false; }
   }
 
-  return { KEYS, newId,
+  return { KEYS, newId, INTERESTS,
     migrate, listTrips, loadTrip, createTrip, saveStops, updateTrip, deleteTrip, restoreTrip,
     loadTripsNotice, saveTripsNotice, onTripsChanged,
     loadGoogleKey, saveGoogleKey,

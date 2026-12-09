@@ -1,0 +1,1686 @@
+{
+ "_provenance": "Real recording (2026-12-09, query.wikidata.org through Firecrawl) of the upward-closure query with sitelinks >= 25, radius 8 km around Point(12.50 41.90), LIMIT 60: item, itemLabel, sl, keys are REAL (roma-upward-recorded.json). Row 0 'Rome' (Q220) is dropped because the final query excludes cities; rows 50-59 are dropped because no Wikipedia title was recorded for them. ADDED BY HAND, not recorded: coord (from memory, 4 decimals), title (from titles.txt, same order as the rows), chapel (true only for the Sistine Chapel: a guess), and no Italian/Spanish labels. Replace with a recording of the final query (Ideas._url) when available.",
+ "head": {
+  "vars": [
+   "item",
+   "itemLabel",
+   "coord",
+   "sl",
+   "title",
+   "lit",
+   "les",
+   "chapel",
+   "keys"
+  ]
+ },
+ "results": {
+  "bindings": [
+   {
+    "item": {
+     "type": "uri",
+     "value": "http://www.wikidata.org/entity/Q10285"
+    },
+    "itemLabel": {
+     "xml:lang": "en",
+     "type": "literal",
+     "value": "Colosseum"
+    },
+    "sl": {
+     "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+     "type": "literal",
+     "value": "148"
+    },
+    "keys": {
+     "type": "literal",
+     "value": "art history stage"
+    },
+    "coord": {
+     "type": "literal",
+     "datatype": "http://www.opengis.net/ont/geosparql#wktLiteral",
+     "value": "Point(12.4922 41.8902)"
+    },
+    "title": {
+     "type": "literal",
+     "value": "Colosseum"
+    },
+    "chapel": {
+     "type": "literal",
+     "datatype": "http://www.w3.org/2001/XMLSchema#boolean",
+     "value": "false"
+    }
+   },
+   {
+    "item": {
+     "type": "uri",
+     "value": "http://www.wikidata.org/entity/Q12512"
+    },
+    "itemLabel": {
+     "xml:lang": "en",
+     "type": "literal",
+     "value": "St. Peter's Basilica"
+    },
+    "sl": {
+     "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+     "type": "literal",
+     "value": "133"
+    },
+    "keys": {
+     "type": "literal",
+     "value": "churches"
+    },
+    "coord": {
+     "type": "literal",
+     "datatype": "http://www.opengis.net/ont/geosparql#wktLiteral",
+     "value": "Point(12.4539 41.9022)"
+    },
+    "title": {
+     "type": "literal",
+     "value": "St. Peter's Basilica"
+    },
+    "chapel": {
+     "type": "literal",
+     "datatype": "http://www.w3.org/2001/XMLSchema#boolean",
+     "value": "false"
+    }
+   },
+   {
+    "item": {
+     "type": "uri",
+     "value": "http://www.wikidata.org/entity/Q2943"
+    },
+    "itemLabel": {
+     "xml:lang": "en",
+     "type": "literal",
+     "value": "Sistine Chapel"
+    },
+    "sl": {
+     "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+     "type": "literal",
+     "value": "90"
+    },
+    "keys": {
+     "type": "literal",
+     "value": "churches"
+    },
+    "coord": {
+     "type": "literal",
+     "datatype": "http://www.opengis.net/ont/geosparql#wktLiteral",
+     "value": "Point(12.4545 41.9029)"
+    },
+    "title": {
+     "type": "literal",
+     "value": "Sistine Chapel"
+    },
+    "chapel": {
+     "type": "literal",
+     "datatype": "http://www.w3.org/2001/XMLSchema#boolean",
+     "value": "true"
+    }
+   },
+   {
+    "item": {
+     "type": "uri",
+     "value": "http://www.wikidata.org/entity/Q99309"
+    },
+    "itemLabel": {
+     "xml:lang": "en",
+     "type": "literal",
+     "value": "Pantheon"
+    },
+    "sl": {
+     "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+     "type": "literal",
+     "value": "81"
+    },
+    "keys": {
+     "type": "literal",
+     "value": "churches art history"
+    },
+    "coord": {
+     "type": "literal",
+     "datatype": "http://www.opengis.net/ont/geosparql#wktLiteral",
+     "value": "Point(12.4769 41.8986)"
+    },
+    "title": {
+     "type": "literal",
+     "value": "Pantheon, Rome"
+    },
+    "chapel": {
+     "type": "literal",
+     "datatype": "http://www.w3.org/2001/XMLSchema#boolean",
+     "value": "false"
+    }
+   },
+   {
+    "item": {
+     "type": "uri",
+     "value": "http://www.wikidata.org/entity/Q180212"
+    },
+    "itemLabel": {
+     "xml:lang": "en",
+     "type": "literal",
+     "value": "Roman Forum"
+    },
+    "sl": {
+     "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+     "type": "literal",
+     "value": "72"
+    },
+    "keys": {
+     "type": "literal",
+     "value": "squares history"
+    },
+    "coord": {
+     "type": "literal",
+     "datatype": "http://www.opengis.net/ont/geosparql#wktLiteral",
+     "value": "Point(12.4853 41.8925)"
+    },
+    "title": {
+     "type": "literal",
+     "value": "Roman Forum"
+    },
+    "chapel": {
+     "type": "literal",
+     "datatype": "http://www.w3.org/2001/XMLSchema#boolean",
+     "value": "false"
+    }
+   },
+   {
+    "item": {
+     "type": "uri",
+     "value": "http://www.wikidata.org/entity/Q185382"
+    },
+    "itemLabel": {
+     "xml:lang": "en",
+     "type": "literal",
+     "value": "Trevi Fountain"
+    },
+    "sl": {
+     "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+     "type": "literal",
+     "value": "68"
+    },
+    "keys": {
+     "type": "literal",
+     "value": "history squares"
+    },
+    "coord": {
+     "type": "literal",
+     "datatype": "http://www.opengis.net/ont/geosparql#wktLiteral",
+     "value": "Point(12.4833 41.9009)"
+    },
+    "title": {
+     "type": "literal",
+     "value": "Trevi Fountain"
+    },
+    "chapel": {
+     "type": "literal",
+     "datatype": "http://www.w3.org/2001/XMLSchema#boolean",
+     "value": "false"
+    }
+   },
+   {
+    "item": {
+     "type": "uri",
+     "value": "http://www.wikidata.org/entity/Q83425"
+    },
+    "itemLabel": {
+     "xml:lang": "en",
+     "type": "literal",
+     "value": "Saint Peter's Square"
+    },
+    "sl": {
+     "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+     "type": "literal",
+     "value": "66"
+    },
+    "keys": {
+     "type": "literal",
+     "value": "squares"
+    },
+    "coord": {
+     "type": "literal",
+     "datatype": "http://www.opengis.net/ont/geosparql#wktLiteral",
+     "value": "Point(12.4573 41.9022)"
+    },
+    "title": {
+     "type": "literal",
+     "value": "St. Peter's Square"
+    },
+    "chapel": {
+     "type": "literal",
+     "datatype": "http://www.w3.org/2001/XMLSchema#boolean",
+     "value": "false"
+    }
+   },
+   {
+    "item": {
+     "type": "uri",
+     "value": "http://www.wikidata.org/entity/Q182955"
+    },
+    "itemLabel": {
+     "xml:lang": "en",
+     "type": "literal",
+     "value": "Vatican Museums"
+    },
+    "sl": {
+     "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+     "type": "literal",
+     "value": "65"
+    },
+    "keys": {
+     "type": "literal",
+     "value": "art"
+    },
+    "coord": {
+     "type": "literal",
+     "datatype": "http://www.opengis.net/ont/geosparql#wktLiteral",
+     "value": "Point(12.4536 41.9065)"
+    },
+    "title": {
+     "type": "literal",
+     "value": "Vatican Museums"
+    },
+    "chapel": {
+     "type": "literal",
+     "datatype": "http://www.w3.org/2001/XMLSchema#boolean",
+     "value": "false"
+    }
+   },
+   {
+    "item": {
+     "type": "uri",
+     "value": "http://www.wikidata.org/entity/Q84090"
+    },
+    "itemLabel": {
+     "xml:lang": "en",
+     "type": "literal",
+     "value": "Archbasilica of St. John Lateran"
+    },
+    "sl": {
+     "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+     "type": "literal",
+     "value": "63"
+    },
+    "keys": {
+     "type": "literal",
+     "value": "churches"
+    },
+    "coord": {
+     "type": "literal",
+     "datatype": "http://www.opengis.net/ont/geosparql#wktLiteral",
+     "value": "Point(12.5053 41.8858)"
+    },
+    "title": {
+     "type": "literal",
+     "value": "Archbasilica of Saint John Lateran"
+    },
+    "chapel": {
+     "type": "literal",
+     "datatype": "http://www.w3.org/2001/XMLSchema#boolean",
+     "value": "false"
+    }
+   },
+   {
+    "item": {
+     "type": "uri",
+     "value": "http://www.wikidata.org/entity/Q200642"
+    },
+    "itemLabel": {
+     "xml:lang": "en",
+     "type": "literal",
+     "value": "Palatine Hill"
+    },
+    "sl": {
+     "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+     "type": "literal",
+     "value": "63"
+    },
+    "keys": {
+     "type": "literal",
+     "value": "art history"
+    },
+    "coord": {
+     "type": "literal",
+     "datatype": "http://www.opengis.net/ont/geosparql#wktLiteral",
+     "value": "Point(12.4875 41.8893)"
+    },
+    "title": {
+     "type": "literal",
+     "value": "Palatine Hill"
+    },
+    "chapel": {
+     "type": "literal",
+     "datatype": "http://www.w3.org/2001/XMLSchema#boolean",
+     "value": "false"
+    }
+   },
+   {
+    "item": {
+     "type": "uri",
+     "value": "http://www.wikidata.org/entity/Q145093"
+    },
+    "itemLabel": {
+     "xml:lang": "en",
+     "type": "literal",
+     "value": "Apostolic Palace"
+    },
+    "sl": {
+     "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+     "type": "literal",
+     "value": "60"
+    },
+    "keys": {
+     "type": "literal",
+     "value": "castles"
+    },
+    "coord": {
+     "type": "literal",
+     "datatype": "http://www.opengis.net/ont/geosparql#wktLiteral",
+     "value": "Point(12.4553 41.9033)"
+    },
+    "title": {
+     "type": "literal",
+     "value": "Apostolic Palace"
+    },
+    "chapel": {
+     "type": "literal",
+     "datatype": "http://www.w3.org/2001/XMLSchema#boolean",
+     "value": "false"
+    }
+   },
+   {
+    "item": {
+     "type": "uri",
+     "value": "http://www.wikidata.org/entity/Q486382"
+    },
+    "itemLabel": {
+     "xml:lang": "en",
+     "type": "literal",
+     "value": "Castel Sant'Angelo"
+    },
+    "sl": {
+     "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+     "type": "literal",
+     "value": "58"
+    },
+    "keys": {
+     "type": "literal",
+     "value": "history castles art"
+    },
+    "coord": {
+     "type": "literal",
+     "datatype": "http://www.opengis.net/ont/geosparql#wktLiteral",
+     "value": "Point(12.4663 41.9031)"
+    },
+    "title": {
+     "type": "literal",
+     "value": "Castel Sant'Angelo"
+    },
+    "chapel": {
+     "type": "literal",
+     "datatype": "http://www.w3.org/2001/XMLSchema#boolean",
+     "value": "false"
+    }
+   },
+   {
+    "item": {
+     "type": "uri",
+     "value": "http://www.wikidata.org/entity/Q186282"
+    },
+    "itemLabel": {
+     "xml:lang": "en",
+     "type": "literal",
+     "value": "Basilica di Santa Maria Maggiore"
+    },
+    "sl": {
+     "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+     "type": "literal",
+     "value": "58"
+    },
+    "keys": {
+     "type": "literal",
+     "value": "churches"
+    },
+    "coord": {
+     "type": "literal",
+     "datatype": "http://www.opengis.net/ont/geosparql#wktLiteral",
+     "value": "Point(12.4984 41.8976)"
+    },
+    "title": {
+     "type": "literal",
+     "value": "Santa Maria Maggiore"
+    },
+    "chapel": {
+     "type": "literal",
+     "datatype": "http://www.w3.org/2001/XMLSchema#boolean",
+     "value": "false"
+    }
+   },
+   {
+    "item": {
+     "type": "uri",
+     "value": "http://www.wikidata.org/entity/Q231699"
+    },
+    "itemLabel": {
+     "xml:lang": "en",
+     "type": "literal",
+     "value": "Basilica of Saint Paul outside the Walls"
+    },
+    "sl": {
+     "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+     "type": "literal",
+     "value": "58"
+    },
+    "keys": {
+     "type": "literal",
+     "value": "churches"
+    },
+    "coord": {
+     "type": "literal",
+     "datatype": "http://www.opengis.net/ont/geosparql#wktLiteral",
+     "value": "Point(12.4764 41.8586)"
+    },
+    "title": {
+     "type": "literal",
+     "value": "Basilica of Saint Paul Outside the Walls"
+    },
+    "chapel": {
+     "type": "literal",
+     "datatype": "http://www.w3.org/2001/XMLSchema#boolean",
+     "value": "false"
+    }
+   },
+   {
+    "item": {
+     "type": "uri",
+     "value": "http://www.wikidata.org/entity/Q192784"
+    },
+    "itemLabel": {
+     "xml:lang": "en",
+     "type": "literal",
+     "value": "Trajan's Column"
+    },
+    "sl": {
+     "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+     "type": "literal",
+     "value": "56"
+    },
+    "keys": {
+     "type": "literal",
+     "value": "history"
+    },
+    "coord": {
+     "type": "literal",
+     "datatype": "http://www.opengis.net/ont/geosparql#wktLiteral",
+     "value": "Point(12.4842 41.896)"
+    },
+    "title": {
+     "type": "literal",
+     "value": "Trajan's Column"
+    },
+    "chapel": {
+     "type": "literal",
+     "datatype": "http://www.w3.org/2001/XMLSchema#boolean",
+     "value": "false"
+    }
+   },
+   {
+    "item": {
+     "type": "uri",
+     "value": "http://www.wikidata.org/entity/Q223079"
+    },
+    "itemLabel": {
+     "xml:lang": "en",
+     "type": "literal",
+     "value": "Quirinal Palace"
+    },
+    "sl": {
+     "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+     "type": "literal",
+     "value": "53"
+    },
+    "keys": {
+     "type": "literal",
+     "value": "castles"
+    },
+    "coord": {
+     "type": "literal",
+     "datatype": "http://www.opengis.net/ont/geosparql#wktLiteral",
+     "value": "Point(12.4872 41.899)"
+    },
+    "title": {
+     "type": "literal",
+     "value": "Quirinal Palace"
+    },
+    "chapel": {
+     "type": "literal",
+     "datatype": "http://www.w3.org/2001/XMLSchema#boolean",
+     "value": "false"
+    }
+   },
+   {
+    "item": {
+     "type": "uri",
+     "value": "http://www.wikidata.org/entity/Q207808"
+    },
+    "itemLabel": {
+     "xml:lang": "en",
+     "type": "literal",
+     "value": "Circus Maximus"
+    },
+    "sl": {
+     "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+     "type": "literal",
+     "value": "52"
+    },
+    "keys": {
+     "type": "literal",
+     "value": "history"
+    },
+    "coord": {
+     "type": "literal",
+     "datatype": "http://www.opengis.net/ont/geosparql#wktLiteral",
+     "value": "Point(12.4853 41.8861)"
+    },
+    "title": {
+     "type": "literal",
+     "value": "Circus Maximus"
+    },
+    "chapel": {
+     "type": "literal",
+     "datatype": "http://www.w3.org/2001/XMLSchema#boolean",
+     "value": "false"
+    }
+   },
+   {
+    "item": {
+     "type": "uri",
+     "value": "http://www.wikidata.org/entity/Q5786"
+    },
+    "itemLabel": {
+     "xml:lang": "en",
+     "type": "literal",
+     "value": "Arch of Constantine"
+    },
+    "sl": {
+     "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+     "type": "literal",
+     "value": "50"
+    },
+    "keys": {
+     "type": "literal",
+     "value": "history"
+    },
+    "coord": {
+     "type": "literal",
+     "datatype": "http://www.opengis.net/ont/geosparql#wktLiteral",
+     "value": "Point(12.4906 41.8899)"
+    },
+    "title": {
+     "type": "literal",
+     "value": "Arch of Constantine"
+    },
+    "chapel": {
+     "type": "literal",
+     "datatype": "http://www.w3.org/2001/XMLSchema#boolean",
+     "value": "false"
+    }
+   },
+   {
+    "item": {
+     "type": "uri",
+     "value": "http://www.wikidata.org/entity/Q625149"
+    },
+    "itemLabel": {
+     "xml:lang": "en",
+     "type": "literal",
+     "value": "Aurelian Walls"
+    },
+    "sl": {
+     "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+     "type": "literal",
+     "value": "48"
+    },
+    "keys": {
+     "type": "literal",
+     "value": "castles history"
+    },
+    "coord": {
+     "type": "literal",
+     "datatype": "http://www.opengis.net/ont/geosparql#wktLiteral",
+     "value": "Point(12.5033 41.8833)"
+    },
+    "title": {
+     "type": "literal",
+     "value": "Aurelian Walls"
+    },
+    "chapel": {
+     "type": "literal",
+     "datatype": "http://www.w3.org/2001/XMLSchema#boolean",
+     "value": "false"
+    }
+   },
+   {
+    "item": {
+     "type": "uri",
+     "value": "http://www.wikidata.org/entity/Q841506"
+    },
+    "itemLabel": {
+     "xml:lang": "en",
+     "type": "literal",
+     "value": "Galleria Borghese"
+    },
+    "sl": {
+     "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+     "type": "literal",
+     "value": "47"
+    },
+    "keys": {
+     "type": "literal",
+     "value": "art"
+    },
+    "coord": {
+     "type": "literal",
+     "datatype": "http://www.opengis.net/ont/geosparql#wktLiteral",
+     "value": "Point(12.4921 41.9142)"
+    },
+    "title": {
+     "type": "literal",
+     "value": "Galleria Borghese"
+    },
+    "chapel": {
+     "type": "literal",
+     "datatype": "http://www.w3.org/2001/XMLSchema#boolean",
+     "value": "false"
+    }
+   },
+   {
+    "item": {
+     "type": "uri",
+     "value": "http://www.wikidata.org/entity/Q211295"
+    },
+    "itemLabel": {
+     "xml:lang": "en",
+     "type": "literal",
+     "value": "Trajan's Forum"
+    },
+    "sl": {
+     "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+     "type": "literal",
+     "value": "47"
+    },
+    "keys": {
+     "type": "literal",
+     "value": "squares history"
+    },
+    "coord": {
+     "type": "literal",
+     "datatype": "http://www.opengis.net/ont/geosparql#wktLiteral",
+     "value": "Point(12.4845 41.8957)"
+    },
+    "title": {
+     "type": "literal",
+     "value": "Trajan's Forum"
+    },
+    "chapel": {
+     "type": "literal",
+     "datatype": "http://www.w3.org/2001/XMLSchema#boolean",
+     "value": "false"
+    }
+   },
+   {
+    "item": {
+     "type": "uri",
+     "value": "http://www.wikidata.org/entity/Q463400"
+    },
+    "itemLabel": {
+     "xml:lang": "en",
+     "type": "literal",
+     "value": "Piazza Navona"
+    },
+    "sl": {
+     "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+     "type": "literal",
+     "value": "47"
+    },
+    "keys": {
+     "type": "literal",
+     "value": "squares"
+    },
+    "coord": {
+     "type": "literal",
+     "datatype": "http://www.opengis.net/ont/geosparql#wktLiteral",
+     "value": "Point(12.4731 41.8992)"
+    },
+    "title": {
+     "type": "literal",
+     "value": "Piazza Navona"
+    },
+    "chapel": {
+     "type": "literal",
+     "datatype": "http://www.w3.org/2001/XMLSchema#boolean",
+     "value": "false"
+    }
+   },
+   {
+    "item": {
+     "type": "uri",
+     "value": "http://www.wikidata.org/entity/Q333906"
+    },
+    "itemLabel": {
+     "xml:lang": "en",
+     "type": "literal",
+     "value": "Capitoline Museums"
+    },
+    "sl": {
+     "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+     "type": "literal",
+     "value": "46"
+    },
+    "keys": {
+     "type": "literal",
+     "value": "art"
+    },
+    "coord": {
+     "type": "literal",
+     "datatype": "http://www.opengis.net/ont/geosparql#wktLiteral",
+     "value": "Point(12.4828 41.8934)"
+    },
+    "title": {
+     "type": "literal",
+     "value": "Capitoline Museums"
+    },
+    "chapel": {
+     "type": "literal",
+     "datatype": "http://www.w3.org/2001/XMLSchema#boolean",
+     "value": "false"
+    }
+   },
+   {
+    "item": {
+     "type": "uri",
+     "value": "http://www.wikidata.org/entity/Q723887"
+    },
+    "itemLabel": {
+     "xml:lang": "en",
+     "type": "literal",
+     "value": "Arch of Titus"
+    },
+    "sl": {
+     "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+     "type": "literal",
+     "value": "43"
+    },
+    "keys": {
+     "type": "literal",
+     "value": "history"
+    },
+    "coord": {
+     "type": "literal",
+     "datatype": "http://www.opengis.net/ont/geosparql#wktLiteral",
+     "value": "Point(12.4905 41.8908)"
+    },
+    "title": {
+     "type": "literal",
+     "value": "Arch of Titus"
+    },
+    "chapel": {
+     "type": "literal",
+     "datatype": "http://www.w3.org/2001/XMLSchema#boolean",
+     "value": "false"
+    }
+   },
+   {
+    "item": {
+     "type": "uri",
+     "value": "http://www.wikidata.org/entity/Q502098"
+    },
+    "itemLabel": {
+     "xml:lang": "en",
+     "type": "literal",
+     "value": "Baths of Caracalla"
+    },
+    "sl": {
+     "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+     "type": "literal",
+     "value": "43"
+    },
+    "keys": {
+     "type": "literal",
+     "value": "art history parks"
+    },
+    "coord": {
+     "type": "literal",
+     "datatype": "http://www.opengis.net/ont/geosparql#wktLiteral",
+     "value": "Point(12.4923 41.8789)"
+    },
+    "title": {
+     "type": "literal",
+     "value": "Baths of Caracalla"
+    },
+    "chapel": {
+     "type": "literal",
+     "datatype": "http://www.w3.org/2001/XMLSchema#boolean",
+     "value": "false"
+    }
+   },
+   {
+    "item": {
+     "type": "uri",
+     "value": "http://www.wikidata.org/entity/Q506234"
+    },
+    "itemLabel": {
+     "xml:lang": "en",
+     "type": "literal",
+     "value": "Altare della Patria"
+    },
+    "sl": {
+     "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+     "type": "literal",
+     "value": "43"
+    },
+    "keys": {
+     "type": "literal",
+     "value": "art"
+    },
+    "coord": {
+     "type": "literal",
+     "datatype": "http://www.opengis.net/ont/geosparql#wktLiteral",
+     "value": "Point(12.4831 41.8946)"
+    },
+    "title": {
+     "type": "literal",
+     "value": "Victor Emmanuel II Monument"
+    },
+    "chapel": {
+     "type": "literal",
+     "datatype": "http://www.w3.org/2001/XMLSchema#boolean",
+     "value": "false"
+    }
+   },
+   {
+    "item": {
+     "type": "uri",
+     "value": "http://www.wikidata.org/entity/Q542070"
+    },
+    "itemLabel": {
+     "xml:lang": "en",
+     "type": "literal",
+     "value": "San Pietro in Vincoli"
+    },
+    "sl": {
+     "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+     "type": "literal",
+     "value": "42"
+    },
+    "keys": {
+     "type": "literal",
+     "value": "churches"
+    },
+    "coord": {
+     "type": "literal",
+     "datatype": "http://www.opengis.net/ont/geosparql#wktLiteral",
+     "value": "Point(12.4932 41.8936)"
+    },
+    "title": {
+     "type": "literal",
+     "value": "San Pietro in Vincoli"
+    },
+    "chapel": {
+     "type": "literal",
+     "datatype": "http://www.w3.org/2001/XMLSchema#boolean",
+     "value": "false"
+    }
+   },
+   {
+    "item": {
+     "type": "uri",
+     "value": "http://www.wikidata.org/entity/Q719794"
+    },
+    "itemLabel": {
+     "xml:lang": "en",
+     "type": "literal",
+     "value": "Church of the Ges\u00f9"
+    },
+    "sl": {
+     "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+     "type": "literal",
+     "value": "42"
+    },
+    "keys": {
+     "type": "literal",
+     "value": "churches"
+    },
+    "coord": {
+     "type": "literal",
+     "datatype": "http://www.opengis.net/ont/geosparql#wktLiteral",
+     "value": "Point(12.4803 41.8957)"
+    },
+    "title": {
+     "type": "literal",
+     "value": "Church of the Ges\u00f9"
+    },
+    "chapel": {
+     "type": "literal",
+     "datatype": "http://www.w3.org/2001/XMLSchema#boolean",
+     "value": "false"
+    }
+   },
+   {
+    "item": {
+     "type": "uri",
+     "value": "http://www.wikidata.org/entity/Q914255"
+    },
+    "itemLabel": {
+     "xml:lang": "en",
+     "type": "literal",
+     "value": "Trastevere"
+    },
+    "sl": {
+     "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+     "type": "literal",
+     "value": "42"
+    },
+    "keys": {
+     "type": "literal",
+     "value": "quarters"
+    },
+    "coord": {
+     "type": "literal",
+     "datatype": "http://www.opengis.net/ont/geosparql#wktLiteral",
+     "value": "Point(12.47 41.8885)"
+    },
+    "title": {
+     "type": "literal",
+     "value": "Trastevere"
+    },
+    "chapel": {
+     "type": "literal",
+     "datatype": "http://www.w3.org/2001/XMLSchema#boolean",
+     "value": "false"
+    }
+   },
+   {
+    "item": {
+     "type": "uri",
+     "value": "http://www.wikidata.org/entity/Q623612"
+    },
+    "itemLabel": {
+     "xml:lang": "en",
+     "type": "literal",
+     "value": "Ara Pacis"
+    },
+    "sl": {
+     "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+     "type": "literal",
+     "value": "41"
+    },
+    "keys": {
+     "type": "literal",
+     "value": "art history"
+    },
+    "coord": {
+     "type": "literal",
+     "datatype": "http://www.opengis.net/ont/geosparql#wktLiteral",
+     "value": "Point(12.4753 41.9066)"
+    },
+    "title": {
+     "type": "literal",
+     "value": "Ara Pacis"
+    },
+    "chapel": {
+     "type": "literal",
+     "datatype": "http://www.w3.org/2001/XMLSchema#boolean",
+     "value": "false"
+    }
+   },
+   {
+    "item": {
+     "type": "uri",
+     "value": "http://www.wikidata.org/entity/Q770847"
+    },
+    "itemLabel": {
+     "xml:lang": "en",
+     "type": "literal",
+     "value": "Mausoleum of Augustus"
+    },
+    "sl": {
+     "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+     "type": "literal",
+     "value": "40"
+    },
+    "keys": {
+     "type": "literal",
+     "value": "history"
+    },
+    "coord": {
+     "type": "literal",
+     "datatype": "http://www.opengis.net/ont/geosparql#wktLiteral",
+     "value": "Point(12.4757 41.906)"
+    },
+    "title": {
+     "type": "literal",
+     "value": "Mausoleum of Augustus"
+    },
+    "chapel": {
+     "type": "literal",
+     "datatype": "http://www.w3.org/2001/XMLSchema#boolean",
+     "value": "false"
+    }
+   },
+   {
+    "item": {
+     "type": "uri",
+     "value": "http://www.wikidata.org/entity/Q753791"
+    },
+    "itemLabel": {
+     "xml:lang": "en",
+     "type": "literal",
+     "value": "Temple of Vesta"
+    },
+    "sl": {
+     "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+     "type": "literal",
+     "value": "40"
+    },
+    "keys": {
+     "type": "literal",
+     "value": "history"
+    },
+    "coord": {
+     "type": "literal",
+     "datatype": "http://www.opengis.net/ont/geosparql#wktLiteral",
+     "value": "Point(12.4867 41.8918)"
+    },
+    "title": {
+     "type": "literal",
+     "value": "Temple of Vesta"
+    },
+    "chapel": {
+     "type": "literal",
+     "datatype": "http://www.w3.org/2001/XMLSchema#boolean",
+     "value": "false"
+    }
+   },
+   {
+    "item": {
+     "type": "uri",
+     "value": "http://www.wikidata.org/entity/Q15124814"
+    },
+    "itemLabel": {
+     "xml:lang": "en",
+     "type": "literal",
+     "value": "Piazza di Spagna"
+    },
+    "sl": {
+     "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+     "type": "literal",
+     "value": "40"
+    },
+    "keys": {
+     "type": "literal",
+     "value": "squares"
+    },
+    "coord": {
+     "type": "literal",
+     "datatype": "http://www.opengis.net/ont/geosparql#wktLiteral",
+     "value": "Point(12.4828 41.906)"
+    },
+    "title": {
+     "type": "literal",
+     "value": "Piazza di Spagna"
+    },
+    "chapel": {
+     "type": "literal",
+     "datatype": "http://www.w3.org/2001/XMLSchema#boolean",
+     "value": "false"
+    }
+   },
+   {
+    "item": {
+     "type": "uri",
+     "value": "http://www.wikidata.org/entity/Q265384"
+    },
+    "itemLabel": {
+     "xml:lang": "en",
+     "type": "literal",
+     "value": "Column of Marcus Aurelius"
+    },
+    "sl": {
+     "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+     "type": "literal",
+     "value": "39"
+    },
+    "keys": {
+     "type": "literal",
+     "value": "history"
+    },
+    "coord": {
+     "type": "literal",
+     "datatype": "http://www.opengis.net/ont/geosparql#wktLiteral",
+     "value": "Point(12.4795 41.9007)"
+    },
+    "title": {
+     "type": "literal",
+     "value": "Column of Marcus Aurelius"
+    },
+    "chapel": {
+     "type": "literal",
+     "datatype": "http://www.w3.org/2001/XMLSchema#boolean",
+     "value": "false"
+    }
+   },
+   {
+    "item": {
+     "type": "uri",
+     "value": "http://www.wikidata.org/entity/Q848394"
+    },
+    "itemLabel": {
+     "xml:lang": "en",
+     "type": "literal",
+     "value": "Lateran Palace"
+    },
+    "sl": {
+     "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+     "type": "literal",
+     "value": "39"
+    },
+    "keys": {
+     "type": "literal",
+     "value": "castles"
+    },
+    "coord": {
+     "type": "literal",
+     "datatype": "http://www.opengis.net/ont/geosparql#wktLiteral",
+     "value": "Point(12.5058 41.8861)"
+    },
+    "title": {
+     "type": "literal",
+     "value": "Lateran Palace"
+    },
+    "chapel": {
+     "type": "literal",
+     "datatype": "http://www.w3.org/2001/XMLSchema#boolean",
+     "value": "false"
+    }
+   },
+   {
+    "item": {
+     "type": "uri",
+     "value": "http://www.wikidata.org/entity/Q824997"
+    },
+    "itemLabel": {
+     "xml:lang": "en",
+     "type": "literal",
+     "value": "piazza del Popolo"
+    },
+    "sl": {
+     "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+     "type": "literal",
+     "value": "39"
+    },
+    "keys": {
+     "type": "literal",
+     "value": "squares"
+    },
+    "coord": {
+     "type": "literal",
+     "datatype": "http://www.opengis.net/ont/geosparql#wktLiteral",
+     "value": "Point(12.4763 41.9108)"
+    },
+    "title": {
+     "type": "literal",
+     "value": "Piazza del Popolo"
+    },
+    "chapel": {
+     "type": "literal",
+     "datatype": "http://www.w3.org/2001/XMLSchema#boolean",
+     "value": "false"
+    }
+   },
+   {
+    "item": {
+     "type": "uri",
+     "value": "http://www.wikidata.org/entity/Q162353"
+    },
+    "itemLabel": {
+     "xml:lang": "en",
+     "type": "literal",
+     "value": "Arch of Septimius Severus (Roman Forum)"
+    },
+    "sl": {
+     "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+     "type": "literal",
+     "value": "38"
+    },
+    "keys": {
+     "type": "literal",
+     "value": "history"
+    },
+    "coord": {
+     "type": "literal",
+     "datatype": "http://www.opengis.net/ont/geosparql#wktLiteral",
+     "value": "Point(12.4849 41.8929)"
+    },
+    "title": {
+     "type": "literal",
+     "value": "Arch of Septimius Severus"
+    },
+    "chapel": {
+     "type": "literal",
+     "datatype": "http://www.w3.org/2001/XMLSchema#boolean",
+     "value": "false"
+    }
+   },
+   {
+    "item": {
+     "type": "uri",
+     "value": "http://www.wikidata.org/entity/Q848386"
+    },
+    "itemLabel": {
+     "xml:lang": "en",
+     "type": "literal",
+     "value": "Palazzo Farnese"
+    },
+    "sl": {
+     "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+     "type": "literal",
+     "value": "38"
+    },
+    "keys": {
+     "type": "literal",
+     "value": "castles"
+    },
+    "coord": {
+     "type": "literal",
+     "datatype": "http://www.opengis.net/ont/geosparql#wktLiteral",
+     "value": "Point(12.4724 41.8946)"
+    },
+    "title": {
+     "type": "literal",
+     "value": "Palazzo Farnese"
+    },
+    "chapel": {
+     "type": "literal",
+     "datatype": "http://www.w3.org/2001/XMLSchema#boolean",
+     "value": "false"
+    }
+   },
+   {
+    "item": {
+     "type": "uri",
+     "value": "http://www.wikidata.org/entity/Q874832"
+    },
+    "itemLabel": {
+     "xml:lang": "en",
+     "type": "literal",
+     "value": "piazza Venezia"
+    },
+    "sl": {
+     "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+     "type": "literal",
+     "value": "38"
+    },
+    "keys": {
+     "type": "literal",
+     "value": "squares"
+    },
+    "coord": {
+     "type": "literal",
+     "datatype": "http://www.opengis.net/ont/geosparql#wktLiteral",
+     "value": "Point(12.4823 41.8962)"
+    },
+    "title": {
+     "type": "literal",
+     "value": "Piazza Venezia"
+    },
+    "chapel": {
+     "type": "literal",
+     "datatype": "http://www.w3.org/2001/XMLSchema#boolean",
+     "value": "false"
+    }
+   },
+   {
+    "item": {
+     "type": "uri",
+     "value": "http://www.wikidata.org/entity/Q281330"
+    },
+    "itemLabel": {
+     "xml:lang": "en",
+     "type": "literal",
+     "value": "Servian Wall"
+    },
+    "sl": {
+     "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+     "type": "literal",
+     "value": "37"
+    },
+    "keys": {
+     "type": "literal",
+     "value": "castles history"
+    },
+    "coord": {
+     "type": "literal",
+     "datatype": "http://www.opengis.net/ont/geosparql#wktLiteral",
+     "value": "Point(12.5017 41.8975)"
+    },
+    "title": {
+     "type": "literal",
+     "value": "Servian Wall"
+    },
+    "chapel": {
+     "type": "literal",
+     "datatype": "http://www.w3.org/2001/XMLSchema#boolean",
+     "value": "false"
+    }
+   },
+   {
+    "item": {
+     "type": "uri",
+     "value": "http://www.wikidata.org/entity/Q738214"
+    },
+    "itemLabel": {
+     "xml:lang": "en",
+     "type": "literal",
+     "value": "Basilica of Saint Lawrence Outside the Walls"
+    },
+    "sl": {
+     "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+     "type": "literal",
+     "value": "37"
+    },
+    "keys": {
+     "type": "literal",
+     "value": "churches"
+    },
+    "coord": {
+     "type": "literal",
+     "datatype": "http://www.opengis.net/ont/geosparql#wktLiteral",
+     "value": "Point(12.519 41.9035)"
+    },
+    "title": {
+     "type": "literal",
+     "value": "San Lorenzo fuori le mura"
+    },
+    "chapel": {
+     "type": "literal",
+     "datatype": "http://www.w3.org/2001/XMLSchema#boolean",
+     "value": "false"
+    }
+   },
+   {
+    "item": {
+     "type": "uri",
+     "value": "http://www.wikidata.org/entity/Q622438"
+    },
+    "itemLabel": {
+     "xml:lang": "en",
+     "type": "literal",
+     "value": "Domus Aurea"
+    },
+    "sl": {
+     "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+     "type": "literal",
+     "value": "37"
+    },
+    "keys": {
+     "type": "literal",
+     "value": "history castles art"
+    },
+    "coord": {
+     "type": "literal",
+     "datatype": "http://www.opengis.net/ont/geosparql#wktLiteral",
+     "value": "Point(12.4999 41.8917)"
+    },
+    "title": {
+     "type": "literal",
+     "value": "Domus Aurea"
+    },
+    "chapel": {
+     "type": "literal",
+     "datatype": "http://www.w3.org/2001/XMLSchema#boolean",
+     "value": "false"
+    }
+   },
+   {
+    "item": {
+     "type": "uri",
+     "value": "http://www.wikidata.org/entity/Q870476"
+    },
+    "itemLabel": {
+     "xml:lang": "en",
+     "type": "literal",
+     "value": "Ponte Sant'Angelo"
+    },
+    "sl": {
+     "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+     "type": "literal",
+     "value": "37"
+    },
+    "keys": {
+     "type": "literal",
+     "value": "squares history"
+    },
+    "coord": {
+     "type": "literal",
+     "datatype": "http://www.opengis.net/ont/geosparql#wktLiteral",
+     "value": "Point(12.4664 41.9022)"
+    },
+    "title": {
+     "type": "literal",
+     "value": "Ponte Sant'Angelo"
+    },
+    "chapel": {
+     "type": "literal",
+     "datatype": "http://www.w3.org/2001/XMLSchema#boolean",
+     "value": "false"
+    }
+   },
+   {
+    "item": {
+     "type": "uri",
+     "value": "http://www.wikidata.org/entity/Q369075"
+    },
+    "itemLabel": {
+     "xml:lang": "en",
+     "type": "literal",
+     "value": "Column of Phocas"
+    },
+    "sl": {
+     "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+     "type": "literal",
+     "value": "37"
+    },
+    "keys": {
+     "type": "literal",
+     "value": "history"
+    },
+    "coord": {
+     "type": "literal",
+     "datatype": "http://www.opengis.net/ont/geosparql#wktLiteral",
+     "value": "Point(12.4852 41.8925)"
+    },
+    "title": {
+     "type": "literal",
+     "value": "Column of Phocas"
+    },
+    "chapel": {
+     "type": "literal",
+     "datatype": "http://www.w3.org/2001/XMLSchema#boolean",
+     "value": "false"
+    }
+   },
+   {
+    "item": {
+     "type": "uri",
+     "value": "http://www.wikidata.org/entity/Q216568"
+    },
+    "itemLabel": {
+     "xml:lang": "en",
+     "type": "literal",
+     "value": "Imperial fora"
+    },
+    "sl": {
+     "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+     "type": "literal",
+     "value": "37"
+    },
+    "keys": {
+     "type": "literal",
+     "value": "history"
+    },
+    "coord": {
+     "type": "literal",
+     "datatype": "http://www.opengis.net/ont/geosparql#wktLiteral",
+     "value": "Point(12.4853 41.894)"
+    },
+    "title": {
+     "type": "literal",
+     "value": "Imperial fora"
+    },
+    "chapel": {
+     "type": "literal",
+     "datatype": "http://www.w3.org/2001/XMLSchema#boolean",
+     "value": "false"
+    }
+   },
+   {
+    "item": {
+     "type": "uri",
+     "value": "http://www.wikidata.org/entity/Q746102"
+    },
+    "itemLabel": {
+     "xml:lang": "en",
+     "type": "literal",
+     "value": "Cloaca Maxima"
+    },
+    "sl": {
+     "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+     "type": "literal",
+     "value": "37"
+    },
+    "keys": {
+     "type": "literal",
+     "value": "history"
+    },
+    "coord": {
+     "type": "literal",
+     "datatype": "http://www.opengis.net/ont/geosparql#wktLiteral",
+     "value": "Point(12.4862 41.8927)"
+    },
+    "title": {
+     "type": "literal",
+     "value": "Cloaca Maxima"
+    },
+    "chapel": {
+     "type": "literal",
+     "datatype": "http://www.w3.org/2001/XMLSchema#boolean",
+     "value": "false"
+    }
+   },
+   {
+    "item": {
+     "type": "uri",
+     "value": "http://www.wikidata.org/entity/Q659138"
+    },
+    "itemLabel": {
+     "xml:lang": "en",
+     "type": "literal",
+     "value": "Theatre of Marcellus"
+    },
+    "sl": {
+     "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+     "type": "literal",
+     "value": "36"
+    },
+    "keys": {
+     "type": "literal",
+     "value": "history stage"
+    },
+    "coord": {
+     "type": "literal",
+     "datatype": "http://www.opengis.net/ont/geosparql#wktLiteral",
+     "value": "Point(12.4798 41.892)"
+    },
+    "title": {
+     "type": "literal",
+     "value": "Theatre of Marcellus"
+    },
+    "chapel": {
+     "type": "literal",
+     "datatype": "http://www.w3.org/2001/XMLSchema#boolean",
+     "value": "false"
+    }
+   },
+   {
+    "item": {
+     "type": "uri",
+     "value": "http://www.wikidata.org/entity/Q318660"
+    },
+    "itemLabel": {
+     "xml:lang": "en",
+     "type": "literal",
+     "value": "Santa Maria in Aracoeli"
+    },
+    "sl": {
+     "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+     "type": "literal",
+     "value": "36"
+    },
+    "keys": {
+     "type": "literal",
+     "value": "churches"
+    },
+    "coord": {
+     "type": "literal",
+     "datatype": "http://www.opengis.net/ont/geosparql#wktLiteral",
+     "value": "Point(12.4835 41.894)"
+    },
+    "title": {
+     "type": "literal",
+     "value": "Santa Maria in Ara Coeli"
+    },
+    "chapel": {
+     "type": "literal",
+     "datatype": "http://www.w3.org/2001/XMLSchema#boolean",
+     "value": "false"
+    }
+   },
+   {
+    "item": {
+     "type": "uri",
+     "value": "http://www.wikidata.org/entity/Q823685"
+    },
+    "itemLabel": {
+     "xml:lang": "en",
+     "type": "literal",
+     "value": "Santa Maria sopra Minerva"
+    },
+    "sl": {
+     "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+     "type": "literal",
+     "value": "36"
+    },
+    "keys": {
+     "type": "literal",
+     "value": "churches"
+    },
+    "coord": {
+     "type": "literal",
+     "datatype": "http://www.opengis.net/ont/geosparql#wktLiteral",
+     "value": "Point(12.4786 41.8977)"
+    },
+    "title": {
+     "type": "literal",
+     "value": "Santa Maria sopra Minerva"
+    },
+    "chapel": {
+     "type": "literal",
+     "datatype": "http://www.w3.org/2001/XMLSchema#boolean",
+     "value": "false"
+    }
+   }
+  ]
+ }
+}

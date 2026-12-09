@@ -225,14 +225,14 @@ they are untrusted Wikipedia text (6).
 ### 6.1 What is sent
 | To | What | Not sent |
 |----|------|----------|
-| `query.wikidata.org` | the city centre rounded to **2 decimals**, a radius in km, shipped class ids, the language code | stop names, trip name, ids, notes, dates, interests |
+| `query.wikidata.org` | the city centre (the median of the city's saved stops) rounded to **2 decimals**, a radius in km, shipped class ids, the language code | stop names, trip name, ids, notes, dates, interests |
 | `en.wikipedia.org` | up to 50 article titles (public places, from Wikidata) | anything about the trip |
 | `commons.wikimedia.org` | picture file names | anything about the trip |
-| geosearch fallback | a stop or centre rounded to **3 decimals** (the owner's rule of 2026-12-09), radius, limit | the same |
+| geosearch fallback (`en.wikipedia.org`) | the same centre rounded to **2 decimals**, a radius in metres, a limit | the same |
 
 - The owner chose 3 decimals (about 110 m) for photos on 2026-12-09. For the city query the radius is kilometres, so I propose
   **2 decimals** (about 1.1 km) for the centre: no effect on results, and a lone stop (a rental flat) is not given away to 110 m.
-  **Question for the orchestrator or owner** (below). The geosearch fallback follows the 3-decimal rule.
+  As built (checked by Bruno on 2026-12-09), the geosearch fallback also sends 2 decimals. With one stop in a city, the centre is that stop to about 1 km.
 - The browser adds its normal request data (IP address, `Referer` origin `https://tripsg.netlify.app/`), as for any site. Wikimedia sees
   "someone near Rome asked for the top places", with no account and no cookies (`credentials: "omit"`). Queries that name cities
   also reveal which cities, not when. Interests are applied locally on purpose.

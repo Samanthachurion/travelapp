@@ -1,0 +1,6 @@
+# Does the settlement exclusion keep neighbourhoods? Rome (Q220) must show excluded = true; Trastevere (Q914255), Villa Borghese gardens (Q678313) must show false.
+SELECT ?item ?itemLabel ?excluded WHERE {
+  VALUES ?item { wd:Q220 wd:Q914255 wd:Q678313 wd:Q12512 }
+  BIND(EXISTS { VALUES ?ex { wd:Q515 wd:Q747074 wd:Q5119 wd:Q1549591 wd:Q3957 wd:Q532 } ?item wdt:P31/wdt:P279* ?ex } AS ?excluded)
+  SERVICE wikibase:label { bd:serviceParam wikibase:language "en" . }
+}

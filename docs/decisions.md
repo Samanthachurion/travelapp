@@ -527,3 +527,62 @@ See `docs/personalization.md` for all of the user's preferences.
 - Endpoint shapes checked live by the orchestrator on 2026-12-08; see `docs/design/layout/photos.md`.
 - Test: `knowledge/maps-places-integration/examples/06-photos.mjs`.
 
+
+## 2026-12-09: Ideas near your stops and in each city: free Wikidata and Wikipedia, ranked by what people read
+
+- **Decision (owner approved):** the By city view suggests important places from free Wikidata and Wikipedia data, never from Google (no
+  Google call, no key needed). Design: `docs/design/ideas/` (`data.md` data, `travel.md` ranking and filters, `ux.md` and `strings.md` flow and words).
+- **How:** `ideas.js` (global `Ideas`, Node-testable like `photos.js`). One pool per city: one Wikidata SPARQL request (places around the
+  city centre with at least 20 Wikipedia languages and an English article; an upward closure `?item wdt:P31/wdt:P279* ?root` from each
+  candidate to Chiara's root classes, no shipped subclass list; streets, stations, cities and dissolved places excluded by a direct "instance of" check, which is cheap), then
+  one or two English Wikipedia requests for 60 days of page views and the picture file name (50 titles each), then one Commons request for the
+  licences (`Photos.fromFiles`, which keeps every licence check of `photos.js`). About 4 requests per city, 0 Google calls, cached 14 days in
+  `itinerary-ideas-v1` (24 cities at most; none found 3 days; a failure is never cached; stale up to 60 days while it refreshes).
+  Interests, saved stops, "near a stop" and the dedupe against saved stops are all done on the phone in `Ideas.rank`, so changing an interest
+  never makes a request. Expanding the classes downwards offline was tried and timed out (60 s even for "art"), so it was dropped.
+  `Ideas.rank` returns every idea above the floors (no cap): the page shows 3, then 3 more per tap, and `Ideas.capFor(days)`
+  (`min(8, 2+2*days)`, at least 4) is the usual cap if the UI wants one. It never pads with places below the floors.
+- **Privacy:** only the city centre rounded to 2 decimals (about 1.1 km; the owner's 3-decimal rule for photos is for single places, a
+  radius in km makes 2 harmless), a radius, class ids and a language code go to Wikidata; article titles of public places go to Wikipedia.
+  Never a stop or trip name, an id, a date or an interest. No cookies, no custom headers.
+- **Ranking:** Chiara's formula with one change: the UNESCO term is dropped because Wikidata does not mark monuments directly (live check
+  2026-12-09), so `fame = (0.45 v + 0.40 s) / 0.85`. Floors stay 0.50 and 0.40; must-see is 0.75 (not 0.70), calibrated on the real Roma
+  page views so the pool has 13 must-see places (her target is 8 to 15; 0.70 gave 21). Firenze is not calibrated yet.
+- **CSP:** `connect-src` adds `https://query.wikidata.org` (report-only on the main page). If the Wikidata Query Service moves to
+  `query-next.wikidata.org` (announced for 2026-2027, Blazegraph to QLever), change `WDQS` in `ideas.js` and `_headers` together and re-run the
+  query there first; it uses `wikibase:around` and the label service, which QLever may not support in the same form.
+- **Fallback:** if SPARQL fails (not on 429), a Wikipedia geosearch around the centre (nearest 50, 10 km at most) with page views; items
+  then have no sitelinks and are typed from the article's short description. Cached 1 day. Worse ranking, no new host.
+- **Open:** on the real Roma page views 6 of Chiara's 10 expected places are in the top 12 (her pass mark is 7; the seventh is at rank 13), because
+  interests history and art lift almost everything and "near" is true almost everywhere in the centre. Firenze is not recorded. Book-ahead Q ids
+  other than the Colosseum are unverified; those entries match by English article title. The settlement exclusion (Q515 and others) is not yet
+  checked live against Trastevere (`fixtures/settlement-check.rq`).
+- Test: `knowledge/maps-places-integration/examples/07-ideas.mjs` (stubbed fetch only).
+
+## 2026-12-09: Ideas: saved fields (interests, hidden ideas, a stop's Wikidata id)
+
+- **Decision (Vittorio, for the Ideas feature above):** three optional fields, format still `v: 1`, checked in `store.js` on load and on
+  every save (`updateTrip`, `saveStops`); a bad value drops that field, never the trip or the stop.
+  - `trip.interests`: absent = never asked (the card shows), `[]` = skipped, else keys from `Store.INTERESTS` (Chiara's eleven:
+    history, art, churches, castles, squares, parks, nature, stage, towers, quarters, kids). Unknown keys and repeats are left out; a list
+    of only unknown keys reads as skipped. `null` in a patch clears it (asked again).
+  - `trip.hiddenIdeas`: "Not for me" ids `wd:Q123`, newest last, each once, the newest **500** kept (about 10 KB at most); absent when empty.
+  - `stop.wikidata`: `Q` and 1 to 13 digits, no leading zero (`/^Q[1-9]\d{0,12}$/`), set when an idea is added, so Ideas knows it is saved.
+  - `stop.source` gains `"wikidata"`. The check stays "any string up to 20 characters" on purpose: a value written by newer code
+    survives an older tab. `hours.js` treats it like Google (hours looked up when a key is set); a Google match then sets
+    `source: "google"` and `placeId`, so the 30-day refresh applies as for any Google stop.
+- **Merges keep the id:** `Planner.applySuggestion` "merge" gives the kept stop the other's `wikidata` when it has none, so a
+  "Duomo di Milano" / "Milan Cathedral" merge does not bring the idea back. Renames (`unifyCities`) and list import keep it like any field.
+- **Share link (not built yet; 2026-11-29 says it carries the whole trip as the friend's own copy):** it should carry `stop.wikidata`
+  (place identity, tiny), and **not** `interests` or `hiddenIdeas`: they are one person's taste, the friend gets asked their own way,
+  and 500 ids would lengthen the link. The share encoder should list the trip fields it carries, not list the ones it leaves out.
+- **Storage budget:** measured 2026-12-09 in Chromium: about 5,242,000 characters per origin (keys plus values), then
+  `QuotaExceededError` (code 22, Store's `"full"`). Typical use: trips under 100 KB, photos about 500 KB, ideas about 350 KB (24 cities of
+  about 15 KB, measured on the Roma fixture). Worst case for ideas is about 2.2 MB (every field at its limit), so `ideas.js` should also
+  cap the written text at about 400,000 characters, dropping the oldest cities first.
+- **When storage is full, the user's own data wins (approved by the orchestrator 2026-12-09):** a trip write that hits the quota removes
+  the two caches that can be fetched again, `itinerary-photos-v1` (`photos.js`) and `itinerary-ideas-v1` (`ideas.js`), listed as
+  `CACHE_KEYS` in `store.js`, and tries once more. Other keys and other writes are never touched. If it is still full, the save returns
+  `{ ok: false, reason: "full" }` and the page shows "couldn't save" (the change lives only until reload). The caches keep their memory
+  copy and later write a smaller one (all, then the newest 50%, then 20%).
+- Test: `knowledge/software-architect/examples/11-ideas-fields.mjs`.

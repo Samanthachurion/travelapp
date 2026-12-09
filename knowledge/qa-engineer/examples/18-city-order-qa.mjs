@@ -116,6 +116,8 @@ async function ctxFor({ seed = {}, lang = "en", size = { width: 390, height: 844
   }, [seed, google, { places: PLACES }]);
   if (lang === "es") await ctx.route("**/i18n.js", (r) => r.fulfill({ contentType: "text/javascript", body: I18N.replace('let LANG = "en";', 'let LANG = "es";') }));
   await ctx.route("**maps.googleapis.com/**", (r) => (google ? r.fulfill({ contentType: "text/javascript", body: fakeGoogle }) : r.abort()));
+  // The base build (git archive) serves the real photos.js and ideas.js: never let it ask Wikimedia for real.
+  await ctx.route(/^https:\/\/(query\.wikidata\.org|[a-z]+\.wikipedia\.org|commons\.wikimedia\.org)\//, (r) => r.abort());
   await ctx.route("**photon.komoot.io/**", (r) => {
     const q = new URL(r.request().url()).searchParams.get("q") || "";
     const k = Object.keys(PLACES).filter((x) => q.startsWith(x)).sort((a, b) => b.length - a.length)[0];

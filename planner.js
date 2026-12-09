@@ -1270,6 +1270,7 @@ const Planner = (() => {
         if (k.keepDay !== true && d.keepDay === true && !("day" in k)) { k.keepDay = true; k.day = d.day; }
         if (!Number.isFinite(k.visitMin) && Number.isFinite(d.visitMin)) k.visitMin = d.visitMin;
         if (d.must === true) k.must = true;
+        if (!k.wikidata && d.wikidata) k.wikidata = d.wikidata;   // Ideas match saved stops by it ("Duomo di Milano" = "Milan Cathedral")
         list.splice(list.indexOf(d), 1);
         done.removed.push(d.id);
         return true;

@@ -1,0 +1,6 @@
+# Which "state of use" (P5817) values do sights in Roma carry, and how many? Read the labels, then decide which mean "not open".
+SELECT ?state ?stateLabel (COUNT(?item) AS ?n) WHERE {
+  SERVICE wikibase:around { ?item wdt:P625 ?coord . bd:serviceParam wikibase:center "Point(12.4964 41.9028)"^^geo:wktLiteral ; wikibase:radius "12" . }
+  ?item wdt:P5817 ?state ; wikibase:sitelinks ?sl . FILTER(?sl >= 12)
+  SERVICE wikibase:label { bd:serviceParam wikibase:language "en" . }
+} GROUP BY ?state ?stateLabel ORDER BY DESC(?n)

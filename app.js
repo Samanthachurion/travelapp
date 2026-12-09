@@ -161,7 +161,8 @@ function summaryText(groups) {
   return parts.join(" · ");
 }
 
-function render() {
+function render() { renderView(); syncIdeasNote(); }
+function renderView() {
   if (!trip) return;
   const groups = organize();
   $("summary").textContent = summaryText(groups);
@@ -190,7 +191,8 @@ function renderCity(groups) {
     const top = suggSummaryHtml() + suggMoreHtml() + (undoReady() ? `<div class="dayTools">${undoLastHtml()}</div>` : "");
     const o = orderInfo(), legs = Planner.longLegs(trip, stops), seen = new Set();
     readTickets();
-    box.innerHTML = orderLineHtml(o) + top + groups.map((g, gi) => {
+    ideaGroups = new Map(groups.map((g) => [g.city, g]));
+    box.innerHTML = orderLineHtml(o) + top + interestsHtml() + groups.map((g, gi) => {
       const row = o.rows.find((r) => r.cities.includes(g.city)), first = !!row && !seen.has(row);
       if (row) seen.add(row);
       const nextRow = groups[gi + 1] && o.rows.find((r) => r.cities.includes(groups[gi + 1].city));
@@ -216,9 +218,11 @@ function renderCity(groups) {
           </ol>
           ${cardFootHtml(g.stops, false)}
         </div>
+        ${ideasBlockHtml(g)}
       </div>${leg ? legHtml(leg) : ""}`;
     }).join("");
     watchPhotos();
+    watchIdeas();
   }
 }
 
@@ -978,6 +982,7 @@ function showNotFound(focus) {
 // Clears everything typed or shown for the previous trip.
 function resetPlanner() {
   resetDayState();
+  resetIdeas();
   photoAbort.abort(); photoAbort = new AbortController(); photoPending.clear(); openRows.clear();   // photos asked for the trip we left are dropped
   setMapFull(false);
   clearTimeout(typingTimer);
@@ -1979,11 +1984,13 @@ function rowSubHtml(s, fixed) {
   return bits.join(" · ");
 }
 
-function thumbHtml(s) {
-  const p = photoOf(s), url = photoUrl(p);
-  if (url) return `<span class="rowThumb has" data-photo="${esc(s.id)}"><img src="${esc(url)}" width="52" height="52" loading="lazy" decoding="async" alt=""></span>`;
-  return `<span class="rowThumb pin"${p === undefined ? ` data-photo="${esc(s.id)}"` : ""}><span class="ico ico-pin" aria-hidden="true"></span></span>`;
+// The 52 px tile: a free Wikimedia photo, or the pin. id (a stop's) lets the lookup find the tile again; an idea has none.
+function tileHtml(p, id) {
+  const url = photoUrl(p), at = id ? ` data-photo="${esc(id)}"` : "";
+  if (url) return `<span class="rowThumb has"${at}><img src="${esc(url)}" width="52" height="52" loading="lazy" decoding="async" alt=""></span>`;
+  return `<span class="rowThumb pin"${p === undefined ? at : ""}><span class="ico ico-pin" aria-hidden="true"></span></span>`;
 }
+const thumbHtml = (s) => tileHtml(photoOf(s), s.id);
 
 function creditHtml(s) {
   const p = photoOf(s);
@@ -2086,10 +2093,423 @@ document.addEventListener("error", (e) => {
   el.replaceChildren(Object.assign(document.createElement("span"), { className: "ico ico-pin" }));
   el.firstChild.setAttribute("aria-hidden", "true");
   // No picture shown, so no credit for it; the Commons note stays only while another picture in the card shows
+  el.closest(".ideaCard")?.querySelector(".photoCredit")?.setAttribute("hidden", "");
   const id = el.dataset.photo;
   if (id) document.querySelectorAll(".photoCredit[data-credit-for]").forEach((c) => { if (c.dataset.creditFor === id) { c.hidden = true; c.textContent = ""; } });
   syncPhotosNote();
 }, true);
+
+// ---------- Ideas (By city only) ----------
+// Design: docs/design/ideas/ux.md. ideas.js (Ideas) finds and ranks the places; this section draws them and saves her choices
+// (trip.interests: absent = ask, [] = skipped, else keys; trip.hiddenIdeas: ["wd:Q..."]). No Google call is ever made for an idea:
+// Add uses the coordinates the idea came with. Everything from Wikimedia and every stop name goes through esc().
+const IDEAS_FIRST = 3, IDEAS_STEP = 3;
+const BOOK_IDS = { Q10285: "colosseum" };      // fallback when an item has no bookKey (ideasBookNote_*)
+const ideasReady = () => typeof Ideas !== "undefined" && !!Ideas && Array.isArray(Ideas.INTERESTS);
+const ideasOn = () => ideasReady() && !!trip && !trip.readOnly && view === "city" && stops.length > 0;
+const interestKeys = () => Ideas.INTERESTS.map((x) => x && x.key).filter((k) => typeof k === "string");
+
+let ideaStates = new Map();     // city -> what this block knows (this visit only; the picks and hides are saved on the trip)
+let ideaGroups = new Map();     // city -> its group, from the last By city draw
+let ideaAbort = new AbortController(), ideaQueue = [], ideaBusy = false, ideaIO = null;
+let intDraft = new Set();       // chips ticked on the card, until Done or Skip
+
+function resetIdeas() {
+  ideaAbort.abort(); ideaAbort = new AbortController();
+  ideaStates = new Map(); ideaGroups = new Map(); ideaQueue = []; intDraft = new Set();
+  ideaIO?.disconnect();
+}
+
+function ideaSt(city) {
+  let st = ideaStates.get(city);
+  if (!st) {
+    st = { res: null, next: null, shown: IDEAS_FIRST, open: new Set(), hiddenOpen: false, loading: false, asked: false, stale: false, touched: false, errors: new Map(), adding: new Set() };
+    ideaStates.set(city, st);
+  }
+  return st;
+}
+
+const blockEl = (city) => [...document.querySelectorAll("#groups .ideasBlock")].find((b) => b.dataset.city === city);
+const ideaBtn = (root, act, id) => [...root.querySelectorAll("[data-idea]")].find((b) => b.dataset.idea === act && (id === undefined || b.dataset.id === id));
+const hiddenNow = () => (Array.isArray(trip?.hiddenIdeas) ? trip.hiddenIdeas.filter((x) => typeof x === "string") : []);
+const interestsNow = () => (Array.isArray(trip?.interests) ? interestKeys().filter((k) => trip.interests.includes(k)) : null);
+
+// Saved like the budget: on screen whatever the store kept, and the "Couldn't save" banner when it could not save.
+function commitIdeasField(patch) {
+  const r = Store.updateTrip(trip, patch);
+  noteSave(r, trip);
+  Object.assign(trip, patch);
+  return r;
+}
+
+// Credit note: only while an ideas block is on the page
+function syncIdeasNote() {
+  const n = $("ideasNote");
+  if (n) n.hidden = ![...document.querySelectorAll("#groups .ideasBlock")].some((el) => el.offsetParent !== null);
+}
+
+// ---- the interests: first a card, afterwards one line with Change ----
+const pickCountText = (n) => (n ? t("ideasPickCount", { n }) : t("ideasPickNone"));
+const chipHtml = (k, on) => `<button type="button" class="chip" data-chip="${esc(k)}" aria-pressed="${on}"><span class="ico ico-check" aria-hidden="true"></span><span>${esc(t("ideasInt_" + k))}</span></button>`;
+const chipsHtml = (set) => `<div class="chips" role="group" aria-label="${esc(t("ideasPickGroup"))}">${interestKeys().map((k) => chipHtml(k, set.has(k))).join("")}</div>`;
+
+function interestsHtml() {
+  if (!ideasOn()) return "";
+  const cur = interestsNow();
+  if (cur === null) {
+    return `<section class="intCard" aria-labelledby="intTitle"><h3 id="intTitle" class="intTitle">${esc(t("ideasPickTitle"))}</h3>
+      <p class="intBody">${esc(t("ideasPickBody"))}</p>${chipsHtml(intDraft)}
+      <p class="intCount">${esc(pickCountText(intDraft.size))}</p>
+      <div class="intActions"><button type="button" id="intDone" class="intDone">${esc(t("ideasDone"))}</button><button type="button" id="intSkip" class="link">${esc(t("ideasSkip"))}</button></div></section>`;
+  }
+  const names = cur.map((k) => t("ideasInt_" + k));
+  const text = !names.length ? t("ideasBarNone") : names.length > 2 ? t("ideasBarMore", { a: names[0], b: names[1], k: names.length - 2 }) : t("ideasBarSome", { list: listOf(names) });
+  return `<div class="ideasBar"><p class="ideasBarText">${esc(text)}</p>
+    <button type="button" id="ideasChange" class="link" aria-haspopup="dialog"${names.length ? ` aria-label="${esc(t("ideasChangeLabel"))}"` : ""}>${esc(t(names.length ? "ideasChange" : "ideasPick"))}</button></div>`;
+}
+
+function chipClick(e, set, root) {
+  const c = e.target.closest(".chip");
+  if (!c || !root.contains(c)) return false;
+  const k = c.dataset.chip;
+  if (set.has(k)) set.delete(k); else set.add(k);
+  c.setAttribute("aria-pressed", String(set.has(k)));
+  root.querySelector(".intCount").textContent = pickCountText(set.size);
+  return true;
+}
+
+function saveInterests(list, from) {
+  if (!trip || trip.readOnly) return;
+  commitIdeasField({ interests: list });
+  intDraft = new Set();
+  render();
+  if (from === "sheet") $("ideasChange")?.focus();
+  else (document.querySelector("#groups .ideasHead") || $("ideasChange"))?.focus();
+  say(from !== "sheet" && !list.length ? t("ideasSkippedSay") : t("ideasSavedSay"));
+}
+const pickedKeys = (set) => interestKeys().filter((k) => set.has(k));
+
+const interestsDlg = $("interestsDialog");
+let intSheet = new Set();
+function openInterests() {
+  if (!ideasReady() || !trip || trip.readOnly) return;
+  intSheet = new Set(interestsNow() || []);
+  $("interestsSheetChips").innerHTML = chipsHtml(intSheet);
+  $("interestsSheetCount").textContent = pickCountText(intSheet.size);
+  interestsDlg.showModal();
+  interestsDlg.querySelector(".chip")?.focus();
+}
+interestsDlg.addEventListener("click", (e) => chipClick(e, intSheet, interestsDlg));
+$("interestsSheetCount").classList.add("intCount");
+$("interestsCancel").addEventListener("click", () => interestsDlg.close());
+$("interestsSave").addEventListener("click", () => { interestsDlg.close(); saveInterests(pickedKeys(intSheet), "sheet"); });
+
+// ---- one block of ideas under a city ----
+function ideaPlace(g) {
+  const med = (a) => { const v = [...a].sort((x, y) => x - y), m = v.length >> 1; return v.length % 2 ? v[m] : (v[m - 1] + v[m]) / 2; };
+  const c = { lat: med(g.stops.map((s) => s.lat)), lng: med(g.stops.map((s) => s.lng)) };
+  const far = Math.max(...g.stops.map((s) => km(c, s)));
+  // Chiara's rule: farthest stop + 1.5 km, between 4 and 8 km; with fewer than 3 stops there is no real spread, so 5 km
+  const radiusKm = g.stops.length < 3 ? 5 : Math.round(Math.min(8, Math.max(4, far + 1.5)) * 10) / 10;
+  return { city: g.city, lat: c.lat, lng: c.lng, radiusKm };
+}
+
+function ideaDays(g) {
+  const planned = hasPlan() ? plannedDays().filter((d) => d.city === g.city).length : 0;
+  if (planned) return planned;
+  try { return Planner.suggestDays(trip, stops).find((c) => c.cities.includes(g.city))?.days || 1; } catch { return 1; }
+}
+
+// The ranked ideas for a city: visible (not hidden, not saved) and the ones she hid. No cap: Show more goes on until the list runs out.
+function ideaList(g) {
+  const st = ideaSt(g.city), none = { all: [], visible: [], hidden: [] };
+  if (st.next && !st.touched) { st.res = st.next; st.next = null; st.stale = false; }   // a quiet refresh is used only before she has touched the block
+  if (!st.res || !Array.isArray(st.res.items) || !ideasReady()) return none;
+  const hid = new Set(hiddenNow()), saved = new Set(stops.map((s) => s.wikidata).filter(Boolean));
+  const base = { interests: interestsNow() || [], stops, days: ideaDays(g) };
+  const rank = (hidden) => { try { const r = Ideas.rank(st.res.items, { ...base, hidden }); return Array.isArray(r) ? r.filter((i) => i && typeof i.id === "string" && !saved.has(i.qid)) : []; } catch { return []; } };
+  return { all: rank([]), visible: rank([...hid]).filter((i) => !hid.has(i.id)), hidden: rank([]).filter((i) => hid.has(i.id)) };
+}
+
+function ideaWhy(item, city) {
+  const r = item.reason && typeof item.reason === "object" ? item.reason : {};
+  if (r.code === "unesco") return t("ideasWhyUnesco");
+  if (r.code === "near" && Number.isFinite(r.metres) && r.stopName) return t("ideasWhyNear", { m: Math.max(50, Math.round(r.metres / 50) * 50), stop: r.stopName });
+  if (r.code === "interest" && interestKeys().includes(r.interest)) return t("ideasWhyInterest", { interest: t("ideasInt_" + r.interest) });
+  return t("ideasWhyFamous", { city });
+}
+function ideaTypeTime(item) {
+  const kinds = Array.isArray(item.kinds) ? item.kinds : [], keys = interestKeys();
+  const k = item.type === "" ? null : keys.includes(item.type) ? item.type : keys.find((x) => kinds.includes(x));   // type "" = no type word
+  const parts = [];
+  if (k) parts.push(t("ideasType_" + k));
+  if (Number.isFinite(item.visitMin) && item.visitMin > 0) {
+    const m = Math.max(30, Math.round(item.visitMin / 30) * 30);
+    parts.push(m < 60 ? t("ideasAboutMin", { m }) : t("ideasAboutH", { h: fmtNum(m / 60) }));
+  }
+  return parts.join(" · ");
+}
+const httpsUrl = (u) => { try { const x = new URL(u); return x.protocol === "https:" && !x.username && !x.password ? x.href : null; } catch { return null; } };
+const wikiUrl = (u) => (httpsHost(u, "en.wikipedia.org") ? httpsUrl(u) : null);   // ideas.js builds only en.wikipedia.org links
+const ideaDomId = (id) => "im-" + hashText(id);
+
+function ideaMoreHtml(item) {
+  const b = item.bookAhead, key = (typeof item.bookKey === "string" && item.bookKey) || (b && typeof b === "object" && b.key) || BOOK_IDS[item.qid], note = key && t("ideasBookNote_" + key) !== "ideasBookNote_" + key ? t("ideasBookNote_" + key) : "";
+  const site = b && typeof b === "object" ? httpsUrl(b.url) : null, wiki = wikiUrl(item.wiki), url = photoUrl(item.photo);
+  const lang = LANG !== "en" ? ' lang="en"' : "";      // Wikipedia's description is English
+  const links = [site ? `<a href="${esc(site)}" target="_blank" rel="noopener noreferrer">${esc(t("ideasBookLink"))}</a>` : "",
+    wiki ? `<a href="${esc(wiki)}" target="_blank" rel="noopener noreferrer">${esc(t("ideasWiki"))}</a>` : ""].filter(Boolean).join(" ");
+  return `${typeof item.desc === "string" && item.desc ? `<p${lang}>${esc(item.desc)}</p>` : ""}${b && note ? `<p>${esc(note)}</p>` : ""}${links ? `<p class="ideaLinks">${links}</p>` : ""}${url ? `<p class="photoCredit">${creditLinkHtml(item.photo)}</p>` : ""}`;
+}
+
+function ideaCardHtml(item, city, st) {
+  const id = esc(item.id), name = item.name, open = st.open.has(item.id), more = "more-" + ideaDomId(item.id), busy = st.adding.has(item.id);
+  const sub = ideaTypeTime(item), err = st.errors.get(item.id);
+  return `<li class="ideaCard" data-idea-id="${id}">
+    <button type="button" class="rowLine rowToggle ideaToggle" data-idea="toggle" data-id="${id}" aria-expanded="${open}" aria-controls="${more}">
+      ${tileHtml(item.photo)}
+      <span class="rowText"><span class="stopName">${esc(name)}</span>${sub ? `<span class="rowSub">${esc(sub)}</span>` : ""}<span class="rowSub">${esc(ideaWhy(item, city))}</span>${
+        item.bookAhead ? `<span class="ideaBook"><span class="ico ico-clock" aria-hidden="true"></span>${esc(t("ideasBook"))}</span>` : ""}</span>
+      <span class="ico ico-chev rowChev" aria-hidden="true"></span>
+    </button>
+    <div class="ideaActions">
+      <button type="button" class="rowBtn ideaAdd" data-idea="add" data-id="${id}" aria-label="${esc(t("ideasAddLabel", { name, city }))}"${busy ? " disabled aria-busy=\"true\"" : ""}>${busy ? esc(t("ideasAdding")) : `<span class="ico ico-plus" aria-hidden="true"></span>${esc(t("ideasAdd"))}`}</button>
+      <button type="button" class="link ideaNo" data-idea="no" data-id="${id}" aria-label="${esc(t("ideasNoLabel", { name }))}">${esc(t("ideasNo"))}</button>
+    </div>
+    ${err ? `<p class="ideaErr"><span class="ico ico-warn" aria-hidden="true"></span><span>${esc(err)}</span></p>` : ""}
+    <div class="rowMore ideaMore" id="${more}"${open ? "" : " hidden"}>${ideaMoreHtml(item)}</div>
+  </li>`;
+}
+
+const ideaSkelHtml = () => `<ul class="ideaList" aria-hidden="true">${'<li class="ideaSkel"><span class="skelTile"></span><span class="skelBars"><span class="skelBar"></span><span class="skelBar"></span></span></li>'.repeat(3)}</ul>`;
+const dateText = (ms) => (Number.isFinite(ms) ? new Intl.DateTimeFormat(LANG, { month: "short", day: "numeric" }).format(ms) : "");
+
+function ideasBlockHtml(g) {
+  if (!ideasOn()) return "";
+  const city = g.city, st = ideaSt(city), hid = "ideasH-" + hashText(city), res = st.res;
+  const msg = (text) => `<p class="ideasMsg">${esc(text)}</p>`;
+  const retry = (text) => `${msg(text)}<p class="ideasMoreRow"><button type="button" class="btnSecondary" data-idea="retry" aria-label="${esc(t("ideasRetryLabel", { city }))}">${esc(t("ideasRetry"))}</button></p>`;
+  const head = `<h3 id="${hid}" class="ideasHead" tabindex="-1">${esc(t("ideasHeading", { city }))}</h3>`, sub = `<p class="ideasSub">${esc(t("ideasSub"))}</p>`;
+  const wrap = (body, busy = false) => `<section class="ideasBlock" data-city="${esc(city)}" aria-labelledby="${hid}"${busy ? ' aria-busy="true"' : ""}>${head}${body}</section>`;
+  if (!res) return wrap(`${sub}<p class="sr">${esc(t("ideasLoading", { city }))}</p>${ideaSkelHtml()}`, true);
+  const L = ideaList(g), items = L.visible, shown = Math.min(st.shown, items.length), when = dateText(res.fetchedAt);
+  if (!L.all.length) {
+    if (res.status === "failed") return wrap(retry(t("ideasFailed", { city })));
+    if (res.status === "limited") return wrap(retry(t("ideasBusy")));
+    if (res.status === "offline") return wrap(msg(t("ideasOfflineNone", { city })));
+    return wrap(msg(t("ideasNone", { city })));
+  }
+  const note = res.status === "offline" ? msg(t("ideasOfflineCached")) : (res.status === "stale" || st.stale) && when ? msg(t("ideasStaleFail", { date: when })) : "";
+  const cards = shown ? `<ul class="ideaList">${items.slice(0, shown).map((i) => ideaCardHtml(i, city, st)).join("")}</ul>` : "";
+  const more = shown < items.length
+    ? `<p class="ideasMoreRow"><button type="button" class="btnSecondary" data-idea="more" aria-label="${esc(t("ideasMoreLabel", { city }))}">${esc(t("ideasMore"))}</button></p>`
+    : msg(t("ideasAllDone", { city, add: t("addPlace") }));
+  const hiddenId = "hidden-" + hashText(city);
+  const hiddenList = L.hidden.length ? `<div class="ideasHidden"><button type="button" class="link" data-idea="hidden" aria-expanded="${st.hiddenOpen}" aria-controls="${hiddenId}" aria-label="${esc(t("ideasHiddenLabel", { n: L.hidden.length }))}">${esc(t("ideasHiddenLink", { n: L.hidden.length }))}</button>
+    <ul class="ideasHiddenList" id="${hiddenId}"${st.hiddenOpen ? "" : " hidden"}>${L.hidden.map((i) => `<li><span class="ideaHidName">${esc(i.name)}</span><button type="button" class="rowBtn" data-idea="back" data-id="${esc(i.id)}" aria-label="${esc(t("ideasBringBackLabel", { name: i.name }))}">${esc(t("ideasBringBack"))}</button></li>`).join("")}</ul></div>` : "";
+  return wrap(`${sub}${note}${cards}${more}${hiddenList}`);
+}
+
+// Replaces one block in place (the rest of the page is not redrawn). Focus stays on the same button; a block that is
+// above the screen is kept from pushing what she reads down (iOS Safari has no scroll anchoring).
+function refreshBlock(city) {
+  const el = blockEl(city), g = ideaGroups.get(city);
+  if (!el || !g || !ideasOn()) return;
+  const a = document.activeElement, was = a && el.contains(a) ? { act: a.dataset.idea, id: a.dataset.id } : null;
+  const before = el.getBoundingClientRect(), box = document.createElement("template");
+  box.innerHTML = ideasBlockHtml(g);
+  const fresh = box.content.firstElementChild;
+  if (!fresh) return;
+  el.replaceWith(fresh);
+  const after = fresh.getBoundingClientRect();
+  if (before.bottom < 0 && after.height !== before.height) window.scrollBy(0, after.height - before.height);
+  if (was?.act) (ideaBtn(fresh, was.act, was.id) || fresh.querySelector(".ideasHead"))?.focus({ preventScroll: true });
+  syncIdeasNote();
+}
+
+// Measures the block's top edge before and after a change that redraws the page, and scrolls by the difference
+function keepStill(city, change) {
+  const top = () => blockEl(city)?.getBoundingClientRect().top;
+  const before = top();
+  change();
+  const after = top();
+  if (Number.isFinite(before) && Number.isFinite(after) && Math.abs(after - before) > 0.5) window.scrollBy(0, after - before);
+}
+
+// Focus goes to the Add of the idea now at this place in the block, or the last one, or the heading when none is left
+function focusIdeaAt(city, idx) {
+  const el = blockEl(city), g = ideaGroups.get(city);
+  if (!el || !g) return;
+  const st = ideaSt(city), list = ideaList(g).visible.slice(0, st.shown), pick = list[Math.min(idx, list.length - 1)];
+  (pick && ideaBtn(el, "add", pick.id) || el.querySelector(".ideasHead"))?.focus();
+}
+function focusIdea(city, id, act = "add") {
+  const el = blockEl(city);
+  (el && id && ideaBtn(el, act, id) || el?.querySelector(".ideasHead"))?.focus();
+}
+const shownIds = (g) => ideaList(g).visible.slice(0, ideaSt(g.city).shown).map((i) => i.id);
+
+// ---- loading: the first block starts at once, the others only when they come within 200 px of the screen; one city at a time ----
+function watchIdeas() {
+  ideaIO?.disconnect();
+  if (!ideasOn()) return;
+  const waiting = [...document.querySelectorAll("#groups .ideasBlock")].filter((b) => { const st = ideaSt(b.dataset.city); return !st.res && !st.loading; });
+  if (!("IntersectionObserver" in window)) return waiting.forEach((b) => queueIdeas(b.dataset.city));
+  ideaIO ??= new IntersectionObserver((entries) => entries.forEach((en) => {
+    if (en.isIntersecting) { ideaIO.unobserve(en.target); queueIdeas(en.target.dataset.city); }
+  }), { rootMargin: "200px 0px" });
+  waiting.forEach((b, i) => { if (i === 0) queueIdeas(b.dataset.city); else ideaIO.observe(b); });    // the first city starts at once (the question card may push it down); the rest as they come near
+}
+
+function queueIdeas(city, asked = false) {
+  const st = ideaSt(city);
+  if (st.res || st.loading) return;
+  st.loading = true; st.asked = asked;
+  ideaQueue.push(city);
+  pumpIdeas();
+}
+async function pumpIdeas() {
+  if (ideaBusy) return;
+  ideaBusy = true;
+  try { while (ideaQueue.length) await loadIdeas(ideaQueue.shift()); } finally { ideaBusy = false; }
+}
+
+async function loadIdeas(city) {
+  const st = ideaStates.get(city), g = ideaGroups.get(city);
+  if (!st) return;
+  if (!g || !ideasOn()) { st.loading = false; return; }       // not on screen any more: it asks again when it is
+  const place = ideaPlace(g), tripId = trip.id;
+  try {
+    const c = Ideas.cached(place, { lang: LANG });
+    if (c && Array.isArray(c.items)) { st.res = c; refreshBlock(city); }
+  } catch { /* no saved copy */ }
+  if (st.res?.status === "ok") { st.loading = false; return; }
+  let res;
+  try { res = await Ideas.forCity(place, { signal: ideaAbort.signal, lang: LANG }); } catch { res = { status: "failed", items: [] }; }
+  if (ideaStates.get(city) !== st || trip?.id !== tripId) return;
+  st.loading = false;
+  if (!res || typeof res !== "object" || res.status === "aborted") { if (!st.res) ideaStates.delete(city); return; }
+  if (!Array.isArray(res.items)) res = { ...res, items: [] };
+  if (!st.res) st.res = res;
+  else if (res.status === "ok") st.next = res;                       // she is reading the old cards: the new answer waits for the next draw
+  else if (res.items.length) st.res = res;
+  else st.stale = true;
+  refreshBlock(city);
+  if (st.asked) { st.asked = false; say(t("ideasLoadedSay", { n: ideaList(g).visible.length, city })); }
+}
+
+function retryIdeas(city) {
+  const st = ideaSt(city);
+  Object.assign(st, { res: null, next: null, stale: false, loading: false, touched: false });
+  say(t("ideasLoadingSay", { city }));
+  refreshBlock(city);
+  blockEl(city)?.querySelector(".ideasHead")?.focus();              // the button is gone: focus goes to the heading
+  queueIdeas(city, true);
+}
+
+// ---- Add, Not for me, Bring back, Show more ----
+function addIdea(city, id) {
+  const g = ideaGroups.get(city), st = ideaSt(city);
+  if (!g || !trip || trip.readOnly || st.adding.has(id)) return;
+  const item = ideaList(g).all.find((i) => i.id === id);
+  if (!item) return;
+  st.touched = true; st.errors.delete(id); st.adding.add(id);
+  const idx = shownIds(g).indexOf(id), target = trip.id, btn = ideaBtn(blockEl(city), "add", id);
+  if (btn) { btn.disabled = true; btn.setAttribute("aria-busy", "true"); btn.textContent = t("ideasAdding"); }
+  let stop = null;
+  try {
+    const base = Ideas.toStop(item, city);
+    if (!base || typeof base.name !== "string" || !base.name || !Number.isFinite(base.lat) || !Number.isFinite(base.lng)) throw new Error("bad idea");
+    stop = { id: Store.newId(), note: "", address: base.name, added: Date.now(), ...base };
+    if (!addStopTo(target, stop) || trip?.id !== target) stop = null;
+  } catch { stop = null; }
+  st.adding.delete(id);
+  if (!stop) {
+    const text = t(navigator.onLine === false ? "ideasAddOffline" : "ideasAddFail", { name: item.name });
+    st.errors.set(id, text);
+    refreshBlock(city);
+    focusIdea(city, id);
+    return say(text);
+  }
+  keepStill(city, render);
+  const saved = stopById(stop.id) || stop, flat = organize().flatMap((x) => x.stops);
+  const text = t(hasPlan() ? "addedUnplanned" : "stopAdded", { name: saved.name, city: saved.city });
+  showToast(text, { act: () => undoIdeaAdd(stop.id, id, city, saved.name), trip: target });
+  say(t("ideasAddedSay", { name: saved.name, city: saved.city, n: flat.findIndex((s) => s.id === stop.id) + 1, total: flat.length }));
+  const li = [...document.querySelectorAll("#groups .stop")].find((x) => x.dataset.id === stop.id);
+  if (li) { li.classList.add("justAdded"); setTimeout(() => li.classList.remove("justAdded"), 1500); }
+  focusIdeaAt(city, idx);
+}
+
+function undoIdeaAdd(stopId, id, city, name) {
+  if (!trip || trip.readOnly || !stopById(stopId)) return;
+  keepStill(city, () => { setStops(stops.filter((s) => s.id !== stopId)); moveInfo.delete(stopId); save(); render(); });
+  say(t("ideasAddUndone", { name }));
+  focusIdea(city, ideaList(ideaGroups.get(city) || { city, stops: [] }).visible.some((i) => i.id === id) ? id : null);
+}
+
+function hideIdea(city, id) {
+  const g = ideaGroups.get(city), st = ideaSt(city);
+  const item = g && ideaList(g).all.find((i) => i.id === id);
+  if (!item) return;
+  st.touched = true;
+  const idx = shownIds(g).indexOf(id);
+  commitIdeasField({ hiddenIdeas: [...new Set([...hiddenNow(), id])] });
+  refreshBlock(city);
+  showToast(t("ideasHiddenToast", { name: item.name }), { act: () => unhideIdea(city, id, item.name, true), trip: trip.id });
+  say(t("ideasHiddenSay", { name: item.name }));
+  focusIdeaAt(city, idx);
+}
+
+function unhideIdea(city, id, name, fromUndo) {
+  const g = ideaGroups.get(city), st = ideaSt(city);
+  if (!g || !trip || trip.readOnly) return;
+  st.touched = true;
+  commitIdeasField({ hiddenIdeas: hiddenNow().filter((x) => x !== id) });
+  const at = ideaList(g).visible.findIndex((i) => i.id === id);
+  if (at >= st.shown) st.shown = at + 1;                             // it comes back to its rank: the block grows to show it
+  if (!ideaList(g).hidden.length) st.hiddenOpen = false;
+  refreshBlock(city);
+  say(t(fromUndo ? "ideasHiddenUndone" : "ideasBroughtBack", { name, city }));
+  focusIdea(city, at >= 0 ? id : null);
+}
+
+function moreIdeas(city) {
+  const g = ideaGroups.get(city), st = ideaSt(city);
+  if (!g) return;
+  st.touched = true;
+  const list = ideaList(g).visible, old = Math.min(st.shown, list.length);
+  st.shown = Math.min(old + IDEAS_STEP, list.length);
+  refreshBlock(city);
+  const el = blockEl(city), first = list[old];
+  (first && el && ideaBtn(el, "toggle", first.id) || el?.querySelector(".ideasHead"))?.focus();
+  say(t("ideasShownSay", { n: st.shown, total: list.length, city }));
+}
+
+function ideasClick(e) {
+  if (chipClick(e, intDraft, $("groups"))) return;
+  if (e.target.closest("#intDone")) return saveInterests(pickedKeys(intDraft), "card");
+  if (e.target.closest("#intSkip")) return saveInterests([], "card");
+  if (e.target.closest("#ideasChange")) return openInterests();
+  const b = e.target.closest("[data-idea]"), city = b?.closest(".ideasBlock")?.dataset.city;
+  if (!b || !city || !trip || trip.readOnly) return;
+  const id = b.dataset.id, st = ideaSt(city);
+  switch (b.dataset.idea) {
+    case "toggle": {                                                  // open or close the detail, in place
+      const more = b.closest(".ideaCard").querySelector(".ideaMore"), open = more.hidden;
+      more.hidden = !open; b.setAttribute("aria-expanded", String(open));
+      if (open) st.open.add(id); else st.open.delete(id);
+      break;
+    }
+    case "add": addIdea(city, id); break;
+    case "no": hideIdea(city, id); break;
+    case "more": moreIdeas(city); break;
+    case "retry": retryIdeas(city); break;
+    case "hidden": st.hiddenOpen = !st.hiddenOpen; refreshBlock(city); break;
+    case "back": unhideIdea(city, id, ideaList(ideaGroups.get(city)).hidden.find((i) => i.id === id)?.name || "", false); break;
+  }
+}
+$("groups").addEventListener("click", ideasClick);
 
 // ---- the day view ----
 // When each stop starts (the planner's own clock: 9:30, visits plus walks, lunch at 12:30) and the walk from the one before.

@@ -85,7 +85,10 @@ sent; the answer is checked as numbers before it is used). Place photos (`photos
 `https://en.wikipedia.org`, `https://es.wikipedia.org`, `https://it.wikipedia.org` and `https://commons.wikimedia.org` (`connect-src`,
 plain GETs with only a place name, a city and coordinates) and show pictures from `https://thumb.wikimedia.org` and `https://upload.wikimedia.org` (`img-src`). The three
 Wikipedias are listed one by one, not as `https://*.wikipedia.org`, because the code only ever asks those three (add a host here and in
-`photos.js` `LANGS` together). The Agent Console
+`photos.js` `LANGS` together). The Ideas feature (`ideas.js`) adds one more `connect-src` host, `https://query.wikidata.org` (a
+plain GET, or a form POST when the query is long, with no custom headers: the city centre rounded to 2 decimals, a radius and shipped
+class ids only; the answer is checked as numbers and Q ids before use). If Wikidata moves the service to `query-next.wikidata.org`,
+change `WDQS` in `ideas.js` and this host together. The Agent Console
 calls only its own `/api/` functions (`'self'`), so it needs nothing more.
 `script-src` stays `'self' https://maps.googleapis.com` because supabase-js is served from this site.
 Adding `_headers` to the live site is a separate change for `netlify-engineer` and `security`, tested with the

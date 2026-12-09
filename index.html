@@ -217,6 +217,7 @@
         </form>
       </details>
       <p id="photosNote" class="photosNote" data-i18n="photosFrom" hidden>Photos from Wikimedia Commons</p>
+      <p id="ideasNote" class="photosNote" data-i18n="ideasCredit" hidden>Ideas from Wikipedia and Wikidata</p>
     </section>
   </main>
   </div>
@@ -280,6 +281,18 @@
     <div class="sheetActions">
       <button type="button" id="fixedAlertCancel" class="secondary" autofocus data-i18n="tripCancel">Cancel</button>
       <button type="button" id="fixedAlertOk" class="btnDanger" data-i18n="datesFixedConfirm">Clear times and save</button>
+    </div>
+  </dialog>
+
+  <!-- Ideas: change the interests (the same chips as the card in By city) -->
+  <dialog id="interestsDialog" class="sheet" aria-labelledby="interestsDialogTitle">
+    <div class="sheetHead"><h2 id="interestsDialogTitle" data-i18n="ideasSheetTitle">Your interests</h2></div>
+    <div id="interestsSheetChips"></div>
+    <p id="interestsSheetCount" class="muted"></p>
+    <p class="muted" data-i18n="ideasSheetNote">Saved for this trip only.</p>
+    <div class="sheetActions">
+      <button type="button" id="interestsCancel" class="secondary" data-i18n="tripCancel">Cancel</button>
+      <button type="button" id="interestsSave" data-i18n="ideasDone">Done</button>
     </div>
   </dialog>
 
@@ -407,6 +420,7 @@
   <script src="planner.js"></script>
   <script src="budget.js"></script>
   <script src="photos.js"></script>
+  <script src="ideas.js"></script>
   <script src="hours.js"></script>
   <script src="app.js"></script>
   <script src="auth.js"></script>

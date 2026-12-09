@@ -4,6 +4,8 @@
 //
 //   Photos.cached(stop)                 -> photo | null | undefined   sync. undefined = not looked up yet, null = looked up, none found
 //   Photos.lookup(stop, { signal, lang }) -> Promise<photo | null | undefined>   network, caches the result
+//   Photos.cachedFile(file)             -> photo | null | undefined   sync, by Commons file name (key "f:<file>")
+//   Photos.fromFiles(files, { signal }) -> Promise<Map<file, photo|null>>   up to 50 files per request; failures are left out, never cached
 //   Photos.creditText(photo)            -> "Photo: Jane Doe, CC BY-SA 4.0" (plain text, show with textContent)
 //   Photos.reset(clearStorage?)         -> forget memory (tests; "start over")
 //   Photos.flush()                      -> write the cache to localStorage now
@@ -274,13 +276,17 @@ const Photos = (() => {
     return 2 * R * Math.asin(Math.sqrt(h));
   }
 
-  // One Commons query for all candidate files (the API takes up to 50 titles); first free one in rank order wins.
-  async function firstFree(files) {
-    if (!files.length) return null;
+  // One Commons query for up to 50 files: Map of file name (underscores) -> imageinfo page.
+  async function infoFor(files) {
     const d = await api(COMMONS, { action: "query", prop: "imageinfo", titles: files.map((f) => "File:" + f.replace(/_/g, " ")).join("|"),
       iiprop: "url|size|mime|extmetadata", iiurlwidth: String(SMALL),
       iiextmetadatafilter: "Artist|LicenseShortName|License|NonFree|Restrictions" });
-    const byName = new Map(pagesOf(d).map((p) => [String(p.title || "").replace(/^File:/, "").replace(/ /g, "_"), p]));
+    return new Map(pagesOf(d).map((p) => [String(p.title || "").replace(/^File:/, "").replace(/ /g, "_"), p]));
+  }
+  // The candidate files in one query; first free one in rank order wins.
+  async function firstFree(files) {
+    if (!files.length) return null;
+    const byName = await infoFor(files);
     for (const f of files) {
       const c = fromInfo(byName.get(f.replace(/ /g, "_")));
       if (c) return c;
@@ -356,6 +362,37 @@ const Photos = (() => {
     } catch { return Promise.resolve(undefined); }
   }
 
+  // ---------- by file name (the Ideas feature already knows the Commons file from the article) ----------
+  const fileOk = (f) => typeof f === "string" && /^[^\u0000-\u001f<>|\[\]{}#?%\\/]{3,200}$/.test(f) && /\.[A-Za-z0-9]{2,5}$/.test(f);
+  const fileKey = (f) => "f:" + f.replace(/ /g, "_");
+
+  // Sync: photo | null (looked up, none usable) | undefined (not looked up yet).
+  function cachedFile(file) {
+    try { load(); return fileOk(file) ? valueOf(fileKey(file)) : undefined; } catch { return undefined; }
+  }
+
+  // Looks up Commons files in batches of 50 (one request each). Returns a Map of file -> photo | null. A file whose
+  // lookup failed, was skipped (offline, paused, aborted) or is not a valid name is left out and nothing is cached for it.
+  async function fromFiles(files, opts = {}) {
+    const out = new Map();
+    try {
+      load();
+      const want = [...new Set((Array.isArray(files) ? files : []).filter(fileOk))];
+      const need = [];
+      for (const f of want) {
+        const e = mem.get(fileKey(f));
+        if (fresh(e)) out.set(f, valueOf(fileKey(f)));
+        else { need.push(f); if (e) out.set(f, valueOf(fileKey(f))); } // a stale answer still shows if the refresh fails
+      }
+      for (let i = 0; i < need.length && online() && now() >= pausedUntil && !opts.signal?.aborted; i += 50) {
+        const batch = need.slice(i, i + 50);
+        const byName = await infoFor(batch);
+        for (const f of batch) { put(fileKey(f), fromInfo(byName.get(f.replace(/ /g, "_")))); out.set(f, valueOf(fileKey(f))); }
+      }
+    } catch { /* this batch failed: nothing cached for it, the caller shows no picture */ }
+    return out;
+  }
+
   const creditText = (p) => (p && p.credit && p.license ? `Photo: ${p.credit}, ${p.license}` : "");
 
   function reset(clearStorage) {
@@ -365,7 +402,7 @@ const Photos = (() => {
     if (clearStorage) try { store()?.removeItem(KEY); } catch { /* ignore */ }
   }
 
-  return { cached, lookup, creditText, reset, flush, _score: score, _plain: plain, _freeLicence: freeLicence, KEY, CAP };
+  return { cached, lookup, cachedFile, fromFiles, creditText, reset, flush, _score: score, _plain: plain, _norm: norm, _tokens: tokens, _freeLicence: freeLicence, KEY, CAP };
 })();
 
 if (typeof module !== "undefined" && module.exports) module.exports = Photos;

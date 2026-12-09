@@ -83,6 +83,18 @@ in the same colors as the map, how many stops and cities it has, and which citie
   it is. Fixed stops are never moved by a suggestion. Suggestions work offline; **Check the hours** is a link and needs a connection.
 - Everything except the hours check works offline.
 
+## Ideas
+
+In **By city**, each city with a saved stop gets an "Ideas for {city}" block of places you may not have saved yet, from free Wikipedia and Wikidata data (no Google call).
+
+- **Interests.** The first time, a card above the first city asks "What do you like to see?" with 11 chips. **Done** saves your picks, **Skip** saves none. Afterwards one line shows your picks with **Change** (a sheet with the same chips). Interests only reorder: the best-known places always show. They are saved per trip.
+- **The block.** It loads when it comes near the screen, one city at a time, and shows 3 ideas. **Show more** adds 3 until the list runs out ("That's every idea for Roma").
+- **A card** shows a photo or pin, type and visit time, why it was suggested, and a **Book ahead** tag where we know one. Tap it for the Wikipedia link.
+- **Add** puts the place in your trip like any other stop (Unplanned if your days are planned), with an Undo. **Not for me** hides it for this trip, with an Undo; "Hidden ideas (n)" brings them back.
+- Offline you see saved ideas, or a short note. If loading fails, **Try again**.
+- Ideas show only in By city, and not in a shared read-only trip, By day or Budget. The credit "Ideas from Wikipedia and Wikidata" is at the bottom of the page. English and Spanish.
+- **What is sent.** To find ideas, the app sends Wikidata an area of about 1 km (the middle of your stops in that city, rounded), a radius and the app's language. It sends Wikipedia and Wikimedia Commons only article titles and picture file names. It never sends your city name, stop names, interests or trip name.
+
 ## Budget
 
 Open a trip and choose **Budget** next to **By city** and **By day**. It needs no dates, only places.

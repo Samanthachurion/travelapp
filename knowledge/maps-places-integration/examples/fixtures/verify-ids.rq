@@ -1,0 +1,8 @@
+# Checks the Q ids ideas.js relies on: every row must show the label you expect.
+#  Q10285 Colosseum, Q99309 Pantheon, Q185382 Trevi Fountain (live-checked 2026-12-09);
+#  Q108325 chapel; Q79007 street, Q34442 road, Q55488 railway station, Q928830 metro station, Q19860854 destroyed building or structure;
+#  Q515 city, Q747074 comune of Italy, Q5119 capital, Q1549591 big city, Q3957 town, Q532 village (the settlement exclusion; ideas.js EXCLUDE).
+SELECT ?item ?itemLabel WHERE {
+  VALUES ?item { wd:Q10285 wd:Q99309 wd:Q185382 wd:Q108325 wd:Q79007 wd:Q34442 wd:Q55488 wd:Q928830 wd:Q19860854 wd:Q515 wd:Q747074 wd:Q5119 wd:Q1549591 wd:Q3957 wd:Q532 }
+  SERVICE wikibase:label { bd:serviceParam wikibase:language "en" . }
+}

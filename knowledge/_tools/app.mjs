@@ -21,6 +21,8 @@ const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/cs
   ".webmanifest": "application/manifest+json", ".png": "image/png", ".svg": "image/svg+xml" };
 
 const BLANK_CONFIG = 'window.GOOGLE_MAPS_API_KEY = "";\nwindow.SUPABASE_URL = "";\nwindow.SUPABASE_PUBLISHABLE_KEY = "";\n';
+// No ideas.js unless a test brings its own: the Ideas block and the interests card stay off, and nothing asks Wikidata.
+const NO_IDEAS = "// no ideas in this test\n";
 const NO_PHOTOS = 'const Photos = { cached: () => null, lookup: async () => null, creditText: () => "", reset() {}, flush() {}, KEY: "itinerary-photos-v1", CAP: 2000 };\n';
 
 // overrides: { "/sw.js": "/abs/path/to/file" } to serve extra files next to the app.
@@ -38,7 +40,7 @@ export function serve({ headers = {}, overrides = {}, openDetails = true } = {})
         // Tests never use the real keys in config.js: they get the empty config, and stub Google where needed.
         // Nor do they call Wikipedia or Commons: photos.js is a stand-in that finds nothing (a page.route stub, as in
         // 20-trip-layout.mjs, still wins; pass overrides: { "/photos.js": ROOT + "photos.js" } for the real file).
-        let body = p === "/config.js" && !overrides[p] ? BLANK_CONFIG : p === "/photos.js" && !overrides[p] ? NO_PHOTOS : await readFile(file);
+        let body = p === "/config.js" && !overrides[p] ? BLANK_CONFIG : p === "/photos.js" && !overrides[p] ? NO_PHOTOS : p === "/ideas.js" && !overrides[p] ? NO_IDEAS : await readFile(file);
         if (openDetails && p === "/index.html") body = body.toString().replace("</head>", OPEN_DETAILS + "</head>");
         res.writeHead(200, { "content-type": TYPES[path.extname(file)] || "application/octet-stream", ...headers });
         res.end(body);

@@ -961,3 +961,84 @@ button.rowToggle:focus-visible { outline: 3px solid var(--focus); outline-offset
   .dayChip[aria-current] { border-width: 3px; forced-color-adjust: none; background: Highlight; color: HighlightText; }
   .rowThumb .ico, .rowChev { forced-color-adjust: none; background: CanvasText; }
 }
+
+/* ===== Ideas (By city): the interest card and bar, the block under each city, the idea card (docs/design/ideas) =====
+   An idea card is a stop row in disguise: the same 52px tile and text sizes. The buttons sit under the text, so a card
+   survives 320px and 200% text. Everything wraps; min-height, never height. */
+.intCard { margin: 12px 0 4px; padding: 14px 16px 12px; background: var(--card); border: 1px solid var(--line); border-radius: 16px; box-shadow: 0 1px 3px rgb(0 0 0 / .06); }
+.intTitle { margin: 0 0 2px; font-size: 1.05rem; line-height: 1.25; overflow-wrap: anywhere; }
+.intBody { margin: 0 0 10px; font-size: .92rem; color: var(--muted); overflow-wrap: anywhere; }
+.intCount { margin: 10px 0 0; font-size: .9rem; color: var(--muted); overflow-wrap: anywhere; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip {
+  display: inline-flex; align-items: center; gap: 6px; max-width: 100%; min-height: 44px; padding: 6px 14px;
+  border: 1px solid var(--line); border-radius: 999px; background: var(--card); color: var(--text);
+  font: inherit; font-size: .92rem; font-weight: 600; line-height: 1.25; text-align: left; overflow-wrap: anywhere;
+}
+.chip:hover { filter: none; border-color: var(--green-text); }
+.chip[aria-pressed="true"] { background: var(--green-btn); border-color: var(--green-btn); color: #fff; }
+.chip .ico { width: 16px; height: 16px; color: inherit; }
+.chip[aria-pressed="false"] .ico { display: none; }
+.intActions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.intActions button { min-height: 44px; padding: 0 18px; border-radius: 999px; }
+.intActions button.link { color: var(--green-text); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+@media (max-width: 480px) { .intActions { flex-direction: column; } .intActions button { width: 100%; } }
+.sheet #interestsSheetChips { margin-top: 4px; }
+.sheet .intCount { margin: 10px 0 4px; }
+
+.ideasBar { display: flex; flex-wrap: wrap; align-items: center; gap: 0 12px; margin: 8px 0 4px; }
+.ideasBarText { margin: 0; flex: 1 1 220px; min-width: 0; font-size: .92rem; color: var(--muted); overflow-wrap: anywhere; }
+.ideasBar .link { color: var(--green-text); min-height: 44px; padding: 0 12px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+
+.ideasBlock { margin: 14px 0 0; min-width: 0; }
+.ideasHead { margin: 0; font-size: 1.05rem; line-height: 1.25; overflow-wrap: anywhere; }
+.ideasHead:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; border-radius: 4px; }
+.ideasSub { margin: 2px 0 8px; font-size: .88rem; color: var(--muted); }
+.ideasMsg { margin: 8px 0 0; font-size: .9rem; color: var(--muted); overflow-wrap: anywhere; }
+.ideasMoreRow { margin: 8px 0 0; text-align: center; }
+.ideaList { list-style: none; margin: 0; padding: 0; background: var(--card); border: 1px dashed var(--line); border-radius: 16px; overflow: hidden; }
+.ideaCard { border-bottom: 1px dashed var(--line); }
+.ideaCard:last-child { border-bottom: 0; }
+.ideaCard .rowLine { align-items: flex-start; }
+.ideaCard .rowChev { margin-top: 18px; }
+.ideaBook {
+  display: inline-flex; align-items: center; gap: 4px; align-self: flex-start; margin-top: 4px; padding: 2px 8px;
+  border: 1px solid var(--muted); border-radius: 6px; font-size: .8rem; font-weight: 600; color: var(--text);
+}
+.ideaBook .ico { width: 14px; height: 14px; }
+.ideaActions { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding: 0 12px 10px 70px; }   /* 70px = the text column: 8 + 52 + 10 */
+.ideaActions .rowBtn .ico { width: 16px; height: 16px; }
+.ideasBlock button.link { min-height: 44px; padding: 0 12px; color: var(--green-text); font-size: .92rem; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+.ideaErr { display: flex; align-items: flex-start; gap: 8px; margin: 0; padding: 0 12px 10px 70px; font-size: .88rem; color: var(--muted); overflow-wrap: anywhere; }
+.ideaErr .ico { margin-top: 2px; }
+.ideaMore { padding: 0 12px 12px 70px; font-size: .92rem; overflow-wrap: anywhere; }
+.ideaMore p { margin: 0 0 6px; }
+.ideaLinks { display: flex; flex-wrap: wrap; gap: 0 16px; }
+.ideaLinks a { display: inline-flex; align-items: center; min-height: 44px; color: var(--green-text); font-weight: 600; text-underline-offset: 3px; }
+.ideasHidden { margin-top: 4px; }
+.ideasHiddenList { list-style: none; margin: 0; padding: 0; }
+.ideasHiddenList li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 8px; padding: 4px 0; border-top: 1px solid var(--line-soft); }
+.ideaHidName { flex: 1 1 10rem; min-width: 0; font-size: .92rem; overflow-wrap: anywhere; }
+.ideasHiddenList[hidden] { display: none; }
+@media (max-width: 359px) { .ideaActions, .ideaErr, .ideaMore { padding-left: 12px; } }
+
+/* loading: three rows the size of cards, so nothing jumps when they arrive; no shimmer under reduced motion */
+.ideaSkel { display: flex; gap: 10px; min-height: 112px; padding: 12px 12px 12px 8px; border-bottom: 1px dashed var(--line); }
+.ideaSkel:last-child { border-bottom: 0; }
+.skelTile { flex: none; width: 52px; height: 52px; border-radius: 12px; background: var(--tile); }
+.skelBars { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 8px; padding-top: 6px; }
+.skelBar { height: 12px; border-radius: 6px; background: var(--tile); }
+.skelBar:first-child { width: 60%; } .skelBar:last-child { width: 40%; }
+@media (prefers-reduced-motion: no-preference) {
+  .skelTile, .skelBar { animation: skelPulse 1.4s ease-in-out infinite; }
+  @keyframes skelPulse { 50% { opacity: .45; } }
+  .stopsCard li.stop { transition: background-color .6s ease-out; }
+}
+.stopsCard li.stop.justAdded { background: var(--soft); }       /* a 1.5s tint on the stop she just added; no movement */
+
+@media (prefers-contrast: more), (prefers-reduced-transparency: reduce) { .intCard, .ideaList, .chip { border-color: var(--text); } .ideaCard { border-bottom-color: var(--text); } }
+@media (forced-colors: active) {
+  .intCard, .ideaList, .chip, .ideaBook { border: 1px solid CanvasText; }
+  .chip[aria-pressed="true"] { border-width: 3px; forced-color-adjust: none; background: Highlight; color: HighlightText; }
+  .skelTile, .skelBar { forced-color-adjust: none; background: GrayText; }
+}
