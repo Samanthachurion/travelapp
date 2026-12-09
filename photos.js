@@ -236,7 +236,8 @@ const Photos = (() => {
     } finally { clearTimeout(timeout); }
   }
   const wiki = (lang) => `https://${lang}.wikipedia.org/w/api.php`;
-  const r4 = (n) => (Math.round(n * 1e4) / 1e4).toString();
+  // 3 decimals: about 110 m, so a private stop (a rental flat) is not given away exactly
+  const r3 = (n) => (Math.round(n * 1e3) / 1e3).toString();
   const pagesOf = (d) => (Array.isArray(d?.query?.pages) ? d.query.pages : []);
 
   const langsFor = (stop, opts) => {
@@ -251,7 +252,7 @@ const Photos = (() => {
 
   // Articles within 250 m whose title fits the name, best first; only those that have a page image.
   async function nearby(lang, stop) {
-    const d = await api(wiki(lang), { action: "query", generator: "geosearch", ggscoord: `${r4(stop.lat)}|${r4(stop.lng)}`,
+    const d = await api(wiki(lang), { action: "query", generator: "geosearch", ggscoord: `${r3(stop.lat)}|${r3(stop.lng)}`,
       ggsradius: "250", ggslimit: "10", ggsnamespace: "0", ...WITH_IMAGE });
     return rank(pagesOf(d), stop.name, 0.66);
   }

@@ -91,6 +91,7 @@
         <div class="tripBarRow">
           <h1 id="tripName" tabindex="-1"></h1>
           <button type="button" id="editTripBtn" class="tripEditBtn" data-i18n="tripEditTitle">Edit trip</button>
+          <button type="button" id="addPlaceBtn" class="btnPrimary addPlaceBtn"><span class="ico ico-plus" aria-hidden="true"></span><span class="btnText" data-i18n="addPlace">Add a place</span></button>
         </div>
         <p id="summary" class="muted"></p>
       </div>
@@ -103,7 +104,6 @@
             <label class="seg"><input type="radio" name="planView" value="budget"><span data-i18n="viewBudget">Budget</span></label>
           </div>
         </fieldset>
-        <button type="button" id="addPlaceBtn" class="btnPrimary addPlaceBtn"><span class="ico ico-plus" aria-hidden="true"></span><span class="btnText" data-i18n="addPlace">Add a place</span></button>
         <div id="viewSwitchNote" class="viewSwitchNote" hidden>
           <p id="viewSwitchNoteText"></p>
           <button type="button" id="addDatesBtn" class="btnSecondary" data-i18n="planAddDates">Add dates</button>
@@ -216,6 +216,7 @@
           <button type="submit">Save</button>
         </form>
       </details>
+      <p id="photosNote" class="photosNote" data-i18n="photosFrom" hidden>Photos from Wikimedia Commons</p>
     </section>
   </main>
   </div>

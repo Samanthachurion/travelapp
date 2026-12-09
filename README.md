@@ -32,9 +32,9 @@ in the same colors as the map, how many stops and cities it has, and which citie
   finger, so the page scrolls normally. **Expand map** opens the map full screen; **Close map** or **Esc** returns.
 - **Laptop (wider than 820 px):** the list takes about two thirds of the width and the map sits on the right third, sticky,
   with the same **Expand map** button. The header holds the view switch and **Add a place** on one row (on a phone, **Add a
-  place** is the green + beside the switch; it jumps to the form below the list).
+  place** is the green + in the header, beside **Edit trip**; it jumps to the form below the list).
 - **Rows:** each stop is a compact row inside one white card: a time column (By day), a 52 px photo, the name, and a small
-  line with the type, the visit time and the ticket price from the Budget ("Free" when free; "~" marks an estimate). A stop
+  line with the type, the visit time and the ticket price from the Budget ("Free" when free; estimates show plain, and screen readers hear "about"). A stop
   with a fixed time says **Fixed time** in green; the hotel is the first row ("Start"). Tap a row to open its address, note,
   **Must-see / Move / Set time / Remove** and the photo credit. Warnings and suggestions stay visible under the row.
   By city uses the same rows, with a time column only where a stop has a fixed time.
@@ -43,7 +43,7 @@ in the same colors as the map, how many stops and cities it has, and which citie
 - **Photos** come from Wikipedia and Wikimedia Commons (free licences only), looked up only for rows near the screen. A place
   without a free photo shows a pin. Each photo's author and licence are linked in the row's detail, and each card says
   "Photos from Wikimedia Commons". Wikipedia and Wikimedia Commons are sent only the place's name, its city and its
-  coordinates: never your notes, trip name or account. Found photos are remembered in this browser for up to 90 days.
+  coordinates, rounded to about 110 m: never your notes, trip name or account. Found photos are remembered in this browser for up to 90 days.
 
 ## Plan day by day
 

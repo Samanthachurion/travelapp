@@ -1697,6 +1697,7 @@ document.querySelectorAll('input[name="planView"]').forEach((r) => r.addEventLis
   if (!r.checked) return;
   view = r.value; replanning = false; suggMoreOpen = false;
   render();
+  syncPhotosNote();
 }));
 $("addDatesBtn").addEventListener("click", () => { if (trip) { openTripDialog("edit", trip.id); $("tripStartInput").focus(); } });
 
@@ -1961,7 +1962,7 @@ function readTickets() {
       if (!(l.unit.amount > 0)) { ticketNow.set(l.stopId, "free"); continue; }
       const cents = l.tag === "yours" && !Number.isInteger(l.unit.amount), v = cents ? l.unit.amount : Math.round(l.unit.amount);
       const shown = money(v, l.unit.currency, { cents });
-      ticketNow.set(l.stopId, l.tag === "yours" ? { text: shown, say: shown } : { text: "~" + shown, say: t("priceAbout", { amount: shown }) });
+      ticketNow.set(l.stopId, l.tag === "yours" ? { text: shown, say: shown } : { text: shown, say: t("priceAbout", { amount: shown }) });
     }
     for (const c of B.cities) for (const id of c.free) { const s = stopById(id); if (s && TICKET_TYPES[s.ticket] && !ticketNow.has(id)) ticketNow.set(id, "free"); }
   } catch { ticketNow = new Map(); }       // a price that can't be worked out is left out, never an error
@@ -2025,11 +2026,15 @@ function rowHtml(s, o) {
 const alertsHtml = (h) => (h ? `<div class="rowAlerts">${h}</div>` : "");
 const dupCardHtml = (s) => { const c = stopCard(s.id, ["duplicate"]); return c ? suggCardHtml(c) : ""; };
 
-// The footer of a card of rows: the times note (days only) and the Wikimedia credit once a photo shows
+// The footer of a day's card: the times note. (The Wikimedia note is one small line at the bottom of the page.)
 function cardFootHtml(list, times) {
-  const any = list.some((s) => photoUrl(photoOf(s))), hasPhotos = typeof Photos !== "undefined";
-  if (!times && !hasPhotos) return "";
-  return `<p class="cardFoot"${times || any ? "" : " hidden"}>${times ? `<span>${esc(t("rowGuide"))}</span> ` : ""}${hasPhotos ? `<span class="photosNote"${any ? "" : " hidden"}>${esc(t("photosFrom"))}</span>` : ""}</p>`;
+  return times ? `<p class="cardFoot"><span>${esc(t("rowGuide"))}</span></p>` : "";
+}
+// "Photos from Wikimedia Commons" shows at the bottom of the page while any photo is on screen
+function syncPhotosNote() {
+  const n = document.getElementById("photosNote");
+  // only pictures that are on screen count: rows of a view that is switched off (Budget) stay in the page, hidden
+  if (n) n.hidden = ![...document.querySelectorAll("#plannerView .rowThumb.has")].some((el) => el.offsetParent !== null);
 }
 
 // ---- Photos: look up only what is near the screen, then swap the picture in without moving anything ----
@@ -2037,6 +2042,7 @@ let photoIO = null, photoAbort = new AbortController();
 const photoPending = new Set();
 
 function watchPhotos() {
+  syncPhotosNote();
   if (typeof Photos === "undefined" || !("IntersectionObserver" in window)) return;
   photoIO?.disconnect();
   photoIO ??= new IntersectionObserver((entries) => entries.forEach((en) => {
@@ -2064,12 +2070,12 @@ function showPhoto(id, p) {
     img.setAttribute("src", url);
     el.classList.remove("pin"); el.classList.add("has");
     el.replaceChildren(img);
-    el.closest(".stopsCard")?.querySelectorAll(".cardFoot, .photosNote").forEach((x) => { x.hidden = false; });
   });
   document.querySelectorAll(".photoCredit[data-credit-for]").forEach((el) => {
     if (el.dataset.creditFor !== id) return;
     el.innerHTML = creditLinkHtml(p); el.hidden = false;
   });
+  syncPhotosNote();
 }
 // A picture that fails to load goes back to the icon tile
 document.addEventListener("error", (e) => {
@@ -2082,11 +2088,7 @@ document.addEventListener("error", (e) => {
   // No picture shown, so no credit for it; the Commons note stays only while another picture in the card shows
   const id = el.dataset.photo;
   if (id) document.querySelectorAll(".photoCredit[data-credit-for]").forEach((c) => { if (c.dataset.creditFor === id) { c.hidden = true; c.textContent = ""; } });
-  const card = el.closest(".stopsCard");
-  if (card && !card.querySelector(".rowThumb.has")) {
-    card.querySelectorAll(".photosNote").forEach((x) => { x.hidden = true; });
-    card.querySelectorAll(".cardFoot").forEach((f) => { if (![...f.children].some((c) => !c.hidden)) f.hidden = true; });
-  }
+  syncPhotosNote();
 }, true);
 
 // ---- the day view ----

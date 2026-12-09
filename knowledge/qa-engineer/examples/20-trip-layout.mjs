@@ -179,7 +179,7 @@ for (const dark of [false, true]) for (const width of [320, 390]) {
   ok((await credit.textContent()) === "Photo: Jane Doe, CC BY-SA 4.0" && (await credit.getAttribute("href")) === "https://commons.wikimedia.org/wiki/File:A.jpg" && (await credit.getAttribute("rel")).includes("noopener"), "4e the credit is a small link to the file page in the stop's detail");
   await page.click('#dayBody .stop[data-id="m2"] .rowToggle');
   ok((await txt(page, '#dayBody .stop[data-id="m2"] .photoCredit')) === "Photo: John Roe, CC0", "4f a photo that arrived later gets its credit too");
-  ok(await page.isVisible("#dayBody .stopsCard .photosNote") && (await txt(page, "#dayBody .stopsCard .photosNote")) === "Photos from Wikimedia Commons", "4g the day card says 'Photos from Wikimedia Commons'");
+  ok(await page.isVisible("#photosNote") && (await txt(page, "#photosNote")) === "Photos from Wikimedia Commons" && !(await page.$("#dayBody .stopsCard .photosNote")), "4g 'Photos from Wikimedia Commons' is one small line at the bottom of the page, not in the card");
   await ctx.close();
   const n = await open({ noPhotos: true });
   await n.page.route("**/photos.js", (r) => r.abort());

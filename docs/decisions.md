@@ -521,8 +521,8 @@ See `docs/personalization.md` for all of the user's preferences.
   article within 250 m whose title fits the name (UI language, the stop's country language, English), then reads the licence from
   Commons. A wrong photo is worse than an icon, so matching is strict. Thumbnails are 250 and 500 px (Wikimedia's standard widths).
 - **Cost and limits:** no key, no money. At most 2 requests in flight, a 60 s pause on rate limiting, results cached in
-  `localStorage` (`itinerary-photos-v1`, 2,000 entries, 30 days found, 7 days none). Only the place name, city and coordinates (4 decimals)
-  are sent. No custom `User-Agent` (browsers can't; `Api-User-Agent` would add a CORS preflight).
+  `localStorage` (`itinerary-photos-v1`, 2,000 entries, 30 days found, 7 days none). Only the place name, city and coordinates (3 decimals, about 110 m, chosen by the owner
+  on 2026-12-09 so a private stop such as a rental flat is not given away exactly) are sent. No custom `User-Agent` (browsers can't; `Api-User-Agent` would add a CORS preflight).
 - **CSP:** `connect-src` adds the en, es and it Wikipedias and Commons by name (no wildcard); `img-src` adds `thumb.wikimedia.org` (where Commons thumbnails live) and `upload.wikimedia.org`. Query strings (utm tracking) are cut from picture URLs.
 - Endpoint shapes checked live by the orchestrator on 2026-12-08; see `docs/design/layout/photos.md`.
 - Test: `knowledge/maps-places-integration/examples/06-photos.mjs`.

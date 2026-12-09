@@ -69,7 +69,7 @@ ok(p.credit === "Jane Doe" && p.license === "CC BY-SA 4.0" && p.page === "https:
 ok(Photos.creditText(p) === "Photo: Jane Doe, CC BY-SA 4.0" && Photos.creditText(null) === "", "creditText");
 ok(calls.length === 2 && calls[0].host === "en.wikipedia.org" && calls[1].host === "commons.wikimedia.org", "match: one geosearch + one Commons query");
 const q = calls[0].searchParams;
-ok(q.get("origin") === "*" && q.get("ggsradius") === "250" && q.get("ggscoord") === "45.4642|9.1919", "request: origin=*, 250 m, coordinates with 4 decimals");
+ok(q.get("origin") === "*" && q.get("ggsradius") === "250" && q.get("ggscoord") === "45.464|9.192", "request: origin=*, 250 m, coordinates with 3 decimals (about 110 m)");
 ok(calls.every((u) => !/ChIJ|placeId|\bs1\b/.test(u.search)) && !calls[0].searchParams.has("titles"), "request: no place id, stop id or trip data is sent");
 ok(Photos.cached(duomo) === p, "cached: same object back, synchronously");
 ok(!p.url.includes("?") && !p.big.includes("?") && !p.url.includes("utm_"), "utm tracking parameters are cut from the picture urls");

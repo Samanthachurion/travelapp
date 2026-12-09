@@ -95,7 +95,7 @@ Wikimedia asks for its standard widths (20, 40, 60, 120, 250, 330, 500, 960 ...)
   would add a CORS preflight to every call (and an older report says the preflight was refused, check). The browser's `Referer`
   (`https://tripsg.netlify.app/`, the origin only) identifies the site. If Wikimedia ever asks for more, add `Api-User-Agent` after testing.
 - A 429 (or a rate-limit API error) pauses every lookup for 60 s. Any other failure is not cached and the same stop waits 60 s.
-- Sent to Wikimedia: place name, city, coordinates rounded to 4 decimals (about 11 m). Never a trip name, a stop id, a place id or a note.
+- Sent to Wikimedia: place name, city, coordinates rounded to 3 decimals (about 110 m; the owner chose this over 4 decimals on 2026-12-09). Never a trip name, a stop id, a place id or a note.
   The browser adds its normal request data (IP address, `Referer` origin) as for any website.
 
 ## Cache

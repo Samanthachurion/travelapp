@@ -825,7 +825,7 @@ select.budHome:focus-visible, .budAsk select:focus-visible { outline: 3px solid 
 .tripTools { order: 3; padding: 12px 16px 0; }
 .panel { order: 4; display: flex; flex-direction: column; gap: 14px; min-width: 0; padding: 10px 16px 16px; }
 
-.tripBar { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "back title edit" "back sum edit"; column-gap: 4px; align-items: center; }
+.tripBar { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; grid-template-areas: "back title edit add" "back sum edit add"; column-gap: 4px; align-items: center; }
 .tripBack { grid-area: back; display: inline-flex; align-items: center; gap: 4px; min-height: 44px; min-width: 44px; justify-content: center; border-radius: 999px; color: var(--green-text); font-weight: 600; text-decoration: none; }
 .tripBack::before { content: ""; width: 22px; height: 22px; background: currentColor; transform: scaleX(-1); -webkit-mask: var(--ico-chevron) center / contain no-repeat; mask: var(--ico-chevron) center / contain no-repeat; }
 .tripBack span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }   /* the arrow is the label on a phone; the name stays for screen readers */
@@ -857,8 +857,10 @@ body.mapOpen { overflow: hidden; }
 fieldset.viewSwitch { flex: 1 1 100%; margin: 0; }
 .viewSwitch label.seg span { white-space: nowrap; }
 .viewSwitchNote { flex: 1 1 100%; margin: 0; }
-.addPlaceBtn { flex: none; min-width: 44px; padding: 0 12px; }
-.addPlaceBtn .ico { width: 18px; height: 18px; }
+/* Add a place sits in the header, after Edit trip: a round + on a phone (the name stays for screen readers), with its words on a laptop */
+.addPlaceBtn { grid-area: add; flex: none; width: 44px; min-width: 44px; height: 44px; min-height: 44px; padding: 0; border-radius: 999px; justify-content: center; }
+.addPlaceBtn .ico { width: 20px; height: 20px; }
+.addPlaceBtn .btnText { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 /* -- the plan -- */
 .planArea > .row { margin-bottom: 6px; }
@@ -923,6 +925,7 @@ button.rowToggle:focus-visible { outline: 3px solid var(--focus); outline-offset
 .rowMore .del:hover { filter: none; background: var(--card); border-color: var(--red-text); }
 .photoCredit { margin: 8px 0 0; font-size: .8rem; color: var(--muted); overflow-wrap: anywhere; }
 .photoCredit a { color: var(--green-text); text-underline-offset: 2px; }
+.photosNote { margin: 4px 0 0; text-align: center; font-size: .7rem; color: var(--muted); }   /* small, but still readable (muted colour keeps AA contrast) */
 .cardFoot { margin: 0; padding: 8px 12px 10px; border-top: 1px solid var(--line-soft); font-size: .78rem; line-height: 1.35; color: var(--muted); }
 .stopsCard li.hop { padding: 4px 12px; font-size: .85rem; border-bottom: 1px solid var(--line-soft); }
 .stopsCard li.hop.walk { margin: 0; min-height: 0; }
@@ -942,7 +945,8 @@ button.rowToggle:focus-visible { outline: 3px solid var(--focus); outline-offset
   .tripTools { order: 0; flex: 0 1 auto; padding: 0; }
   fieldset.viewSwitch { flex: 0 0 340px; }
   .viewSwitch label.seg span { white-space: normal; }
-  .addPlaceBtn { padding: 0 18px; }
+  .addPlaceBtn { width: auto; padding: 0 18px; gap: 6px; }
+  .addPlaceBtn .btnText { position: static; width: auto; height: auto; overflow: visible; clip-path: none; }
   .panel { grid-area: panel; order: 0; padding: 20px 0 24px 24px; }
   .mapWrap { grid-area: map; order: 0; position: sticky; top: 16px; height: calc(100vh - 210px); min-height: 360px; margin: 20px 24px 0 0; border: 1px solid var(--line); border-radius: 16px; }
   .mapWrap.full { position: fixed; top: 0; margin: 0; height: 100vh; height: 100dvh; border: 0; border-radius: 0; }
