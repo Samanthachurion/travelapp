@@ -3743,11 +3743,19 @@ function budInfoHtml(B, l) {
   return out.join("");
 }
 
-// The links go to Google Maps and the sight's own site, with no key and nothing of hers in them but a place name.
+// The links go to Google Maps, Rome2rio and the sight's own site, with no key and nothing of hers in them but a place name.
+// Rome2rio: /map/{from}/{to}, each a name with its country in English ("San-José-Costa-Rica"), spaces as hyphens.
+// The country keeps a name like San José from landing in another country (checked live 2026-12-10).
+function rome2rioUrl(from, fromCc, to, toCc) {
+  const en = (cc) => { try { return /^[A-Z]{2}$/.test(cc || "") ? new Intl.DisplayNames("en", { type: "region" }).of(cc) || "" : ""; } catch { return ""; } };
+  const part = (name, cc) => encodeURIComponent([name, en(cc)].filter(Boolean).join(" ").trim().replace(/[\s/]+/g, "-"));
+  return `https://www.rome2rio.com/map/${part(from, fromCc)}/${part(to, toCc)}`;
+}
 function budLinksHtml(l) {
   const a = (href, text, label) => `<a class="btnSecondary" href="${esc(href)}" target="_blank" rel="noopener noreferrer" aria-label="${esc(label)}">${esc(text)} <span aria-hidden="true">↗</span></a>`;
   if (l.kind === "stay") return a("https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent("hotels in " + l.city), t("budCheckHotels"), t("budCheckHotelsNamed", { city: l.city }));
-  if (l.kind === "leg") return a(`https://www.google.com/maps/dir/?api=1&travelmode=transit&origin=${encodeURIComponent(l.from)}&destination=${encodeURIComponent(l.to)}`, t("budCheckTrains"), t("budCheckTrainsNamed", { from: l.from, to: l.to }));
+  if (l.kind === "leg") return a(`https://www.google.com/maps/dir/?api=1&travelmode=transit&origin=${encodeURIComponent(l.from)}&destination=${encodeURIComponent(l.to)}`, t("budCheckTrains"), t("budCheckTrainsNamed", { from: l.from, to: l.to })) +
+    a(rome2rioUrl(l.from, l.fromCc, l.to, l.toCc), t("budCompareRoutes"), t("budCompareRoutesNamed", { from: l.from, to: l.to }));
   if (l.kind === "stop") {
     const sight = l.sight ? Budget.TABLE.sights.find((s) => s.id === l.sight) : null, s = stopById(l.stopId);
     const href = sight && /^https:\/\//.test(sight.url) ? sight.url : s ? placeLink(s) : "#";

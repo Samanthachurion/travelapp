@@ -359,7 +359,7 @@ const Budget = (() => {
       const est = d > L.maxKm ? { none: true, reason: "flight" }
         : { amount: Math.max(L.minUSD, d * L.railFactor * lv.prices.railKm * L.style[style]), currency: "USD" };
       between.keys.push(line({ key: k || key.leg(a.city, b.city), kind: "leg", cat: "transport", city: null, from: a.city, to: b.city,
-        km: Math.round(d) }, est, travelers, 1).key);
+        ...(a.country ? { fromCc: a.country } : {}), ...(b.country ? { toCc: b.country } : {}), km: Math.round(d) }, est, travelers, 1).key);
     }
 
     // Other costs: whole group, always hers, in number order; at most 30 (store.js).

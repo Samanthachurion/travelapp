@@ -111,7 +111,7 @@ Open a trip and choose **Budget** next to **By city** and **By day**. It needs n
 - **Estimates come from a table shipped with the app** (typical prices by country and travel style, a few well-known
   sights). There are no price lookups, so every line says **Estimate** until you tap **Edit**, type the real price and save
   (it then says **Your price** and is never overwritten). Each sheet has a link to check the real price (Google Maps hotels,
-  Google Maps transit, the sight's own site). **Add a cost** covers flights, insurance and anything else.
+  Google Maps transit plus Rome2rio to compare trains, buses and flights, the sight's own site). **Add a cost** covers flights, insurance and anything else.
 - **The total** shows the whole group and each person, in the local currency and your home currency, with a likely range,
   a count of your own prices and a note when a line has no price. By category, then each city, then between cities.
 - **Exchange rate:** one free request to [Frankfurter](https://frankfurter.dev) (central bank reference rates, no key, only

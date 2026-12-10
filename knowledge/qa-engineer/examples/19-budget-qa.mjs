@@ -806,7 +806,13 @@ if (want(7)) {
   const lg = bb.lines.find((l) => l.key === legKey);
   L = await linkOf(legKey);
   const exp = `https://www.google.com/maps/dir/?api=1&travelmode=transit&origin=${encodeURIComponent(lg.from)}&destination=${encodeURIComponent(lg.to)}`;
-  ok(L.length === 1 && L[0].href === exp && new URL(L[0].href).searchParams.get("travelmode") === "transit" && new URL(L[0].href).searchParams.get("origin") === lg.from && new URL(L[0].href).searchParams.get("destination") === lg.to, `7d train link between ${lg.from} and ${lg.to}: Google Maps directions, transit, names encoded: ` + L[0]?.href);
+  ok(L.length === 2 && L[0].href === exp && new URL(L[0].href).searchParams.get("travelmode") === "transit" && new URL(L[0].href).searchParams.get("origin") === lg.from && new URL(L[0].href).searchParams.get("destination") === lg.to, `7d train link between ${lg.from} and ${lg.to}: Google Maps directions, transit, names encoded: ` + L[0]?.href);
+  {
+    const r = L[1] ? new URL(L[1].href) : null, seg = r ? r.pathname.split("/").map(decodeURIComponent) : [];
+    ok(L.length === 2 && r.origin === "https://www.rome2rio.com" && seg[1] === "map" && seg[2].startsWith(lg.from.replace(/\s+/g, "-")) &&
+      seg[3].startsWith(lg.to.replace(/\s+/g, "-")) && !/\s/.test(seg[2] + seg[3]) && (!lg.toCc || seg[3].endsWith(new Intl.DisplayNames("en", { type: "region" }).of(lg.toCc).replace(/\s+/g, "-"))),
+      `7d Rome2rio link: /map/{from}/{to}, hyphens, English country added: ` + L[1]?.href);
+  }
   ok(L[0].target === "_blank" && /noopener noreferrer/.test(L[0].rel) && L[0].text === "Check trains ↗" && L[0].label === `Check trains from ${lg.from} to ${lg.to} (opens in a new tab)`, "7e leg link attributes and name: " + J(L[0]));
   L = await linkOf("stop:lPantheon");
   ok(L.length === 1 && L[0].href === "https://cultura.gov.it" && L[0].target === "_blank" && /noopener noreferrer/.test(L[0].rel) && L[0].text === "Check ticket prices ↗" && L[0].label === "Check ticket prices for Pantheon (opens in a new tab)", "7f a named sight links to its official site: " + J(L[0]));
@@ -951,6 +957,7 @@ if (want(9)) {
     ok((await activeKey(P)).key === "stay:Roma" && (await stored(P, "own")).budget.items["stay:Roma"].amount === 150, "9o Enter inside the field saves; focus returns to that Edit button");
     await P.focus('button[data-key="food:Roma"]'); await P.keyboard.press("Space"); await P.waitForSelector("#budEditDialog[open]"); await P.keyboard.press("Escape");
     ok((await activeKey(P)).key === "food:Roma", "9p Space works too");
+    await P.waitForTimeout(150);   // same race as 9o: the edit sheet's async close must finish before the next sheet opens
     await P.focus("#budRateChangeBtn"); await P.keyboard.press("Enter"); await P.waitForSelector("#budRateDialog[open]"); await P.keyboard.press("Escape");
     ok((await activeKey(P)).id === "budRateChangeBtn", "9q the rate sheet returns focus to its Change button");
     // the switch with arrow keys
