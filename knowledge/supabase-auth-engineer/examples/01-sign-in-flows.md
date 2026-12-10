@@ -17,6 +17,8 @@ Choices:
 - `flowType: 'pkce'`: tokens never appear in the URL. Cost: email links work only in the same browser, so the
   messages say so.
 - Words live in `i18n.js` (keys starting with `auth`) and go into the page with `textContent` only. Profile names come from Google or the user: hostile until shown as text.
-- The trip stays in `localStorage` whether signed in or not. Sign-in adds an identity, not cloud storage (yet).
+- Trips stay in `localStorage` whether signed in or not. Signed in, `sync.js` also copies them to `public.trips`
+  (newer wins per trip; see docs/decisions.md 2026-12-10 and `06-trip-sync.mjs`). Google is hidden unless
+  `window.SUPABASE_GOOGLE_SIGN_IN = true`.
 - Real permissions are enforced by RLS (`supabase/migrations/`) and, for any server code, by
   `examples/03-function-guard.mjs`. Hiding a button is never a security control.

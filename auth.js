@@ -1,5 +1,6 @@
-// Optional sign-in with Supabase Auth: email and password (sign up, sign in, forgot password)
-// and Continue with Google. The trip still works signed out and stays saved on this device.
+// Optional sign-in with Supabase Auth: email and password (sign up, sign in, forgot password), and
+// Continue with Google only when config.js sets window.SUPABASE_GOOGLE_SIGN_IN = true (the provider must be on in
+// Supabase first). The app works signed out; trips stay saved on this device, and sync.js copies them to the account.
 // Nothing here runs unless SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY are set in config.js.
 // All text shown to people is in i18n.js (keys starting with "auth").
 // Security: never put text into the page with innerHTML here; use textContent.
@@ -28,6 +29,10 @@
     get role() { return state.role; },
     onChange(fn) { listeners.add(fn); return () => listeners.delete(fn); },
     get failed() { return !!state.failed; },
+    // The one Supabase client (and session) of this page, for sync.js. Read-only. It holds no more power than any
+    // script on the page already has (the session sits in localStorage); what it may read and write is decided by
+    // Row Level Security in the database.
+    get client() { return state.configured ? sb : null; },
     async accessToken() {
       if (!state.configured || !sb) return null;
       try { const { data } = await sb.auth.getSession(); return data?.session?.access_token || null; } catch { return null; }
@@ -68,6 +73,8 @@
   // The trip page and agents.html have the sign-in sheet; other pages only show the Agents link.
   const sheet = !!(btn && dialog && form && email && password && msg);
   const here = () => location.origin + location.pathname;
+  // Email and password only until Google is set up in Supabase (docs/setup-supabase-auth.md, steps 5 and 6).
+  const googleOn = window.SUPABASE_GOOGLE_SIGN_IN === true;
 
   function say(text, kind = "") { msg.textContent = text; msg.className = "msg " + kind; }
 
@@ -192,8 +199,18 @@
     return /otp|expired|flow_state|code/i.test(code + (q.get("error_description") || "")) ? tr("LinkFailed") : tr("GoogleFailed");
   }
 
+  // An email link (confirm sign-up, reset password) or Google sends the browser back with ?code=. With PKCE only the
+  // browser that asked can use it, so a link opened elsewhere signs nobody in: say what happened and tidy the address bar.
+  function codeUnused() {
+    const clean = new URL(location.href);
+    clean.searchParams.delete("code");
+    history.replaceState(history.state, "", clean.toString());
+    open("signIn"); say(tr("LinkOtherBrowser"), "err");
+  }
+
   function start() {
     const failed = sheet ? urlError() : null;
+    const hadCode = sheet && !failed && new URLSearchParams(location.search).has("code");
     // Only pages with the sheet take a code from the address bar (sign-in and reset links come back there).
     sb = window.supabase.createClient(url, key, {
       auth: { flowType: "pkce", detectSessionInUrl: sheet, persistSession: true, autoRefreshToken: true },
@@ -207,6 +224,7 @@
         if (u?.id !== user?.id || event === "USER_UPDATED") setUser(u);
         if (!u && event === "INITIAL_SESSION") setUser(null);
       }
+      if (event === "INITIAL_SESSION" && hadCode && !session) codeUnused();
       if (event === "INITIAL_SESSION" && !state.ready) { state.ready = true; changed(); }
     }, 0));
     if (sheet) btn.hidden = false;
@@ -215,6 +233,7 @@
   }
 
   if (sheet) {
+    if (!googleOn) [$("googleBtn"), dialog.querySelector(".or")].forEach((el) => { if (el) el.hidden = true; });
     btn.addEventListener("click", () => open(user ? "account" : "signIn"));
     form.addEventListener("submit", submit);
     $("googleBtn")?.addEventListener("click", google);

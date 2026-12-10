@@ -1,14 +1,21 @@
 // Sign-in tests with a stand-in Supabase. Runs the real app, the real auth.js and the real vendored
 // supabase-js, but every request to https://testproj.supabase.co is answered here (no network).
-// Covers: hidden when not set up, secret key refused, email sign-up / sign-in / wrong password,
+// Covers: hidden when not set up, secret key refused, email sign-up (through the confirmation link, and that link opened in
+// another browser) / sign-in / wrong password,
 // profile shown as text (hostile name), sign-out, forgot password + reset link, Continue with Google
-// (PKCE round trip), a Google error coming back, the site CSP, and the phone layout.
+// (PKCE round trip; only when config.js turns Google on), a Google error coming back, the site CSP, and the phone layout.
+// Trip sync (sync.js) is answered with an empty trips table here; it is tested in
+// knowledge/supabase-auth-engineer/examples/06-trip-sync.mjs.
 import { readFileSync } from "node:fs";
 import { serve, playwright, ok, done } from "../../_tools/app.mjs";
 
 const SB = "https://testproj.supabase.co";
-const csp = readFileSync(new URL("../../security/examples/02-_headers", import.meta.url), "utf8")
+const realCsp = readFileSync(new URL("../../security/examples/02-_headers", import.meta.url), "utf8")
   .split("\n").find((l) => l.trim().startsWith("Content-Security-Policy:")).split(": ").slice(1).join(": ").trim();
+// The CSP names only the project's own host; the stand-in answers on another host, so it takes that host's place here.
+const PROJECT = "https://pwlxdrfeavcdtpvilsbj.supabase.co";
+ok(realCsp.includes(PROJECT) && !realCsp.includes("*.supabase.co"), "CSP connect-src names only the project's Supabase host (no *.supabase.co)");
+const csp = realCsp.replaceAll(PROJECT, SB);
 const { server, url } = await serve({ headers: { "Content-Security-Policy": csp } });
 const browser = await playwright().chromium.launch();
 
@@ -21,7 +28,7 @@ const session = (u) => { const exp = Math.floor(Date.now() / 1000) + 3600;
 const ANA = user("11111111-1111-1111-1111-111111111111", "ana@example.com");
 const GOO = user("33333333-3333-3333-3333-333333333333", "gio@example.com", "google");
 
-async function newPage({ key = "sb_publishable_test", configured = true } = {}) {
+async function newPage({ key = "sb_publishable_test", configured = true, google = false } = {}) {
   const context = await browser.newContext();
   const page = await context.newPage();
   const log = { calls: [], errors: [], console: [], unknown: [] };
@@ -30,7 +37,7 @@ async function newPage({ key = "sb_publishable_test", configured = true } = {}) 
   await page.addInitScript(() => { window.__violations = [];
     document.addEventListener("securitypolicyviolation", (e) => window.__violations.push(e.violatedDirective + " " + e.blockedURI)); });
   await page.route("**/config.js", (r) => r.fulfill({ contentType: "text/javascript",
-    body: `window.GOOGLE_MAPS_API_KEY = ""; window.SUPABASE_URL = ${JSON.stringify(configured ? SB : "")}; window.SUPABASE_PUBLISHABLE_KEY = ${JSON.stringify(configured ? key : "")};` }));
+    body: `window.GOOGLE_MAPS_API_KEY = ""; window.SUPABASE_URL = ${JSON.stringify(configured ? SB : "")}; window.SUPABASE_PUBLISHABLE_KEY = ${JSON.stringify(configured ? key : "")};${google ? " window.SUPABASE_GOOGLE_SIGN_IN = true;" : ""}` }));
   await page.route("**photon.komoot.io/**", (r) => r.fulfill({ json: { features: [] } }));
   await page.route(SB + "/**", async (r) => {
     const req = r.request(), u = new URL(req.url()), body = req.postDataJSON?.() ?? null;
@@ -43,6 +50,7 @@ async function newPage({ key = "sb_publishable_test", configured = true } = {}) 
       if (!body.code_verifier) return json(400, { code: "bad_code_verifier", msg: "no verifier" });
       if (body.auth_code === "GOOGLE-CODE") return json(200, session(GOO));
       if (body.auth_code === "RECOVERY-CODE") return json(200, session(ANA));
+      if (body.auth_code === "SIGNUP-CODE") return json(200, session(user("22222222-2222-2222-2222-222222222222", "new@example.com")));
       return json(400, { code: "flow_state_not_found", msg: "invalid flow state" });
     }
     if (u.pathname === "/auth/v1/signup") return json(200, user("22222222-2222-2222-2222-222222222222", body.email));
@@ -55,6 +63,7 @@ async function newPage({ key = "sb_publishable_test", configured = true } = {}) 
       const row = u.searchParams.get("id") === `eq.${ANA.id}` ? { display_name: "<img src=x onerror=window.__pwned=1>", role: "super_admin" } : { display_name: null, role: "user" };
       return json(200, (req.headers()["accept"] || "").includes("vnd.pgrst.object") ? row : [row]);
     }
+    if (u.pathname === "/rest/v1/trips") return req.method() === "GET" ? json(200, []) : r.fulfill({ status: 201, body: "" });
     log.unknown.push(`${req.method()} ${u.pathname}`);
     return json(404, { msg: "not stubbed" });
   });
@@ -96,6 +105,7 @@ const waitMsg = (page, text) => page.waitForFunction((t) => document.querySelect
   await page.click("#accountBtn");
   ok(await page.isVisible("#authDialog") && (await page.textContent("#authTitle")) === "Sign in", "Sign in sheet opens");
   ok(await page.evaluate(() => document.activeElement.id) === "authEmail", "focus starts in the email field");
+  ok(await page.isHidden("#googleBtn") && await page.isHidden("#authDialog .or"), "Google not turned on in config.js: no Continue with Google button");
 
   await page.click("[data-go=signUp]");
   ok((await page.textContent("#authTitle")) === "Create an account", "Create an account view");
@@ -146,9 +156,48 @@ const waitMsg = (page, text) => page.waitForFunction((t) => document.querySelect
   await context.close();
 }
 
-// 4. Continue with Google (PKCE) and a Google error coming back.
+// 3b. Sign-up end to end: Create account, "check your email", the confirmation link lands back on the app signed in.
+// Supabase's email link goes to its verify page, which sends the browser to emailRedirectTo with ?code=.
+// A link opened in another browser (no PKCE verifier there) signs nobody in: the app says so in plain words.
 {
   const { context, page, log } = await newPage();
+  await page.goto(url + "/");
+  await page.waitForSelector("#accountBtn:not([hidden])");
+  await page.click("#accountBtn"); await page.click("[data-go=signUp]");
+  await page.fill("#authEmail", "new@example.com"); await page.fill("#authPassword", "long-enough-1");
+  const [req] = await Promise.all([page.waitForRequest((r) => r.url().includes("/auth/v1/signup")), page.click("#authSubmit")]);
+  await waitMsg(page, "Check your email (new@example.com)");
+  const sent = req.postDataJSON(), to = new URL(req.url()).searchParams.get("redirect_to");
+  ok(to === url + "/" && sent.code_challenge && sent.code_challenge_method?.toLowerCase() === "s256",
+    "sign-up: the email link will come back to this page (emailRedirectTo = the app's address), with PKCE");
+  ok(await page.evaluate(() => Object.keys(localStorage).some((k) => k.endsWith("-code-verifier"))), "sign-up: the PKCE verifier waits in this browser");
+  ok((await page.textContent("#authTitle")) === "Sign in", "after sign-up the sheet is back on Sign in, with the message");
+  await page.goto(url + "/?code=SIGNUP-CODE");     // the confirmation link, opened in the same browser
+  await page.waitForFunction(() => document.querySelector("#accountBtn").textContent === "Account", null, { timeout: 10000 });
+  ok(log.calls.some((c) => c.includes("grant_type=pkce")), "confirmation link: code exchanged for a session");
+  await page.waitForFunction(() => !location.search.includes("code="));
+  ok(true, "confirmation link: signed in, and the code is removed from the address bar");
+  await page.click("#accountBtn");
+  ok((await page.textContent("#authWho")) === "new@example.com", "confirmation link: the Account sheet shows the new account");
+  ok(log.errors.length === 0 && log.unknown.length === 0, "sign-up: no page errors or unexpected requests " + [...log.errors, ...log.unknown].join("; "));
+  await context.close();
+
+  for (const [what, code] of [["confirmation", "SIGNUP-CODE"], ["password reset", "RECOVERY-CODE"]]) {
+    const other = await newPage();                 // another browser: no verifier
+    await other.page.goto(url + "/?code=" + code);
+    await other.page.waitForFunction(() => document.querySelector("#authDialog").open, null, { timeout: 10000 });
+    const m = await other.page.textContent("#authMsg");
+    ok(/browser where you asked/.test(m) && /confirmed now: sign in below/.test(m) && /ask for a new link/.test(m) &&
+      (await other.page.textContent("#authTitle")) === "Sign in" && !other.page.url().includes("code="),
+      `${what} link opened in another browser: plain message, Sign in open, address bar tidied`);
+    ok((await other.page.textContent("#accountBtn")) === "Sign in" && other.log.errors.length === 0, `${what} link in another browser: nobody signed in, no page errors`);
+    await other.context.close();
+  }
+}
+
+// 4. Continue with Google (PKCE) and a Google error coming back. Google is on only when config.js says so.
+{
+  const { context, page, log } = await newPage({ google: true });
   await page.goto(url + "/");
   await page.waitForSelector("#accountBtn:not([hidden])");
   await page.click("#accountBtn");

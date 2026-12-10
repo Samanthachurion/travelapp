@@ -38,6 +38,23 @@ Check before every commit: `git grep -nE "sb_secret_[A-Za-z0-9]{10,}|eyJ[A-Za-z0
   sign-up shows "Check your email" either way.
 - Third-party code: supabase-js is a vendored, pinned copy with its SHA-256 in `vendor/supabase-js/README.md`.
 
+## Trip sync (`public.trips`, `sync.js`)
+
+Tests: `knowledge/supabase-auth-engineer/examples/05-trips-rls.mjs` (the migration in a local Postgres) and `06-trip-sync.mjs`.
+
+| Attack | What stops it |
+|---|---|
+| A signed-in user reads, changes or deletes another account's trips | RLS, one policy per operation, `(select auth.uid()) = user_id`; `revoke all` first, then only `authenticated` gets select/insert/update/delete. An upsert onto someone else's trip fails with the same RLS error whether or not that trip exists, so trip ids can't be probed. |
+| A signed-out request with the public key | `anon` has no grant and no policy. |
+| Moving a row to another account or id | `trips_guard` rejects it, and the update policy's `with check` too. |
+| Filling the database (storage abuse) | 512 KB per trip, 100 live trips and 2,000 rows per account, in the database; a per-account lock in `trips_guard` stops parallel requests from passing the limit together. Sign-ups stay **off** until the owner opens them for her class (decisions.md 2026-12-10): with sign-ups open, anyone can make accounts, and about ten full accounts (50 MB each) would fill the Free plan's 500 MB, so she watches Authentication > Users and turns sign-ups off (or the team adds Turnstile) if strangers appear. |
+| A deleted trip still holding notes or addresses in the cloud | A check constraint allows only `{ "id": ... }` in a deleted row. |
+| A hostile record in the account (e.g. from a stolen session) reaches the page | `Store.applyRemote` runs the same `cleanTrip` checks as for storage; ids are checked by regex before they go into a query filter; the page shows trips with `esc()` / `textContent`. |
+| A friend signs in on her laptop and gets her trips | The device records its account (`italy-itinerary-sync-owner`) before the first sync sends or downloads anything, so even an interrupted first sync leaves no trips without an owner; another account gets nothing uploaded or downloaded. Signing out keeps the trips on the device, so on a shared computer they stay visible there. |
+
+What leaves the device: the whole trip record (stops with names, notes, addresses, coordinates, dates, budget), only to
+the Supabase project in `config.js`, only while signed in. Nothing else is sent.
+
 ## Agent Console
 
 What could go wrong, and what stops it. Tests: `knowledge/agent-console-engineer/examples/02-proposal-rules.mjs`,
@@ -79,7 +96,7 @@ every change is shown as a diff and needs the owner's Approve.
 
 The live site doesn't send a CSP yet. The tested policy is `knowledge/security/examples/02-_headers`; the
 sign-in tests (`knowledge/qa-engineer/examples/04-sign-in-stub.mjs`) run under it with no violations. With
-sign-in, `connect-src` includes `https://*.supabase.co` (narrow it to your project's host once known). The Budget view's
+sign-in, `connect-src` includes only the project's own host, `https://pwlxdrfeavcdtpvilsbj.supabase.co` (change it with `config.js` if the project ever moves). The Budget view's
 exchange rates come from `https://api.frankfurter.dev` (also in `connect-src`; a plain GET with no key and only currency codes
 sent; the answer is checked as numbers before it is used). Place photos (`photos.js`) read
 `https://en.wikipedia.org`, `https://es.wikipedia.org`, `https://it.wikipedia.org` and `https://commons.wikimedia.org` (`connect-src`,

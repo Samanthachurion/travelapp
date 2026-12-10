@@ -26,7 +26,7 @@
     </div>
 
     <div data-view="signIn signUp">
-      <p class="muted" data-i18n="authStaysSaved">Signing in is optional. Your trips stay saved on this device either way.</p>
+      <p class="muted" data-i18n="authStaysSaved">Signing in is optional. Sign in to see your trips on your phone and your computer. They stay saved on this device either way.</p>
       <button type="button" id="googleBtn" class="googleBtn">Continue with Google</button>
       <p class="or"><span>or use your email</span></p>
     </div>
@@ -51,7 +51,9 @@
 
     <div data-view="account">
       <p class="who"><span id="authName"></span> <strong id="authWho"></strong> <span id="authBadge" class="badge" hidden>Admin</span></p>
-      <p class="muted" data-i18n="authSavedHere">Your trips are saved on this device. Signing in doesn't copy them anywhere yet.</p>
+      <p class="muted" data-i18n="authSavedHere">Your trips are saved in your account, so they show up wherever you sign in. Signing out keeps them on this device too.</p>
+      <!-- Trip sync status (sync.js): Trips synced / Syncing… / Offline, will sync later -->
+      <p id="authSync" class="muted" role="status" hidden></p>
       <button type="button" id="signOutBtn" class="wide secondary">Sign out</button>
     </div>
   </dialog>
@@ -427,7 +429,9 @@
   <script src="photos.js"></script>
   <script src="ideas.js"></script>
   <script src="hours.js"></script>
-  <script src="app.js"></script>
+  <!-- auth.js and sync.js before app.js: sync uses Store and the sign-in client, and app.js redraws when sync changes trips -->
   <script src="auth.js"></script>
+  <script src="sync.js"></script>
+  <script src="app.js"></script>
 </body>
 </html>

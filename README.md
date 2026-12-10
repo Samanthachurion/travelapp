@@ -152,11 +152,16 @@ The app works without an account, and your trip is always saved in your browser.
 
 - **Create an account** with your email and a password (at least 8 characters), then click the link in the
   confirmation email.
-- **Sign in** with email and password, or **Continue with Google**.
+- **Sign in** with email and password. (**Continue with Google** appears once Google sign-in is set up.)
 - **Forgot password?** sends a link to choose a new password. Open it in the same browser.
-- **Account** shows who is signed in, with **Sign out**.
+- **Account** shows who is signed in, whether your trips are synced, and **Sign out**.
 
-Signing in doesn't copy your trip anywhere yet; it stays on this device.
+**Your trips on every device.** Signed in, your trips are copied to your account, so the same trips show on your phone
+and your computer. The first time you sign in on a device, the trips already on it move to your account too. A change
+is sent a moment after you make it; other devices pick it up when you open the app or within a minute while it's open.
+Deleting a trip deletes it everywhere. Offline, the app works as usual and syncs when you're back online. If you
+change the same trip on two devices while both are offline, the later change wins. Signing out keeps your trips on
+that device. A device whose trips were synced with one account never sends them to another account.
 
 To set it up (Supabase project, the `profiles` table, Google sign-in, and making yourself `super_admin`), follow
 [docs/setup-supabase-auth.md](docs/setup-supabase-auth.md). Use only the Supabase **project URL** and

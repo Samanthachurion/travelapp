@@ -8,8 +8,12 @@ import { readFileSync } from "node:fs";
 import { serve, playwright, ok, done } from "../../_tools/app.mjs";
 
 const SB = "https://testproj.supabase.co";
-const csp = readFileSync(new URL("../../security/examples/02-_headers", import.meta.url), "utf8")
+const realCsp = readFileSync(new URL("../../security/examples/02-_headers", import.meta.url), "utf8")
   .split("\n").find((l) => l.trim().startsWith("Content-Security-Policy:")).split(": ").slice(1).join(": ").trim();
+// The CSP names only the project's own host; the stand-in answers on another host, so it takes that host's place here.
+const PROJECT = "https://pwlxdrfeavcdtpvilsbj.supabase.co";
+ok(realCsp.includes(PROJECT) && !realCsp.includes("*.supabase.co"), "CSP connect-src names only the project's Supabase host (no *.supabase.co)");
+const csp = realCsp.replaceAll(PROJECT, SB);
 const { server, url } = await serve({ headers: { "Content-Security-Policy": csp } });
 const browser = await playwright().chromium.launch();
 

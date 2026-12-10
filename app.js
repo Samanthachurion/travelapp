@@ -1485,9 +1485,10 @@ function undoDelete(tr) {
   announce(t("tripRestored", { name: tripLabel(tr) }));
 }
 
-// ---- another tab changed a trip ----
+// ---- another tab changed a trip, or sync brought one from the account (sync.js) ----
 Store.onTripsChanged(({ id, deleted }) => {
   if (current === "tripsView") renderList();
+  else if (current === "tripNotFound" && !deleted && (id === null || id === new URLSearchParams(location.search).get("trip"))) route();
   else if (current === "plannerView" && trip && (id === null || id === trip.id)) {
     const fresh = Store.loadTrip(trip.id);
     if (!fresh) return showNotFound(false);         // deleted over there; this tab shows the can't-find state

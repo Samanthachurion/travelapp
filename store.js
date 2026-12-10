@@ -21,6 +21,19 @@
 //   Store.deleteTrip(id)           -> boolean
 //   Store.restoreTrip(trip)        -> { ok } | { ok:false, reason }
 //   Store.loadTripsNotice() / Store.saveTripsNotice(seen), Store.onTripsChanged(fn), Store.newId()
+// Sync with the account (sync.js; decisions.md 2026-12-10). Nothing here talks to the network.
+//   Store.onLocalTripChange(fn)    fn({ id, deleted }) after this tab's own trip writes and deletes (not for sync's)
+//   Store.syncStates()             -> [{ id, updated, deleted, readOnly?, unreadable? }]: every trip, and every deletion mark
+//   Store.tripState(id)            -> one entry as above, or null. updated here is the sync time: the later of the trip's
+//                                     updated and restored (Undo sets restored, so the list order stays as it was)
+//   Store.syncStamp(record)        -> that sync time for a record from the account, or null if it isn't a valid trip
+//   Store.exportTrip(id)           -> the checked record to upload, or null (missing, unreadable or made by newer code)
+//   Store.applyRemote(record)      -> { ok } | { ok:false, reason }   (checked as on load, then written; onTripsChanged fires)
+//   Store.removeRemote(id, at)     -> boolean   (deleted on another device; onTripsChanged fires)
+//   Store.reIdTrip(id)             -> the new id, or null   (keeps both when two devices made different trips with one id)
+//   Store.clearDeletedMarks(), Store.loadSyncOwner() / Store.saveSyncOwner(userId) (set when the first sync starts),
+//   Store.loadSyncDone() / Store.saveSyncDone(userId) (set when that first sync finished)
+// deleteTrip leaves a deletion mark (id -> time) so a signed-in device can tell the others; any later write of the id clears it.
 // reason: "full" (storage full), "unavailable" (blocked or private mode), "newer" (trip made by newer code,
 // read-only), "unreadable" (migrate only: the old list can't be parsed), "bad" (a trip without a valid id).
 // A trip write that finds storage full first drops the photo and idea caches (CACHE_KEYS) and tries once more.
@@ -43,6 +56,10 @@ const Store = (() => {
     voiceName: "italy-itinerary-voice-name", // name of the chosen speech voice ("" = browser default)
     micOk: "italy-itinerary-mic-ok",         // "1" once the dictation privacy sheet was accepted
     mapFolded: "italy-itinerary-map-folded", // "1" when she folded the phone map strip away (per device, not per trip)
+    // Sync (sync.js). Not under tripPrefix, so neither shows up as a trip.
+    deletedTrips: "italy-itinerary-trips-deleted", // { tripId: ms } trips deleted on this device, newest 1,000
+    syncOwner: "italy-itinerary-sync-owner",       // the account this device's trips belong to, set as its first sync starts
+    syncDone: "italy-itinerary-sync-done",         // that account's id once its first sync finished
   });
 
   const VERSION = 1;                 // trip format version this code understands (data-model.md 4.3)
@@ -223,6 +240,8 @@ const Store = (() => {
     if ("budget" in out) { out.budget = cleanBudget(out.budget); if (!out.budget) delete out.budget; }
     if ("interests" in out) { if (Array.isArray(out.interests)) out.interests = cleanInterests(out.interests); else delete out.interests; }
     if ("hiddenIdeas" in out) { out.hiddenIdeas = cleanHiddenIdeas(out.hiddenIdeas); if (!out.hiddenIdeas.length) delete out.hiddenIdeas; }
+    // restored: when Undo brought the trip back (ms). Only sync reads it (decisions.md 2026-12-10).
+    if ("restored" in out && !(Number.isSafeInteger(out.restored) && out.restored >= 0)) delete out.restored;
     return out;
   }
 
@@ -234,6 +253,27 @@ const Store = (() => {
   }
 
   const validTrip = (trip) => !!trip && typeof trip === "object" && ID.test(String(trip.id));
+
+  // ---- who hears about changes ----
+  const localFns = [], changedFns = [];
+  const tell = (fns, e) => fns.forEach((fn) => { try { fn(e); } catch { /* a listener's error never breaks a save */ } });
+  const local = (r, id, deleted = false) => { if (r.ok) { unmark(id); tell(localFns, { id, deleted }); } return r; };
+
+  // ---- deletion marks: { id: ms }, the newest 1,000 ----
+  const MARKS_MAX = 1000;
+  function loadMarks() {
+    const m = read(KEYS.deletedTrips), out = {};
+    if (m && typeof m === "object" && !Array.isArray(m)) {
+      for (const [id, at] of Object.entries(m)) if (ID.test(id) && Number.isSafeInteger(at) && at >= 0) out[id] = at;
+    }
+    return out;
+  }
+  function saveMarks(m) {
+    const list = Object.entries(m).sort((a, b) => b[1] - a[1]).slice(0, MARKS_MAX);
+    try { localStorage.setItem(KEYS.deletedTrips, JSON.stringify(Object.fromEntries(list))); } catch { /* the merge copes without it */ }
+  }
+  function mark(id, at) { const m = loadMarks(); m[id] = at; saveMarks(m); }
+  function unmark(id) { const m = loadMarks(); if (id in m) { delete m[id]; saveMarks(m); } }
 
   // ---- trips ----
 
@@ -258,7 +298,7 @@ const Store = (() => {
   function createTrip(name) {
     const now = Date.now();
     const trip = { v: VERSION, id: newId(), name: name80(String(name ?? "")), created: now, updated: now, stops: [] };
-    return { ...write(tripKey(trip.id), trip), trip };
+    return { ...local(write(tripKey(trip.id), trip), trip.id), trip };
   }
 
   // Reads the stored record fresh, changes only the fields in patch, sets updated, writes.
@@ -272,7 +312,7 @@ const Store = (() => {
     if (ok && Number.isFinite(fresh.v) && fresh.v > VERSION) return { ok: false, reason: "newer" };
     const base = ok ? fresh : { ...trip };
     delete base.readOnly;
-    return write(tripKey(trip.id), { ...base, ...patch, v: VERSION, updated: Date.now() });
+    return local(write(tripKey(trip.id), { ...base, ...patch, v: VERSION, updated: Date.now() }), trip.id);
   }
 
   // saveStops(trip, stops, patch?) saves a trip's stops, and the trip fields in patch (as updateTrip) in the same write.
@@ -336,29 +376,132 @@ const Store = (() => {
   }
 
   // Deleting a missing trip counts as done. false only when storage is blocked (or the id is bad).
+  // A trip that was there leaves a deletion mark, so a signed-in device removes it from the account too.
   function deleteTrip(id) {
     if (typeof id !== "string" || !ID.test(id)) return false;
-    try { localStorage.removeItem(tripKey(id)); return true; } catch { return false; }
+    try {
+      const had = localStorage.getItem(tripKey(id)) !== null;
+      localStorage.removeItem(tripKey(id));
+      if (had) { mark(id, Date.now()); tell(localFns, { id, deleted: true }); }
+      return true;
+    } catch { return false; }
   }
 
   // Undo after delete: writes the trip kept by the Undo toast back under the same id and name.
+  // updated stays (the list keeps its order); restored = now makes the restore newer than the deletion for sync,
+  // or a signed-in device would delete it again.
   function restoreTrip(trip) {
     if (!validTrip(trip)) return { ok: false, reason: "bad" };
     const { readOnly, ...record } = trip;
-    return write(tripKey(trip.id), record);
+    return local(write(tripKey(trip.id), { ...record, restored: Date.now() }), trip.id);
   }
 
-  // Another tab changed storage (the event never fires in the tab that wrote).
+  // Another tab changed storage (the event never fires in the tab that wrote), or sync wrote a trip from the account.
   // fn({ id, deleted }) for a trip key, fn({ id: null }) when storage was cleared.
   function onTripsChanged(fn) {
-    if (typeof window === "undefined" || typeof window.addEventListener !== "function") return;
+    if (typeof fn !== "function") return;
+    changedFns.push(fn);
+    if (changedFns.length > 1 || typeof window === "undefined" || typeof window.addEventListener !== "function") return;
     window.addEventListener("storage", (e) => {
       try { if (e.storageArea && e.storageArea !== localStorage) return; } catch { return; }
-      if (e.key === null) fn({ id: null });
+      if (e.key === null) tell(changedFns, { id: null });
       else if (typeof e.key === "string" && e.key.startsWith(KEYS.tripPrefix)) {
-        fn({ id: e.key.slice(KEYS.tripPrefix.length), deleted: e.newValue === null });
+        tell(changedFns, { id: e.key.slice(KEYS.tripPrefix.length), deleted: e.newValue === null });
       }
     });
+  }
+
+  // This tab's own trip writes and deletes (app.js), so sync.js can upload them. Not called for sync's own writes.
+  function onLocalTripChange(fn) { if (typeof fn === "function") localFns.push(fn); }
+
+  // ---- sync with the account (sync.js). Everything from the account is untrusted, exactly like storage. ----
+
+  // A trip's sync time: the later of its last change and its last Undo.
+  const stamp = (t) => Math.max(t.updated, Number.isSafeInteger(t.restored) ? t.restored : 0);
+  function syncStamp(record) {
+    const t = validTrip(record) ? cleanTrip(record, record.id) : null;
+    return t ? stamp(t) : null;
+  }
+
+  // A trip's state for the merge. unreadable: the key holds text we can't read; sync leaves it alone (never overwritten).
+  function tripState(id) {
+    if (typeof id !== "string" || !ID.test(id)) return null;
+    const raw = read(tripKey(id));
+    if (raw === null) { const at = loadMarks()[id]; return at === undefined ? null : { id, updated: at, deleted: true }; }
+    const t = cleanTrip(raw, id);
+    if (!t) return { id, updated: 0, deleted: false, unreadable: true };
+    return { id, updated: stamp(t), deleted: false, ...(t.readOnly ? { readOnly: true } : {}) };
+  }
+
+  function syncStates() {
+    const ids = new Set(Object.keys(loadMarks()));
+    try {
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        if (k && k.startsWith(KEYS.tripPrefix) && ID.test(k.slice(KEYS.tripPrefix.length))) ids.add(k.slice(KEYS.tripPrefix.length));
+      }
+    } catch { return []; }
+    return [...ids].map(tripState).filter(Boolean);
+  }
+
+  // The record to upload: checked as on load. null for trips made by newer code (this code can't vouch for them).
+  function exportTrip(id) {
+    const t = loadTrip(id);
+    if (!t || t.readOnly) return null;
+    const { readOnly, ...record } = t;
+    return record;
+  }
+
+  // A trip from the account: checked exactly as a trip read from storage, then written. Never fires onLocalTripChange.
+  function applyRemote(record) {
+    if (!validTrip(record)) return { ok: false, reason: "bad" };
+    const t = cleanTrip(record, record.id);
+    if (!t) return { ok: false, reason: "bad" };
+    const { readOnly, ...clean } = t;
+    const r = write(tripKey(clean.id), clean);
+    if (r.ok) { unmark(clean.id); tell(changedFns, { id: clean.id, deleted: false }); }
+    return r;
+  }
+
+  // Deleted on another device at time at (ms). The mark keeps this device from uploading it again.
+  function removeRemote(id, at) {
+    if (typeof id !== "string" || !ID.test(id)) return false;
+    try { localStorage.removeItem(tripKey(id)); } catch { return false; }
+    mark(id, Number.isSafeInteger(at) && at >= 0 ? at : Date.now());
+    tell(changedFns, { id, deleted: true });
+    return true;
+  }
+
+  // Gives a trip a new id (the same trip, same times), then removes the old key. No deletion mark: nothing was deleted.
+  function reIdTrip(id) {
+    if (typeof id !== "string" || !ID.test(id)) return null;
+    const raw = read(tripKey(id));
+    if (!raw || typeof raw !== "object" || Array.isArray(raw) || raw.id !== id) return null;
+    const next = newId();
+    if (!write(tripKey(next), { ...raw, id: next }).ok) return null;
+    try { localStorage.removeItem(tripKey(id)); } catch { /* both copies stay; nothing is lost */ }
+    tell(changedFns, { id, deleted: true });
+    tell(changedFns, { id: next, deleted: false });
+    return next;
+  }
+
+  function clearDeletedMarks() { try { localStorage.removeItem(KEYS.deletedTrips); } catch { /* nothing to clear */ } }
+
+  // The account this device's trips belong to (a Supabase user id), so another account never receives them.
+  const USER_ID = /^[0-9a-f-]{36}$/i;
+  function loadSyncOwner() {
+    try { const v = localStorage.getItem(KEYS.syncOwner) || ""; return USER_ID.test(v) ? v : ""; } catch { return ""; }
+  }
+  function saveSyncOwner(id) {
+    if (!USER_ID.test(String(id))) return false;
+    try { localStorage.setItem(KEYS.syncOwner, id); return true; } catch { return false; }
+  }
+  function loadSyncDone() {
+    try { const v = localStorage.getItem(KEYS.syncDone) || ""; return USER_ID.test(v) ? v : ""; } catch { return ""; }
+  }
+  function saveSyncDone(id) {
+    if (!USER_ID.test(String(id))) return false;
+    try { localStorage.setItem(KEYS.syncDone, id); return true; } catch { return false; }
   }
 
   // ---- migration: layout 1 (one list) to layout 2 (one key per trip) ----
@@ -444,6 +587,8 @@ const Store = (() => {
   return { KEYS, newId, INTERESTS,
     migrate, listTrips, loadTrip, createTrip, saveStops, updateTrip, deleteTrip, restoreTrip,
     loadTripsNotice, saveTripsNotice, onTripsChanged,
+    onLocalTripChange, syncStates, tripState, syncStamp, exportTrip, applyRemote, removeRemote, reIdTrip, clearDeletedMarks,
+    loadSyncOwner, saveSyncOwner, loadSyncDone, saveSyncDone,
     loadGoogleKey, saveGoogleKey,
     loadMapFolded, saveMapFolded, loadVoiceOn, saveVoiceOn, loadVoiceName, saveVoiceName, loadMicOk, saveMicOk };
 })();

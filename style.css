@@ -1089,3 +1089,6 @@ button.rowToggle:focus-visible { outline: 3px solid var(--focus); outline-offset
   .chip[aria-pressed="true"] { border-width: 3px; forced-color-adjust: none; background: Highlight; color: HighlightText; }
   .skelTile, .skelBar { forced-color-adjust: none; background: GrayText; }
 }
+
+/* Trip sync status in the Account sheet (sync.js): space from the text above and the Sign out button */
+#authSync { margin: 8px 0 12px; }

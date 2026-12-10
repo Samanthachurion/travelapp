@@ -70,8 +70,8 @@ applies to this app.
 - **Decision:** People can create an account and sign in with email and password (sign up, sign in, sign out,
   forgot password) or **Continue with Google** (`signInWithOAuth({ provider: 'google' })`), through Supabase Auth.
 - **Signed out stays the default.** The app works exactly as before without signing in, and the trip stays saved
-  in this browser (`localStorage`) either way. Signing in doesn't copy the trip anywhere yet. If `config.js` has
-  no Supabase settings, no sign-in code is loaded at all.
+  in this browser (`localStorage`) either way. ~~Signing in doesn't copy the trip anywhere yet.~~ (Replaced on
+  2026-12-10 by "Trips sync to the account".) If `config.js` has no Supabase settings, no sign-in code is loaded at all.
 - **Why:** The user asked for accounts and an admin role. Optional sign-in adds that without breaking the
   quick, no-account use on a phone in Italy.
 - **Text and storage:** sign-in text lives in `i18n.js` (keys starting with `auth`). One exception to "only
@@ -117,8 +117,8 @@ applies to this app.
 - **Why:** A copy we serve ourselves can't change under us or be swapped by a CDN, keeps `script-src 'self'` in the
   Content Security Policy, and keeps the site static. The cost: about 220 KB, downloaded only when sign-in is
   set up; updating is a manual, reviewed copy (steps in `vendor/supabase-js/README.md`).
-- **Content Security Policy:** when `_headers` is added, `connect-src` must include `https://*.supabase.co`
-  (or the project's exact host). See `docs/security.md`.
+- **Content Security Policy:** when `_headers` is added, `connect-src` must include the Supabase host (since 2026-12-10 the
+  project's own host, `https://pwlxdrfeavcdtpvilsbj.supabase.co`, not `https://*.supabase.co`). See `docs/security.md`.
 
 ## 2026-11-29: Sign-in doesn't change "stay static, Free plan"
 
@@ -620,3 +620,59 @@ See `docs/personalization.md` for all of the user's preferences.
   (no outside request). The path is built only from a code that matches `/^[a-z]{2}$/`; the country is `stop.country` (ISO-2, cleaned in `store.js`), the most
   common one in the trip. Country names come from `Intl.DisplayNames` in the app language. A trip with no country shows no flag pill.
 - Test: `knowledge/qa-engineer/examples/22-layout-map-home.mjs`. `20-trip-layout.mjs` was updated (180 px strip, map on the left).
+
+## 2026-12-10: Trips sync to the account (email and password; Google later)
+
+- **Decision (approved by the owner, 2026-12-10):** signed in, her trips are copied to her Supabase account and show on every
+  device where she signs in (phone and laptop). This replaces "Signing in doesn't copy the trip anywhere yet" (2026-11-29).
+  Sign-in is email and password only for now: **Continue with Google** is hidden unless `config.js` sets
+  `window.SUPABASE_GOOGLE_SIGN_IN = true` (after the Google provider is set up, `docs/setup-supabase-auth.md` steps 5 and 6).
+- **Where:** table `public.trips` (`supabase/migrations/20261210120000_trips.sql`): primary key (user_id, id), `data` = the whole
+  trip record as `store.js` saves it (512 KB at most), `updated` (ms), `deleted`. Row Level Security: owner only, for
+  `authenticated`; `anon` has no grant. Code: `sync.js` (loaded after `store.js` and `auth.js`, before `app.js`), using the page's one
+  Supabase client (`ItineraryAuth.client`). The trips stay in `localStorage` too: the device copy is what the app reads, the account
+  copy is what other devices read. Only `Store` touches `localStorage`; sync calls new Store functions.
+- **Merge, per trip:** the newer change wins, by the trip's sync time (`updated`, or `restored` after an Undo, whichever is later);
+  a deletion counts with its time. Both devices changing the same trip while offline: the later one wins whole (no field merge).
+  The database enforces this too: an update that isn't newer than the stored row is ignored (trigger `trips_guard`), so a device that
+  was offline for days can't overwrite newer changes.
+- **When:** on sign-in (and on load when signed in), the device downloads what's newer in the account and uploads what's newer here,
+  so trips already on the device move to the account the first time. A change here is uploaded 1.5 s after the last edit. Other
+  devices' changes are checked when the page comes back into view and every 60 s while it's on screen (polling: no Realtime, no
+  WebSocket). The CSP's `connect-src` now names only the project's host, `https://pwlxdrfeavcdtpvilsbj.supabase.co`, instead of
+  `https://*.supabase.co`, in `_headers` (site-wide and `/agents`) and `knowledge/security/examples/02-_headers`. A new Supabase project needs it changed there. Offline: the app works as before, the
+  Account sheet says "Offline, will sync later", and everything is sent when the device is back online.
+- **Deleting:** deleting a trip leaves a deletion mark on the device (`italy-itinerary-trips-deleted`, id -> time) and, signed in, a row
+  with `deleted = true` and only the id (the database refuses content in a deleted row), so other devices remove it. Undo sets
+  `restored` (new optional trip field, ms, format still `v: 1`) so the restore beats the deletion while the list keeps its order.
+- **Safety:** every trip from the account goes through the same checks as a trip read from storage (`Store.applyRemote` ->
+  `cleanTrip`) before the page sees it; a row whose record has another id or another time is ignored. Limits in the database:
+  100 trips per account (deleted ones don't count), 2,000 rows in all (deletion marks stay bounded), 512 KB per trip, an `updated`
+  time at most one day in the future. Limit checks take a per-account lock, so parallel requests can't pass them together.
+- **One account per device:** the device records its account (`italy-itinerary-sync-owner`) the moment its first sync starts,
+  before anything is sent, and marks the first sync finished separately (`italy-itinerary-sync-done`). If a
+  different account signs in on it, nothing is uploaded or downloaded, and the Account sheet says why, so a friend signing in on her
+  laptop never receives her trips.
+- **First sync of a device:** every device names its migrated first trip `first`. If that id is already in the account with another
+  time, it is a different trip: this device's copy gets a new id, so both are kept. Deletion marks made before the first sync are ignored.
+- **Signing out** (this browser only, as before) leaves the trips on the device; the sheet says so.
+- **Not built:** sharing a trip with someone else, choosing what to sync, merging two offline edits field by field, Realtime.
+- **Tests:** `knowledge/supabase-auth-engineer/examples/05-trips-rls.mjs` (the migration in a local Postgres) and
+  `06-trip-sync.mjs` (merge rules, Store, two devices in Chromium with a stand-in Supabase).
+- **Owner:** `supabase-auth-engineer` (Livia), reviewed by `security`.
+
+## 2026-12-10: Sign-ups stay off (only the owner); if ever opened, email confirmation and per-account limits
+
+- **Decision (the owner, 2026-12-10):** she is the only one who signs up, so sign-ups stay **off** and her account was made
+  by hand (Add user, Auto Confirm). Opening sign-ups for others stays possible as an **optional** step
+  (`docs/setup-supabase-auth.md` step 10); the rules below apply if she ever does.
+- **When open:** **Confirm email** stays on; email goes through her own SMTP sender (Supabase's built-in one is for testing);
+  sign-up links come back to `https://tripsg.netlify.app/` (`emailRedirectTo`, PKCE). Each person sees only their own trips
+  (Row Level Security). Limits per account, in the database: 100 trips (deleted ones don't count), 2,000 rows in all, 512 KB per
+  trip (a 300-stop trip at every `store.js` cap is about 300 KB).
+- **If fake accounts appear:** turn sign-ups off again, or add Cloudflare Turnstile to the app (sign-up, sign-in and reset send a
+  `captchaToken`) and only then turn on CAPTCHA in Supabase. Turning CAPTCHA on first would stop every sign-in.
+- **Links opened in another browser:** with PKCE an email link signs in only the browser that asked. The email is still
+  confirmed, so the app says so in plain words and opens **Sign in** (`authLinkOtherBrowser`).
+- **Tests:** `knowledge/qa-engineer/examples/04-sign-in-stub.mjs` section 3b (sign-up to signed in, links in another browser),
+  `knowledge/supabase-auth-engineer/examples/05-trips-rls.mjs` (limits).
