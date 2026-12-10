@@ -1036,7 +1036,7 @@ const tripCovers = new Map();      // trip id -> its cover stop, for the lazy lo
 function photoBoxHtml(tr, groups, cover, label = "") {
   const p = cover ? photoOf(cover) : null, url = photoUrl(p);
   const city = cover?.city || groups[0]?.city || Array.from(String(label))[0]?.toUpperCase() || "";    // no stops: the first letter of the name
-  const inner = url ? `<img class="tripImg" src="${esc(url)}" alt="" loading="lazy" decoding="async">`
+  const inner = url ? coverImgsHtml(p)
     : `<span class="tripNoPhoto">${esc(city)}</span>`;
   const col = groups[0]?.color || "var(--line)";
   return `<div class="tripPhoto${url ? " has" : ""}" style="--c:${esc(col)}" data-cover="${esc(tr.id)}" data-city-name="${esc(city)}">${inner}</div>`;
@@ -1084,9 +1084,7 @@ function lookupCover(box) {
   Promise.resolve().then(() => Photos.lookup(c, { signal: photoAbort.signal })).then((p) => {
     const url = photoUrl(p);
     if (!url || !box.isConnected) return;
-    const img = document.createElement("img");
-    img.className = "tripImg"; img.alt = ""; img.loading = "lazy"; img.decoding = "async"; img.setAttribute("src", url);
-    box.classList.add("has"); box.replaceChildren(img);
+    box.classList.add("has"); box.innerHTML = coverImgsHtml(p);
     const cr = box.closest(".tripCard")?.querySelector(".tripCredit");
     if (cr) { cr.innerHTML = creditLinkHtml(p); cr.hidden = false; }
     syncTripsNote();
@@ -1098,7 +1096,13 @@ document.addEventListener("error", (e) => {
   const img = e.target;
   if (!(img instanceof HTMLImageElement)) return;
   if (img.classList.contains("flagImg")) img.remove();
-  else if (img.classList.contains("tripImg")) { const b = img.closest(".tripPhoto"); b?.classList.remove("has"); img.replaceWith(Object.assign(document.createElement("span"), { className: "tripNoPhoto", textContent: b?.dataset.cityName || "" })); syncTripsNote(); }
+  else if ((img.classList.contains("tripImg") || img.classList.contains("tripImgBg")) && img.dataset.fb) {   // try the next, smaller copy
+    const [next, ...rest] = img.dataset.fb.split(" ");
+    if (wmUrl(next)) { img.dataset.fb = rest.join(" "); img.setAttribute("src", next); } else delete img.dataset.fb;
+    if (!wmUrl(next) && img.classList.contains("tripImg")) img.dispatchEvent(new Event("error"));
+  }
+  else if (img.classList.contains("tripImgBg")) img.remove();
+  else if (img.classList.contains("tripImg")) { const b = img.closest(".tripPhoto"); b?.classList.remove("has"); b?.replaceChildren(Object.assign(document.createElement("span"), { className: "tripNoPhoto", textContent: b?.dataset.cityName || "" })); syncTripsNote(); }
 }, true);
 
 // Upcoming (soonest first), No dates (most recently changed first), Past (most recent first)
@@ -2123,7 +2127,17 @@ const aboutText = (min) => (min < 60 ? t("aboutMinutes", { m: Math.max(5, Math.r
 // https only, and only the Wikimedia host that really serves it (a lookalike such as upload.wikimedia.org@evil.example is refused)
 const httpsHost = (u, host) => { try { const x = new URL(u); return x.protocol === "https:" && x.hostname === host && !x.username && !x.password; } catch { return false; } };
 const photoOf = (s) => { try { return typeof Photos !== "undefined" ? Photos.cached(s) : null; } catch { return null; } };
-const photoUrl = (p) => (p && (httpsHost(p.url, "thumb.wikimedia.org") || httpsHost(p.url, "upload.wikimedia.org")) ? p.url : null);
+const wmUrl = (u) => (httpsHost(u, "thumb.wikimedia.org") || httpsHost(u, "upload.wikimedia.org") ? u : null);
+const photoUrl = (p) => (p ? wmUrl(p.url) : null);
+// Trip covers: the 960 px picture, falling back to 500 px, then the small one, if Wikimedia has no bigger copy
+function coverImgsHtml(p) {
+  const small = photoUrl(p);
+  if (!small) return "";
+  const urls = [...new Set([wmUrl(p.cover), wmUrl(p.big), small].filter(Boolean))];
+  const fb = esc(urls.slice(1).join(" "));
+  return `<img class="tripImgBg" src="${esc(urls[0])}" data-fb="${fb}" alt="" aria-hidden="true" loading="lazy" decoding="async">` +
+    `<img class="tripImg" src="${esc(urls[0])}" data-fb="${fb}" alt="" loading="lazy" decoding="async">`;
+}
 
 // Ticket prices come from the Budget engine (estimates, or her own price). Free only when the place type is known to be free.
 let ticketNow = new Map();       // stop id -> { text, say } | "free"

@@ -32,7 +32,7 @@ const Photos = (() => {
   const TTL_FOUND = 30 * 24 * 60 * 60 * 1000;    // re-check a photo after 30 days
   const TTL_NONE = 7 * 24 * 60 * 60 * 1000;      // re-check "none found" after 7 days
   const KEEP_MS = 90 * 24 * 60 * 60 * 1000;      // a stale photo may still show for up to 90 days while it is re-checked
-  const SMALL = 250, BIG = 500;                  // Wikimedia's standard thumbnail widths (others are rate limited)
+  const SMALL = 250, BIG = 500, COVER = 960;                  // Wikimedia's standard thumbnail widths (others are rate limited)
   const IN_FLIGHT = 2, DEBOUNCE_MS = 80, TIMEOUT_MS = 8000, BACKOFF_MS = 60 * 1000;
   const LANGS = ["en", "es", "it"];              // the Wikipedias the CSP allows (_headers connect-src)
   const COUNTRY_LANG = { IT: "it", ES: "es", GB: "en", US: "en", IE: "en", AU: "en", CA: "en", NZ: "en", MX: "es", AR: "es" };
@@ -126,7 +126,7 @@ const Photos = (() => {
     const license = plain(val("LicenseShortName") || val("License"), 40);
     if (!license) return null;
     return {
-      u: path, x, w: Math.round(tw), h: Math.round(th), b: big,
+      u: path, x, w: Math.round(tw), h: Math.round(th), b: big, o: Math.round(ow),
       c: plain(val("Artist"), 100) || "Unknown author", l: license, g: name.replace(/ /g, "_").slice(0, 240),
     };
   }
@@ -139,6 +139,7 @@ const Photos = (() => {
     if (!okStr(c.u, 400) || !FILE_URL.test(c.u) || !okStr(c.c, 120) || !okStr(c.l, 60) || !okStr(c.g, 240)) return null;
     if (!finite(c.w) || !finite(c.h) || c.w < 1 || c.h < 1 || c.w > 4000 || c.h > 4000) return null;
     if (c.x && !/^thumb\//.test(c.u)) return null;
+    if (c.o !== undefined && !(finite(c.o) && c.o >= 1 && c.o <= 100000)) return null;   // original width (older entries have none)
     const url = (c.x ? THUMB : UPLOAD) + c.u;
     const big = c.x && c.b && /\/\d+px-[^/]+$/.test(url) ? url.replace(/\/\d+px-([^/]+)$/, `/${BIG}px-$1`) : url;
     const enc = encodeURIComponent(c.g).replace(/[!'()*]/g, (ch) => "%" + ch.charCodeAt(0).toString(16).toUpperCase());
@@ -146,6 +147,8 @@ const Photos = (() => {
       url, width: c.w, height: c.h,
       big, bigWidth: big === url ? c.w : BIG, bigHeight: big === url ? c.h : Math.round(BIG * c.h / c.w),
       credit: c.c, license: c.l, page: PAGE + enc,
+      // a sharper picture for trip covers: the 960 px thumbnail (a standard width), unless the original is known to be smaller
+      cover: c.x && /\/\d+px-[^/]+$/.test(url) && !(c.o < COVER) ? url.replace(/\/\d+px-([^/]+)$/, `/${COVER}px-$1`) : big,
     });
     built.set(c, p);
     return p;
