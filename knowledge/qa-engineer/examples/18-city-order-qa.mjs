@@ -174,7 +174,8 @@ const legsOn = (page, sel = "#groups") => page.evaluate((s) => [...document.quer
 // the legs the planner says (the oracle), as "from>to km-rounded"
 const legSig = (tr, list = ITALY) => Planner.longLegs(tr, list).map((l) => `${l.from}>${l.to} ${Math.round(l.km / 10) * 10}`);
 const pageLegSig = async (page, sel = "#groups") => (await legsOn(page, sel)).map((l) => { const m = /^(.*) to (.*) · about ([\d,.\s]+) km/.exec(l.detail || ""); return m ? `${m[1]}>${m[2]} ${m[3].replace(/[,\s]/g, "")}` : "?"; });
-const numbersOk = (page) => page.evaluate(() => { const nn = [...document.querySelectorAll("#groups .stop .stopName")].map((e) => parseInt(e.textContent, 10)); return nn.every((v, i) => v === i + 1) && nn.length; });
+// each city counts from 1 (owner, 2026-12-09); returns the number of stops when every city runs 1..k
+const numbersOk = (page) => page.evaluate(() => { const gs = [...document.querySelectorAll("#groups .group")].map((g) => [...g.querySelectorAll(".stop .stopName")].map((e) => parseInt(e.textContent, 10))); return gs.every((nn) => nn.every((v, i) => v === i + 1)) && gs.flat().length; });
 const stopNames = (page) => page.locator("#groups .stopName").allTextContents().then((a) => a.map((x) => x.trim().replace(/^\d+\. /, "")));
 
 // ======================================================================================================
@@ -223,7 +224,7 @@ let t0;
   ok(compact(await P.textContent("#orderState")) === "Cities are in your order." && (await P.textContent("#orderResetBtn")).trim() === "Reset to suggested order" && (await P.locator("#orderUndoBtn").count()) === 0, "1q the line now says 'Cities are in your order.' with the Reset button");
   const inView = await P.evaluate(() => { const r = document.activeElement.getBoundingClientRect(); return r.top >= -1 && r.bottom <= innerHeight + 1; });   // block: "nearest" leaves it flush with the edge (a pixel or less clipped)
   const nums = await numbersOk(P);
-  ok(inView && nums === 21, "1r the focused arrow is on screen, and the stop numbers run 1..21 in the new order (inView " + inView + ", numbers " + nums + ")");
+  ok(inView && nums === 21, "1r the focused arrow is on screen, and the stop numbers run from 1 in each city, in the new order (inView " + inView + ", numbers " + nums + ")");
   // keyboard: Enter, then Space, repeat on the same button
   await P.keyboard.press("Enter");
   ok((await status(P)) === "Moved Firenze and Pisa up. Now in position 4 of 7." && !(await status(P)).includes("days") && (await act(P)).city === "Firenze", "1s Enter on the focused arrow moves it again (4 of 7); focus stays; no plan so no 'days' sentence");
@@ -354,7 +355,9 @@ console.log("# 4. Long-leg notes: By city and By day, rounding, link, they chang
 const dayLegs = (page) => page.evaluate(() => [...document.querySelectorAll("#dayView .legNote")].map((el) => ({ head: el.closest(".dayBlock").querySelector(".dayHeading").textContent.trim(),
   detail: el.querySelector(".legDetail").textContent, before: el.previousElementSibling?.className || "" })));
 const markersOk = async (page) => { const m = await page.evaluate(() => __markers.filter((x) => x.on).map((x) => x.o.label.text + ":" + x.o.title)); const names = await stopNames(page);
-  return J(m) === J(names.map((x, i) => `${i + 1}:${x}`)); };
+  const per = await page.evaluate(() => [...document.querySelectorAll("#groups .group")].map((g) => g.querySelectorAll(".stop .stopName").length));
+  const want = []; let k = 0; for (const c of per) for (let i = 1; i <= c; i++) want.push(`${i}:${names[k++]}`);   // pins count from 1 in each city, as the list
+  return k === names.length && J(m) === J(want); };
 {
   const ctx = await ctxFor({ seed: { [T("own")]: OWN() }, google: true });
   const P = watch(await ctx.newPage());
@@ -373,7 +376,7 @@ const markersOk = async (page) => { const m = await page.evaluate(() => __marker
   await pop.waitForLoadState().catch(() => {});
   ok(pop.url() === L[0].href && (await P.locator("#plannerView").isVisible()), "4f the link opens in a new tab (stood in for), the app tab stays");
   await pop.close();
-  ok(await markersOk(P), "4g the map markers are numbered in the same order as the list (1..21)");
+  ok(await markersOk(P), "4g the map markers are numbered as the list, from 1 in each city");
   await btn(P, "Firenze", "up").click();
   ok(J(await pageLegSig(P)) === J(["Firenze>Riomaggiore 130", "Riomaggiore>Roma 330"]) && J(await pageLegSig(P)) === J(legSig({ ...trOf(OWN()), cityOrder: HER })), "4h Firenze up: the notes change with the order: " + (await pageLegSig(P)).join(" | "));
   ok(await markersOk(P), "4i and the map markers follow the new order");

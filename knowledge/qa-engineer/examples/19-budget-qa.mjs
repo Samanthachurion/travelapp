@@ -1146,9 +1146,11 @@ if (want(11)) {
     await P.click("#budAskForm .budShow"); await settle(P);
     await P.fill("#name", "Colosseum"); await P.press("#name", "Escape"); await P.fill("#address", "Colosseum, Roma"); await P.click("#addBtn").catch(() => {});
     ok(true, "11h adding a stop while on Budget does not throw"); await ctx.close(); }
-  { // the map: markers unchanged with Budget open
+  { // the map: hidden on Budget, back afterwards
     const ctx = await ctxFor({ seed, google: true }); const P = watch(await ctx.newPage()); await open(P, "own"); await P.waitForFunction(() => window.google && document.querySelector("#mapNote").hidden); await goBudget(P);
-    ok(await P.isVisible("#map") && await P.isHidden("#mapNote"), "11i the map is untouched on the Budget view");
+    ok(await P.isHidden("#mapWrap"), "11i the Budget view shows no map (owner, 2026-12-09)");
+    await P.check('input[name="planView"][value="city"]');
+    ok(await P.isVisible("#map") && await P.isHidden("#mapNote"), "11i2 back in By city the map is there again, with its markers");
     await ctx.close(); }
 }
 baseServer?.close();

@@ -586,3 +586,37 @@ See `docs/personalization.md` for all of the user's preferences.
   `{ ok: false, reason: "full" }` and the page shows "couldn't save" (the change lives only until reload). The caches keep their memory
   copy and later write a smaller one (all, then the newest 50%, then 20%).
 - Test: `knowledge/software-architect/examples/11-ideas-fields.mjs`.
+
+## 2026-12-10: A stop's ticket type can be guessed from its Wikipedia description (never saved)
+
+- **Why:** stops from a pasted Google Maps list or a plain geocode have no `stop.ticket`, so the By city row showed no type and no price.
+- **What:** the photo lookup already asks Wikipedia for the matching article. It now also reads that article's short description and Q id
+  (`pageprops`, in the same request: no new request, no new data sent) and keeps them in the photo cache (`Photos.cachedInfo`).
+  `Budget.ticketFromDesc` turns an English description into museum, church, monument, park or nothing; anything unclear is nothing.
+- **Not saved:** a guessed type is worked out each time (`budgetStops()` in `app.js`) and passed to `Budget.compute`. It is never written
+  to `stop.ticket`, so it cannot be mistaken for her choice, goes stale with the 30-day photo cache, and is not synced.
+- **Her own choice always wins:** a `stop.ticket` set by her or by the search is never overwritten by a guess. The By city rows and the
+  Budget view use the same `budgetStops()`, so they agree.
+- **A guessed park shows "Free" without the word "Park"** (a city gate is free but is not a park). Museum, church and monument guesses show their word and price.
+- **Limits, on purpose:** English descriptions only (it.wikipedia has no short descriptions); the name match for the article is not loosened
+  (a wrong article would give a wrong type and a wrong photo). A stop with no match, or no description, stays without a price; she can type her own in Budget.
+- Old photo-cache entries without a description are looked up once more (the same two requests as any lookup).
+- Test: `knowledge/maps-places-integration/examples/08-ticket-from-desc.mjs` with the recorded `fixtures/verona-shortdesc.json`.
+
+## 2026-12-10: Trip page map on the left (laptop) or a foldable strip (phone); photo cards on My trips
+
+- **Why:** the owner chose these layouts on the design canvas ("Map 2", "Map 3", "Home 1", "Home 3"). She did not like a map over the itinerary.
+- **Laptop (above 820 px):** the map is the left column, `clamp(420px, 40%, 560px)`, `position: sticky; top: 0`, as tall as the window below the header
+  (`--mapTop`, set by `app.js` from the header's position). **Sticky, not a separate scroller:** the page scrolls as usual, so the keyboard,
+  find-in-page, scroll restore and the photo observers keep working. By city and By day, an IntersectionObserver on each city (or day) block moves the
+  map to that block's pins once its top crosses a line 30% down the window. It uses only the pins already drawn: no new Google request. **Whole trip** refits all pins.
+- **Phone (820 px and below):** a 180 px strip between the header and the view switch (`.mapWrap` in the page grid, so it cannot overlap the list).
+  **Hide map** folds it; **Show map** brings it back. The choice is per device, saved by `Store.saveMapFolded` (`italy-itinerary-map-folded`), not per trip.
+  The strip does not follow the list. Expand map (full screen) is unchanged. Budget: no map and no Show map.
+- **My trips:** each card has a cover photo, a flag pill and a countdown pill. The cover stop is chosen from saved data only (Wikidata id with the best
+  saved Ideas fame; else a stop with a saved photo in the biggest city; else the first stop) and only that one stop is looked up, when its card nears the
+  screen. Credit stays in the card as a small line, and "Photos from Wikimedia Commons" shows under the list.
+- **Flags:** vendored `flag-icons` 7.8.0 (MIT, 4x3 SVGs) in `vendor/flag-icons/`, with its LICENSE. The page loads only the file it needs, from our own host
+  (no outside request). The path is built only from a code that matches `/^[a-z]{2}$/`; the country is `stop.country` (ISO-2, cleaned in `store.js`), the most
+  common one in the trip. Country names come from `Intl.DisplayNames` in the app language. A trip with no country shows no flag pill.
+- Test: `knowledge/qa-engineer/examples/22-layout-map-home.mjs`. `20-trip-layout.mjs` was updated (180 px strip, map on the left).

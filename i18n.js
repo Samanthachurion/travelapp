@@ -430,6 +430,9 @@ const STRINGS = {
     dayPosition: ({ i, n }) => `Day ${i} of ${n}`,
     // The trip page layout: map strip, day buttons, compact rows
     yourTripTitle: "Your trip", addStopTitle: "Add a stop",
+    mapHide: "Hide map", mapShow: "Show map", mapWhole: "Whole trip", mapShowing: ({ city }) => `Showing ${city}`, mapShowingAll: "Showing the whole trip",
+    tripIn: ({ n }) => (n === 1 ? "In 1 day" : `In ${n} days`), tripToday: "Today", tripOngoing: "On now", tripPastBadge: "Past trip",
+    tripMoreCountries: ({ n }) => `+${n}`, tripCountriesN: ({ n }) => `${n} countries`, tripCountriesSr: ({ names, k }) => (k ? `${names} and ${k} more` : names),
     mapLabel: "Trip map", mapExpand: "Expand map", mapClose: "Close map", mapExpandedLabel: "Trip map, full screen",
     addPlace: "Add a place", dayStripLabel: "Days",
     dayHeadingFull: ({ i, date, city }) => `Day ${i} · ${date} · ${city}`,
@@ -1060,6 +1063,9 @@ const STRINGS = {
     dayPosition: ({ i, n }) => `Día ${i} de ${n}`,
     // Diseño de la página del viaje: mapa en franja, botones de día, filas compactas
     yourTripTitle: "Tu viaje", addStopTitle: "Añadir una parada",
+    mapHide: "Ocultar mapa", mapShow: "Mostrar mapa", mapWhole: "Todo el viaje", mapShowing: ({ city }) => `Mostrando ${city}`, mapShowingAll: "Mostrando todo el viaje",
+    tripIn: ({ n }) => (n === 1 ? "En 1 día" : `En ${n} días`), tripToday: "Hoy", tripOngoing: "En curso", tripPastBadge: "Viaje pasado",
+    tripMoreCountries: ({ n }) => `+${n}`, tripCountriesN: ({ n }) => `${n} países`, tripCountriesSr: ({ names, k }) => (k ? `${names} y ${k} más` : names),
     mapLabel: "Mapa del viaje", mapExpand: "Ampliar mapa", mapClose: "Cerrar mapa", mapExpandedLabel: "Mapa del viaje, pantalla completa",
     addPlace: "Añadir un lugar", dayStripLabel: "Días",
     dayHeadingFull: ({ i, date, city }) => `Día ${i} · ${date} · ${city}`,

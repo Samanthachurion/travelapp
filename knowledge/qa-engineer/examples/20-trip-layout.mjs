@@ -1,6 +1,6 @@
-// The trip page layout (docs/design/layout): header line, 132 px map strip with Expand map, the By city | By day | Budget switch,
+// The trip page layout (docs/design/layout): header line, 180 px map strip with Expand map, the By city | By day | Budget switch,
 // the Days nav of day buttons, one card of compact rows (time column, 52 px thumbnail, small line), photos from a stubbed Photos,
-// By city rows, laptop split, Spanish words, light and dark, no sideways scroll at 320 px or with 200% text.
+// By city rows, laptop split (map left), Spanish words, light and dark, no sideways scroll at 320 px or with 200% text.
 // Google and Photos are stubs: nothing leaves the machine. serve({ openDetails: false }) keeps the rows' detail panels really collapsed.
 import { serve, playwright, ok, done } from "../../_tools/app.mjs";
 
@@ -83,7 +83,7 @@ for (const dark of [false, true]) for (const width of [320, 390]) {
   ok((await txt(page, "#summary")) === "Mar 3 to Mar 4 · 2 days · 7 places", `1a ${tag}: header line: ` + await txt(page, "#summary"));
   ok(await page.isVisible(".tripBack") && await page.isVisible("#editTripBtn") && (await page.getAttribute(".tripBack", "aria-label")) === "Back to My trips", `1b ${tag}: back, name, Edit`);
   const m = await box(page, "#mapWrap");
-  ok(Math.abs(m.height - 132) <= 1 && m.width >= width - 1, `1c ${tag}: the map is a ${Math.round(m.height)} px strip`);
+  ok(Math.abs(m.height - 180) <= 1 && m.width >= width - 1, `1c ${tag}: the map is a ${Math.round(m.height)} px strip (was 132)`);
   const eb = await box(page, "#mapExpand");
   ok(eb.height >= 44 && eb.x + eb.width <= m.x + m.width && eb.y + eb.height <= m.y + m.height + 1 && eb.x > m.x + m.width / 2, `1d ${tag}: Expand map is 44 px tall, bottom right of the strip`);
   ok((await page.getAttribute("#mapWrap", "aria-label")) === "Trip map", `1e ${tag}: the strip has an accessible name`);
@@ -156,7 +156,7 @@ for (const dark of [false, true]) for (const width of [320, 390]) {
   ok((await page.getAttribute("#mapWrap", "role")) === "dialog" && await page.evaluate(() => document.querySelector(".panel").inert && document.querySelector(".tripHead").inert), "3c it is a dialog and the page behind is inert");
   ok(await page.evaluate(() => __map.o.gestureHandling === "greedy"), "3d full screen, the map takes gestures");
   await page.keyboard.press("Escape");
-  ok(!(await page.isVisible("#mapClose")) && (Math.abs((await box(page, "#mapWrap")).height - 132) <= 1) && (await page.evaluate(() => document.activeElement.id)) === "mapExpand", "3e Esc closes it and focus goes back to Expand map");
+  ok(!(await page.isVisible("#mapClose")) && (Math.abs((await box(page, "#mapWrap")).height - 180) <= 1) && (await page.evaluate(() => document.activeElement.id)) === "mapExpand", "3e Esc closes it and focus goes back to Expand map");
   await page.click("#mapExpand"); await page.click("#mapClose");
   ok(!(await page.evaluate(() => document.body.classList.contains("mapOpen"))), "3f Close map works with a tap");
   await ctx.close();
@@ -198,7 +198,10 @@ for (const dark of [false, true]) for (const width of [320, 390]) {
   ok((await g.locator(".rowTime").count()) === 0 && (await g.locator(".rowThumb").count()) === 2, "5b a city without fixed times has rows with thumbnails and no time column");
   ok((await page.locator('#groups .stop[data-id="m3"] .rowTime').textContent()).startsWith("15:15"), "5c a fixed time brings the time column back");
   await page.check('input[name="planView"][value="budget"]');
-  ok(await page.isVisible("#budgetArea") && await page.isVisible("#map"), "5d Budget opens and the map stays");
+  ok(await page.isVisible("#budgetArea") && !(await page.isVisible("#mapWrap")), "5d Budget opens with no map (owner, 2026-12-09)");
+  await page.check('input[name="planView"][value="city"]');
+  ok(await page.isVisible("#mapWrap"), "5d2 the map comes back in By city");
+  await page.check('input[name="planView"][value="budget"]');
   ok(await page.evaluate(() => ["city", "day", "budget"].every((v) => document.querySelector(`input[name=planView][value=${v}]`))), "5e the switch has By city | By day | Budget");
   await ctx.close();
 }
@@ -208,9 +211,9 @@ for (const dark of [false, true]) {
   const { ctx, page } = await open({ width: 1280, height: 800, dark });
   await planDays(page);
   const p = await box(page, ".panel"), m = await box(page, "#mapWrap"), head = await box(page, ".tripHead");
-  ok(p.width / (p.width + m.width) > 0.6 && p.width / (p.width + m.width) < 0.72 && m.x > p.x + p.width - 5, `6a ${dark ? "dark" : "light"}: list about two thirds, map on the right third (${Math.round(p.width)} / ${Math.round(m.width)})`);
+  ok(m.x < p.x && m.x + m.width <= p.x + 1 && m.width >= 420 && m.width <= 560, `6a ${dark ? "dark" : "light"}: map fixed on the left, 420 to 560 px, list on the right (${Math.round(m.width)} / ${Math.round(p.width)})`);
   const pos = await page.evaluate(() => getComputedStyle(document.querySelector("#mapWrap")).position + " " + getComputedStyle(document.querySelector("#mapWrap")).borderTopLeftRadius);
-  ok(pos === "sticky 16px", "6b the map is sticky with rounded 16: " + pos);
+  ok(pos === "sticky 0px", "6b the map is sticky, square edges: " + pos);
   const row = await page.evaluate(() => ["#viewSwitch", "#addPlaceBtn", ".tripBar h1"].map((s) => { const r = document.querySelector(s).getBoundingClientRect(); return [r.top, r.bottom]; }));
   ok(row.every((r) => r[0] < head.y + head.height && r[1] > head.y) && (await txt(page, "#addPlaceBtn")) === "Add a place", "6c the header holds the view switch and 'Add a place' on one row");
   ok(await page.isVisible("#mapExpand"), "6d Expand map is there too");

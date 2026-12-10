@@ -69,6 +69,7 @@
     </div>
     <ul id="tripList" class="tripList"></ul>
     <div id="tripSections" class="tripSections" hidden></div>
+    <p id="tripsPhotosNote" class="photosNote" data-i18n="photosFrom" hidden>Photos from Wikimedia Commons</p>
     <section id="tripsEmpty" class="tripState" hidden>
       <h2 data-i18n="tripsEmptyTitle">No trips yet</h2>
       <p data-i18n="tripsEmpty">Make a trip for each plan: your own getaway, a client visit, a team retreat.</p>
@@ -111,9 +112,13 @@
       </div>
     </div>
 
+    <button type="button" id="mapShow" class="mapShow" aria-controls="mapWrap" aria-expanded="false"><span class="ico ico-pin" aria-hidden="true"></span><span data-i18n="mapShow">Show map</span></button>
     <section id="mapWrap" class="mapWrap" aria-label="Trip map" data-i18n="mapLabel" data-i18n-attr="aria-label">
       <div id="map"></div>
       <div id="mapNote" class="mapNote">Add a Google Maps key (below the list) to see your stops on the map.</div>
+      <p id="mapCity" class="mapCity" hidden></p>
+      <button type="button" id="mapHide" class="mapBtn mapHide" aria-controls="mapWrap" aria-expanded="true"><span class="ico ico-up" aria-hidden="true"></span><span data-i18n="mapHide">Hide map</span></button>
+      <button type="button" id="mapWhole" class="mapBtn mapWhole"><span class="ico ico-expand" aria-hidden="true"></span><span data-i18n="mapWhole">Whole trip</span></button>
       <button type="button" id="mapExpand" class="mapBtn mapExpand" hidden><span class="ico ico-expand" aria-hidden="true"></span><span data-i18n="mapExpand">Expand map</span></button>
       <button type="button" id="mapClose" class="mapBtn mapClose" hidden><span class="ico ico-prev" aria-hidden="true"></span><span data-i18n="mapClose">Close map</span></button>
     </section>

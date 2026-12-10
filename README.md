@@ -12,8 +12,11 @@ A simple trip planner for anywhere in the world, using Google Maps.
 
 ## My trips
 
-The site opens on **My trips**: one card per trip, most recently changed first. Each card shows the trip's cities
-in the same colors as the map, how many stops and cities it has, and which cities come first.
+The site opens on **My trips**: one big card per trip, most recently changed first (soonest first for trips with dates). Each card
+has a cover photo (from Wikimedia Commons, with its credit under the card; a tinted panel with the city name when there is none), a
+**flag pill** with the country (up to three flags; the text is the country name, or "4 countries" for several, with "+n" after the flags when there are more than three; none when the trip has no country) and a
+**countdown pill** ("In 84 days", "Today", "On now", or "Past trip"). Below the photo: the name, the dates and days, the number of
+stops and cities, and the cities. On a phone the cards are stacked; on a laptop they are a 3-column grid with **New trip** at the top right.
 
 - **New trip** (or **Create your first trip** the first time) asks only for a name, then opens the planner for it.
 - Tap a card to open that trip. **My trips** at the top-left (or the browser's Back button) returns to the list.
@@ -28,11 +31,15 @@ in the same colors as the map, how many stops and cities it has, and which citie
 ## The trip page layout
 
 - **Phone:** the trip's name, its dates ("Mar 3 to Mar 16 · 14 days · 59 places") and **Edit trip** at the top; a short map
-  strip (about 132 px) with numbered pins and a dashed route; then **By city | By day | Budget**. The strip doesn't catch your
-  finger, so the page scrolls normally. **Expand map** opens the map full screen; **Close map** or **Esc** returns.
-- **Laptop (wider than 820 px):** the list takes about two thirds of the width and the map sits on the right third, sticky,
-  with the same **Expand map** button. The header holds the view switch and **Add a place** on one row (on a phone, **Add a
-  place** is the green + in the header, beside **Edit trip**; it jumps to the form below the list).
+  strip (180 px) with numbered pins and a dashed route; then **By city | By day | Budget**. The strip sits between the header and
+  the list and never covers the list. **Hide map** folds it away and **Show map** brings it back; the choice is remembered on this
+  device. The round button at its bottom right (**Expand map**) opens the map full screen; **Close map** or **Esc** returns.
+  Budget has no map.
+- **Laptop (wider than 820 px):** the map is fixed on the left (40% of the width, 420 to 560 px) and stays in view while the page
+  scrolls; the list is on the right. A small label says **Showing {city}**; as you scroll By city (or By day) the map zooms to the
+  city (or day) at the top of the list. **Whole trip** fits every pin; tapping a stop row makes its pin bigger. **Expand map** is
+  still there. The header holds the view switch and **Add a place** on one row (on a phone, **Add a place** is the green + in the
+  header, beside **Edit trip**; it jumps to the form below the list).
 - **Rows:** each stop is a compact row inside one white card: a time column (By day), a 52 px photo, the name, and a small
   line with the type, the visit time and the ticket price from the Budget ("Free" when free; estimates show plain, and screen readers hear "about"). A stop
   with a fixed time says **Fixed time** in green; the hotel is the first row ("Start"). Tap a row to open its address, note,
@@ -40,7 +47,7 @@ in the same colors as the map, how many stops and cities it has, and which citie
   By city uses the same rows, with a time column only where a stop has a fixed time.
 - **Times are a guide:** the day starts at 9:30 and adds each visit and walk (the planner's own numbers); a fixed time always
   wins. The walk from the stop before is under the time ("4 min"); rides over 3 km and far walks keep their own line.
-- **Photos** come from Wikipedia and Wikimedia Commons (free licences only), looked up only for rows near the screen. A place
+- **Photos** come from Wikipedia and Wikimedia Commons (free licences only), looked up only for rows near the screen (and, on My trips, for one cover stop per trip). A place
   without a free photo shows a pin. Each photo's author and licence are linked in the row's detail, and each card says
   "Photos from Wikimedia Commons". Wikipedia and Wikimedia Commons are sent only the place's name, its city and its
   coordinates, rounded to about 110 m: never your notes, trip name or account. Found photos are remembered in this browser for up to 90 days.

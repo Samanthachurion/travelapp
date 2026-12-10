@@ -161,7 +161,7 @@ function summaryText(groups) {
   return parts.join(" · ");
 }
 
-function render() { renderView(); syncIdeasNote(); }
+function render() { renderView(); syncIdeasNote(); queueTop(); }
 function renderView() {
   if (!trip) return;
   const groups = organize();
@@ -171,13 +171,15 @@ function renderView() {
   $("groups").hidden = byDay || byBudget;
   $("dayArea").hidden = !byDay;
   $("budgetArea").hidden = !byBudget;
+  $("mapWrap").hidden = byBudget;                                   // no map in Budget (owner, 2026-12-09)
+  document.querySelector(".layout")?.classList.toggle("noMap", byBudget);
   if (byDay) { $("groups").innerHTML = ""; $("budgetBody").innerHTML = ""; return renderDays(groups); }     // the other views are emptied so ids stay unique
   $("hotelHolder").append($("hotelBox"));
   $("dayBody").innerHTML = "";
-  if (byBudget) { $("groups").innerHTML = ""; renderBudget(); drawMap(groups); return; }    // the map stays as it is
+  if (byBudget) { $("groups").innerHTML = ""; renderBudget(); return; }    // the map is hidden here; it is drawn again on leaving Budget
   $("budgetBody").innerHTML = "";
   renderCity(groups);
-  drawMap(groups);
+  drawMap(groups, { restart: true });       // pins numbered from 1 in each city, as in the list
 }
 
 // By city: today's list. With two or more rows she can move, each row's first city header has up and down arrows (ux.md E3).
@@ -201,7 +203,7 @@ function renderCity(groups) {
       const tag = o.on && row && (row.start || row.end) && first
         ? `<span class="cityTag">${esc(t(row.start && row.end ? "cityTagBoth" : row.start ? "cityTagStart" : "cityTagEnd"))}</span>` : "";
       return `
-      <div class="group">
+      <div class="group" data-follow="${esc(g.city)}" data-ids="${esc(g.stops.map((x) => x.id).join(" "))}">
         <div class="groupHead${o.on ? " ordered" : ""}">
           <div class="cityHead"><div class="cityName" data-city="${esc(g.city)}" tabindex="-1"><span class="dot" style="background:${g.color}"></span>${esc(g.city)}</div>${tag}</div>
           ${o.on && first && !row.start && !row.end ? orderBtnsHtml(o, row) : ""}
@@ -211,7 +213,7 @@ function renderCity(groups) {
         <div class="stopsCard">
           <ol class="stops">
             ${g.stops.map((s, i) => {
-              n++;
+              n = i + 1;                          // each city starts at 1, like its map pins
               const hop = i > 0 ? `<li class="hop">↓ ${fmtKm(km(g.stops[i - 1], s))}</li>` : "";
               return hop + rowHtml(s, { num: n, showTime: timed, alerts: alertsHtml(dupCardHtml(s)) });
             }).join("")}
@@ -223,6 +225,7 @@ function renderCity(groups) {
     }).join("");
     watchPhotos();
     watchIdeas();
+    watchMapFollow();
   }
 }
 
@@ -382,6 +385,7 @@ let lastDraw = null;    // the last drawMap call, so the map can be redrawn when
 function drawMap(groups, { restart = false, hotels = [] } = {}) {
   lastDraw = { groups, restart, hotels };
   if (!map) return;
+  showCity("");
   overlays.forEach((o) => o.setMap(null));   // switching trips starts from a clean map
   overlays = [];
   markerById = {};
@@ -420,9 +424,15 @@ function drawMap(groups, { restart = false, hotels = [] } = {}) {
     overlays.push(new google.maps.Marker({ map, position: pos, title: t("hotelMarker", { name: h.name }),
       icon: { path: HOUSE_PATH, scale: 1.3, fillColor: "#1f2328", fillOpacity: 1, strokeColor: "#fff", strokeWeight: 1.5 } }));
   });
-  if (!count) return;
-  if (count === 1) { map.setCenter(bounds.getCenter()); map.setZoom(15); }
-  else map.fitBounds(bounds, 50);
+  allView = count ? { bounds, count } : null;
+  followKey = "";
+  fitAll();
+}
+let allView = null;     // the box round every pin of the last drawMap, for Whole trip
+function fitAll() {
+  if (!map || !allView) return;
+  if (allView.count === 1) { map.setCenter(allView.bounds.getCenter()); map.setZoom(15); }
+  else map.fitBounds(allView.bounds, 50);
 }
 const HOUSE_PATH = "M0-10L-10-1H-7V9H-2V3H2V9H7V-1H10Z";
 
@@ -440,6 +450,7 @@ window.initMap = function () {
   info = new google.maps.InfoWindow();
   $("mapNote").hidden = true;
   $("mapExpand").hidden = mapFull;
+  $("mapWhole").hidden = false;
   applyMapMode();
   render();   // does nothing until a trip is open
   refreshStale();
@@ -473,6 +484,7 @@ function redrawMap() {
   if (!map) return;
   window.google?.maps?.event?.trigger?.(map, "resize");
   if (lastDraw) drawMap(lastDraw.groups, { restart: lastDraw.restart, hotels: lastDraw.hotels });
+  followNow();
 }
 
 function setMapFull(on) {
@@ -496,6 +508,75 @@ $("mapExpand").addEventListener("click", () => setMapFull(true));
 $("mapClose").addEventListener("click", () => setMapFull(false));
 document.addEventListener("keydown", (e) => { if (e.key === "Escape" && mapFull) { e.preventDefault(); setMapFull(false); } });
 phoneMq.addEventListener?.("change", () => { applyMapMode(); requestAnimationFrame(redrawMap); });
+
+// ---- Phone: fold the strip away (remembered on this device) ----
+const layoutEl = document.querySelector(".layout");
+function setMapFolded(on, { save = true, focus = false } = {}) {
+  layoutEl.classList.toggle("mapFolded", on);
+  $("mapHide").setAttribute("aria-expanded", String(!on));
+  $("mapShow").setAttribute("aria-expanded", String(!on));
+  if (save) Store.saveMapFolded(on);
+  if (!on) requestAnimationFrame(redrawMap);       // the box had no size while it was folded
+  if (focus) (on ? $("mapShow") : $("mapHide")).focus();
+}
+$("mapHide").addEventListener("click", () => setMapFolded(true, { focus: true }));
+$("mapShow").addEventListener("click", () => setMapFolded(false, { focus: true }));
+setMapFolded(Store.loadMapFolded(), { save: false });
+$("mapWhole").hidden = true;      // shown once the map exists
+$("mapWhole").addEventListener("click", () => { fitAll(); followKey = "*"; showCity(t("mapShowingAll")); });
+
+// ---- Laptop: the map follows the city (or day) whose heading is at the top of the list ----
+// Uses only the pins already drawn. The label says which one; Whole trip fits every pin again.
+let followIO = null, followKey = "";
+const showCity = (text) => { const el = $("mapCity"); el.textContent = text; el.hidden = !text; };
+function followEls() { return [...document.querySelectorAll("#groups [data-follow], #dayBody [data-follow]")].filter((el) => el.offsetParent !== null); }
+function watchMapFollow() {
+  followIO?.disconnect(); followIO = null; followKey = "";
+  showCity("");
+  if (!("IntersectionObserver" in window) || !followEls().length) return;
+  followIO = new IntersectionObserver(followNow, { rootMargin: "-30% 0px -70% 0px" });     // a line 30% down the window
+  document.querySelectorAll("#groups [data-follow], #dayBody [data-follow]").forEach((el) => followIO.observe(el));
+}
+function followNow() {
+  if (!map || phoneMq.matches || mapFull || $("mapWrap").hidden) return;
+  const els = followEls();
+  if (!els.length) return;
+  const line = window.innerHeight * 0.3;
+  let cur = els[0];
+  for (const el of els) if (el.getBoundingClientRect().top <= line) cur = el;
+  const key = cur.dataset.follow + "|" + cur.dataset.ids;
+  if (key === followKey) return;
+  followKey = key;
+  const at = (cur.dataset.ids || "").split(" ").map((id) => markerById[id]?.getPosition?.()).filter(Boolean);
+  showCity(t("mapShowing", { city: cur.dataset.follow }));
+  if (!at.length) return;
+  if (at.length === 1) { map.setCenter(at[0]); map.setZoom(15); return; }
+  const b = new google.maps.LatLngBounds();
+  at.forEach((p) => b.extend(p));
+  map.fitBounds(b, 50);
+}
+// --mapTop: the part of the header still on screen, so the sticky map always ends at the bottom of the window (style.css)
+let topQueued = false;
+function syncMapTop() {
+  topQueued = false;
+  const head = document.querySelector(".tripHead");
+  if (!head || phoneMq.matches || $("plannerView").hidden) return;
+  const px = Math.max(0, Math.round(head.getBoundingClientRect().bottom)) + "px";
+  if (layoutEl.style.getPropertyValue("--mapTop") !== px) layoutEl.style.setProperty("--mapTop", px);
+}
+const queueTop = () => { if (!topQueued) { topQueued = true; requestAnimationFrame(syncMapTop); } };
+window.addEventListener("scroll", queueTop, { passive: true });
+window.addEventListener("resize", queueTop);
+
+// The pin of the row she tapped grows a little, so it is easy to find on a full-height map
+let litMarker = null;
+function lightMarker(m) {
+  const set = (mk, scale, weight) => { const ic = mk?.getIcon?.(); if (ic && mk.setIcon) mk.setIcon({ ...ic, scale, strokeWeight: weight }); };
+  set(litMarker, 13, 2);
+  litMarker = m || null;
+  set(litMarker, 17, 3);
+  litMarker?.setZIndex?.((google.maps.Marker.MAX_ZINDEX || 1e6) + 1);
+}
 $("addPlaceBtn").addEventListener("click", () => { $("add").scrollIntoView({ block: "center" }); $("name").focus({ preventScroll: true }); });
 
 // The Google Maps script loads once, the first time a trip is opened (never on the trips list).
@@ -722,6 +803,7 @@ function stopClick(e) {
     if (open) openRows.add(li.dataset.id); else openRows.delete(li.dataset.id);
     const s = stops.find((x) => x.id === li.dataset.id), m = markerById[li.dataset.id];
     if (s && m && map) {
+      lightMarker(m);
       map.panTo(m.getPosition());
       if (!phoneMq.matches || mapFull) { map.setZoom(Math.max(map.getZoom(), 15)); openInfo(s, m); }   // a 132 px strip has no room for a pop-up
     }
@@ -911,16 +993,65 @@ document.addEventListener("click", (e) => {
 });
 
 // ---- the list ----
+// The flag file is built only from a two-letter code (stop.country is cleaned in store.js, and checked again here)
+const FLAG_CODE = /^[a-z]{2}$/;
+const flagSrc = (cc) => { const c = String(cc ?? "").toLowerCase(); return FLAG_CODE.test(c) ? `vendor/flag-icons/4x3/${c}.svg` : null; };
+// Countries of a trip, most stops first
+function tripCountries(tr) {
+  const n = new Map();
+  for (const s of tr.stops) if (typeof s.country === "string" && /^[A-Z]{2}$/.test(s.country)) n.set(s.country, (n.get(s.country) || 0) + 1);
+  return [...n].sort((a, b) => b[1] - a[1]).map(([c]) => c);
+}
+function flagPillHtml(tr) {
+  const list = tripCountries(tr).filter((c) => flagSrc(c));
+  if (!list.length) return "";
+  const imgs = list.slice(0, 3).map((c) => `<img class="flagImg" src="${esc(flagSrc(c))}" width="30" height="20" alt="">`).join("");
+  // one country: its name; two or more: "4 countries". Flags are drawn for the first 3; "+n" counts the ones not drawn.
+  const one = list.length === 1, rest = list.length - 3, names = list.map(regionName);
+  const text = one ? names[0] : t("tripCountriesN", { n: list.length });
+  const sr = one ? "" : `<span class="sr">${esc(t("tripCountriesSr", { names: names.slice(0, 5).join(", "), k: Math.max(0, names.length - 5) }))}</span>`;
+  return `<span class="tripPill flagPill">${imgs}${rest > 0 ? `<span class="flagMore" aria-hidden="true">${esc(t("tripMoreCountries", { n: rest }))}</span>` : ""}<span class="flagName"${one ? "" : ' aria-hidden="true"'}>${esc(text)}</span>${sr}</span>`;
+}
+const dayDiff = (a, b) => Math.round((isoMs(b) - isoMs(a)) / 86400000);
+function whenPillHtml(tr) {
+  if (!tr.startDate || !tr.endDate) return "";
+  const today = localToday();
+  if (tr.endDate < today) return `<span class="tripPill whenPill past">${esc(t("tripPastBadge"))}</span>`;
+  const text = tr.startDate > today ? t("tripIn", { n: dayDiff(today, tr.startDate) }) : tr.startDate === today ? t("tripToday") : t("tripOngoing");
+  return `<span class="tripPill whenPill">${esc(text)}</span>`;
+}
+// The stop whose photo is the cover: a stop with a Wikidata id and the best Ideas fame already saved; else a stop with a saved photo in the
+// city with the most stops; else the first stop. Only this one stop is ever looked up.
+function coverStop(tr, groups) {
+  const fame = new Map();
+  try {
+    if (typeof Ideas !== "undefined") for (const g of groups) for (const it of Ideas.cached(ideaPlace(g), { lang: LANG })?.items || []) if (Number.isFinite(it.fame)) fame.set(it.qid, it.fame);
+  } catch { /* no saved ideas */ }
+  const best = tr.stops.filter((s) => s.wikidata && fame.has(s.wikidata)).sort((a, b) => fame.get(b.wikidata) - fame.get(a.wikidata))[0];
+  if (best) return best;
+  const big = [...groups].sort((a, b) => b.stops.length - a.stops.length)[0];
+  return big?.stops.find((s) => photoUrl(photoOf(s))) || tr.stops[0] || null;
+}
+const tripCovers = new Map();      // trip id -> its cover stop, for the lazy lookup
+function photoBoxHtml(tr, groups, cover, label = "") {
+  const p = cover ? photoOf(cover) : null, url = photoUrl(p);
+  const city = cover?.city || groups[0]?.city || Array.from(String(label))[0]?.toUpperCase() || "";    // no stops: the first letter of the name
+  const inner = url ? `<img class="tripImg" src="${esc(url)}" alt="" loading="lazy" decoding="async">`
+    : `<span class="tripNoPhoto">${esc(city)}</span>`;
+  const col = groups[0]?.color || "var(--line)";
+  return `<div class="tripPhoto${url ? " has" : ""}" style="--c:${esc(col)}" data-cover="${esc(tr.id)}" data-city-name="${esc(city)}">${inner}</div>`;
+}
 function cardHtml(tr, past = false) {
   const groups = organize(tr.stops, tr);
   const names = groups.map((g) => g.city);
   const shown = names.slice(0, 3).join(", ");
   const label = tripLabel(tr);
-  const cover = groups.slice(0, 8).map((g) => `<span style="--c:${g.color}"></span>`).join("");
+  const cover = coverStop(tr, groups), p = cover ? photoOf(cover) : null;
+  if (cover) tripCovers.set(tr.id, cover);
   const n = Planner.tripDates(tr).length;
   const dates = tr.startDate && tr.endDate ? rangeText(tr.startDate, tr.endDate) + (n ? " · " + t("tripDaysCount", { n }) : "") : "";
   return `<li class="tripCard${past ? " past" : ""}">
-    <span class="tripCover" aria-hidden="true">${cover}</span>
+    <div class="tripMedia">${photoBoxHtml(tr, groups, cover, label)}<div class="tripPills">${flagPillHtml(tr)}${whenPillHtml(tr)}</div></div>
     <div class="tripBody">
       <div class="tripCardHead">
         <h2><a class="tripLink" href="?trip=${esc(encodeURIComponent(tr.id))}">${esc(label)}</a></h2>
@@ -929,9 +1060,46 @@ function cardHtml(tr, past = false) {
       ${dates ? `<p class="tripDates">${esc(dates)}</p>` : ""}
       <p class="tripCounts">${esc(tr.stops.length ? t("tripCounts", { stops: tr.stops.length, cities: names.length }) : t("tripNoStops"))}</p>
       ${names.length ? `<p class="tripCities">${esc(names.length > 3 ? t("tripCitiesMore", { names: shown, n: names.length - 3 }) : shown)}</p>` : ""}
+      <p class="tripCredit photoCredit" data-credit-trip="${esc(tr.id)}"${photoUrl(p) ? "" : " hidden"}>${photoUrl(p) ? creditLinkHtml(p) : ""}</p>
     </div>
   </li>`;
 }
+
+// A cover with no saved photo is looked up once, when its card is near the screen (the same lookup a stop row makes)
+let coverIO = null;
+function watchCovers() {
+  coverIO?.disconnect();
+  const boxes = [...$("tripsView").querySelectorAll(".tripPhoto[data-cover]:not(.has)")];
+  if (typeof Photos === "undefined" || !("IntersectionObserver" in window)) return;
+  coverIO = new IntersectionObserver((entries) => entries.forEach((en) => {
+    if (!en.isIntersecting) return;
+    coverIO.unobserve(en.target);
+    lookupCover(en.target);
+  }), { rootMargin: "200px 0px" });
+  boxes.forEach((b) => { const c = tripCovers.get(b.dataset.cover); if (c && photoOf(c) === undefined) coverIO.observe(b); });
+}
+function lookupCover(box) {
+  const id = box.dataset.cover, c = tripCovers.get(id);
+  if (!c) return;
+  Promise.resolve().then(() => Photos.lookup(c, { signal: photoAbort.signal })).then((p) => {
+    const url = photoUrl(p);
+    if (!url || !box.isConnected) return;
+    const img = document.createElement("img");
+    img.className = "tripImg"; img.alt = ""; img.loading = "lazy"; img.decoding = "async"; img.setAttribute("src", url);
+    box.classList.add("has"); box.replaceChildren(img);
+    const cr = box.closest(".tripCard")?.querySelector(".tripCredit");
+    if (cr) { cr.innerHTML = creditLinkHtml(p); cr.hidden = false; }
+    syncTripsNote();
+  }).catch(() => {});
+}
+const syncTripsNote = () => { $("tripsPhotosNote").hidden = !$("tripsView").querySelector(".tripPhoto.has"); };
+// A flag or photo that fails to load goes away; the text beside it stays
+document.addEventListener("error", (e) => {
+  const img = e.target;
+  if (!(img instanceof HTMLImageElement)) return;
+  if (img.classList.contains("flagImg")) img.remove();
+  else if (img.classList.contains("tripImg")) { const b = img.closest(".tripPhoto"); b?.classList.remove("has"); img.replaceWith(Object.assign(document.createElement("span"), { className: "tripNoPhoto", textContent: b?.dataset.cityName || "" })); syncTripsNote(); }
+}, true);
 
 // Upcoming (soonest first), No dates (most recently changed first), Past (most recent first)
 function groupTrips(list) {
@@ -954,6 +1122,8 @@ function renderList() {
   $("tripList").hidden = !trips.length || sections;
   $("newTripBtn").hidden = !trips.length;
   $("tripsEmpty").hidden = !!trips.length;
+  syncTripsNote();
+  watchCovers();
   return trips;
 }
 
@@ -1957,11 +2127,22 @@ const photoUrl = (p) => (p && (httpsHost(p.url, "thumb.wikimedia.org") || httpsH
 
 // Ticket prices come from the Budget engine (estimates, or her own price). Free only when the place type is known to be free.
 let ticketNow = new Map();       // stop id -> { text, say } | "free"
+// A stop that was not picked from the search has no stop.ticket. Its type is then read from the Wikipedia short description the
+// photo lookup already cached (Budget.ticketFromDesc). Never saved: the description can change, and a saved guess could not be
+// told from her own choice. What she chose or the search set (stop.ticket) always wins.
+const ownType = (s) => (Object.hasOwn(TICKET_TYPES, s.ticket) ? s.ticket : null);
+function guessType(s) {
+  try { return ownType(s) || (typeof Photos !== "undefined" && typeof Budget !== "undefined" ? Budget.ticketFromDesc(Photos.cachedInfo(s)?.desc) : null); } catch { return null; }
+}
+// The stops as Budget.compute should see them: copies with the guessed type, the saved ones untouched. Budget view and rows both use it.
+const budgetStops = () => stops.map((s) => { const g = ownType(s) ? null : guessType(s); return g ? { ...s, ticket: g } : s; });
+// Wanting the description: no type yet, so the photo lookup (a cache hit, or the same request as for the photo) is worth running
+const wantsDesc = (s) => !ownType(s) && !guessType(s);
 function readTickets() {
   ticketNow = new Map();
   try {
     if (typeof Budget === "undefined" || !trip) return;
-    const B = Budget.compute(trip, stops);
+    const B = Budget.compute(trip, budgetStops());
     for (const l of B.lines) {
       if (l.kind !== "stop" || !l.unit) continue;
       if (!(l.unit.amount > 0)) { ticketNow.set(l.stopId, "free"); continue; }
@@ -1969,13 +2150,14 @@ function readTickets() {
       const shown = money(v, l.unit.currency, { cents });
       ticketNow.set(l.stopId, l.tag === "yours" ? { text: shown, say: shown } : { text: shown, say: t("priceAbout", { amount: shown }) });
     }
-    for (const c of B.cities) for (const id of c.free) { const s = stopById(id); if (s && TICKET_TYPES[s.ticket] && !ticketNow.has(id)) ticketNow.set(id, "free"); }
+    for (const c of B.cities) for (const id of c.free) { const s = stopById(id); if (s && guessType(s) && !ticketNow.has(id)) ticketNow.set(id, "free"); }
   } catch { ticketNow = new Map(); }       // a price that can't be worked out is left out, never an error
 }
 
 function rowSubHtml(s, fixed) {
-  const bits = [];
-  if (TICKET_TYPES[s.ticket]) bits.push(esc(t(TICKET_TYPES[s.ticket])));
+  const bits = [], ty = guessType(s);
+  // A guess from a description shows "Free" for a gate or a square, but no "Park" word: it would name a gate a park
+  if (ty && (ownType(s) || ty !== "park")) bits.push(esc(t(TICKET_TYPES[ty])));
   bits.push(esc(fmtVisit(Planner.visitMinutes(s))));
   const tk = ticketNow.get(s.id);
   if (tk === "free") bits.push(esc(t("priceFree")));
@@ -1985,12 +2167,12 @@ function rowSubHtml(s, fixed) {
 }
 
 // The 52 px tile: a free Wikimedia photo, or the pin. id (a stop's) lets the lookup find the tile again; an idea has none.
-function tileHtml(p, id) {
-  const url = photoUrl(p), at = id ? ` data-photo="${esc(id)}"` : "";
-  if (url) return `<span class="rowThumb has"${at}><img src="${esc(url)}" width="52" height="52" loading="lazy" decoding="async" alt=""></span>`;
-  return `<span class="rowThumb pin"${p === undefined ? at : ""}><span class="ico ico-pin" aria-hidden="true"></span></span>`;
+function tileHtml(p, id, watch) {
+  const url = photoUrl(p), at = id ? ` data-photo="${esc(id)}"` : "", info = watch ? " data-info" : "";
+  if (url) return `<span class="rowThumb has"${at}${info}><img src="${esc(url)}" width="52" height="52" loading="lazy" decoding="async" alt=""></span>`;
+  return `<span class="rowThumb pin"${p === undefined || watch ? at : ""}${info}><span class="ico ico-pin" aria-hidden="true"></span></span>`;
 }
-const thumbHtml = (s) => tileHtml(photoOf(s), s.id);
+const thumbHtml = (s) => tileHtml(photoOf(s), s.id, wantsDesc(s));
 
 function creditHtml(s) {
   const p = photoOf(s);
@@ -2018,7 +2200,7 @@ function rowHtml(s, o) {
   return `<li class="stop${o.day ? " dayStop" : ""}${o.unp ? " unplanned" : ""}" data-id="${id}">
     <button type="button" class="rowLine rowToggle" aria-expanded="${open}" aria-controls="more-${id}">
       ${timeColHtml(s, o)}${thumbHtml(s)}
-      <span class="rowText"><span class="stopName">${o.num ? esc(o.num + ". ") : ""}${esc(s.name)}${mustBadge(s, !!o.day && !o.unp && !ro)}</span><span class="rowSub">${rowSubHtml(s, fixed)}</span></span>
+      <span class="rowText"><span class="stopName">${o.num ? esc(o.num + ". ") : ""}${esc(s.name)}${mustBadge(s, !!o.day && !o.unp && !ro)}</span><span class="rowSub" data-sub="${esc(s.id)}"${fixed ? " data-fixed" : ""}>${rowSubHtml(s, fixed)}</span></span>
       <span class="ico ico-chev rowChev" aria-hidden="true"></span>
     </button>
     ${o.alerts || ""}
@@ -2055,7 +2237,7 @@ function watchPhotos() {
   photoIO ??= new IntersectionObserver((entries) => entries.forEach((en) => {
     if (en.isIntersecting) { photoIO.unobserve(en.target); lookupPhoto(en.target.dataset.photo); }
   }), { rootMargin: "200px 0px" });
-  document.querySelectorAll("#groups .rowThumb.pin[data-photo], #dayBody .rowThumb.pin[data-photo]").forEach((el) => photoIO.observe(el));
+  document.querySelectorAll("#groups .rowThumb.pin[data-photo], #dayBody .rowThumb.pin[data-photo], #groups .rowThumb[data-info], #dayBody .rowThumb[data-info]").forEach((el) => photoIO.observe(el));
 }
 
 function lookupPhoto(id) {
@@ -2063,9 +2245,28 @@ function lookupPhoto(id) {
   if (!s || photoPending.has(id)) return;
   photoPending.add(id);
   Promise.resolve().then(() => Photos.lookup(s, { signal: photoAbort.signal }))
-    .then((p) => { if (p && photoUrl(p) && stopById(id)) showPhoto(id, p); })
+    .then((p) => { if (p && photoUrl(p) && stopById(id)) showPhoto(id, p); if (stopById(id)) subsSoon(); })
     .catch(() => {})
     .finally(() => photoPending.delete(id));
+}
+
+// The description may have arrived: work out the prices again and redraw only the small text under each name, as the photo tile
+// is swapped in (no render, so scroll and focus stay). Batched, so a screen of lookups costs one pass.
+let subsTimer = null;
+function subsSoon() {
+  if (subsTimer) return;
+  subsTimer = setTimeout(() => {
+    subsTimer = null;
+    const spans = document.querySelectorAll(".rowSub[data-sub]");
+    if (!spans.length) return;
+    readTickets();
+    spans.forEach((el) => {
+      const s = stopById(el.dataset.sub);
+      if (!s) return;
+      const html = rowSubHtml(s, el.hasAttribute("data-fixed"));
+      if (el.innerHTML !== html) el.innerHTML = html;
+    });
+  }, 120);
 }
 
 function showPhoto(id, p) {
@@ -2634,6 +2835,7 @@ function renderDayView() {
   setBusy(!!hoursRun);
   drawMap(drawn, { restart, hotels });
   watchPhotos();
+  watchMapFollow();
 }
 
 // The current day's button: filled, aria-current="date" (the All days and Unplanned buttons use "true"), and scrolled into view
@@ -2687,7 +2889,7 @@ function dayBlockHtml(d, i, n, list, stay, color, single) {
   const moved = list.filter((s) => moveInfo.get(s.id)?.to === d.date).length;
   const cards = single ? dayCards(d.date) : [], cardFull = cards.some((x) => x.s.kind === "dayFull");
   const mine = sg.items.filter((x) => x.date === d.date).length;
-  let h = `<div class="dayBlock"><h3 class="dayHeading" tabindex="-1"><span class="dot" style="background:${esc(color)}"></span>${esc(heading)}</h3>
+  let h = `<div class="dayBlock" data-follow="${esc(d.city)}" data-ids="${esc(list.map((x) => x.id).join(" "))}"><h3 class="dayHeading" tabindex="-1"><span class="dot" style="background:${esc(color)}"></span>${esc(heading)}</h3>
     ${dayTypeHtml(d, i)}<p class="dayMeta">${esc([t("placesCount", { n: list.length }), ...(list.length ? [aboutText(dayLoad(list))] : [])].join(" · ") + (!single && mine ? " · " + t("suggCount", { n: mine }) : ""))}</p>
     ${dayLegHtml(i)}${single ? suggMoreHtml() : ""}${cards.map((x) => suggCardHtml(x)).join("")}`;
   if (single && list.length) {
@@ -3121,7 +3323,7 @@ function renderBudget() {
   if (!stops.length) { bud.B = null; box.innerHTML = budEmptyHtml(); }
   else if (!trip.budget) { bud.B = null; box.innerHTML = budAskHtml(); syncAsk(box); }
   else {
-    const B = Budget.compute(trip, stops);
+    const B = Budget.compute(trip, budgetStops());
     bud.B = B;
     bud.useCodes = !!B.second && symbolOf(B.main) === symbolOf(B.second);
     box.innerHTML = budPageHtml(B);
@@ -3230,7 +3432,7 @@ $("budgetBody").addEventListener("submit", (e) => {
 
 // "about 4,800 euros" for a status sentence: plain words from Intl, no symbols
 function totalText() {
-  const B = Budget.compute(trip, stops), c = B.main, v = B.estimated ? Budget.roundAbout(B.total[c], c, trip.budget) : B.total[c];
+  const B = Budget.compute(trip, budgetStops()), c = B.main, v = B.estimated ? Budget.roundAbout(B.total[c], c, trip.budget) : B.total[c];
   const said = money(v, c, { name: true });
   return B.estimated ? t("budAbout", { amount: said }) : said;
 }

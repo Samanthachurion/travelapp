@@ -42,6 +42,7 @@ const Store = (() => {
     voiceOn: "italy-itinerary-voice-on",     // "1" when read-aloud is on; off by default
     voiceName: "italy-itinerary-voice-name", // name of the chosen speech voice ("" = browser default)
     micOk: "italy-itinerary-mic-ok",         // "1" once the dictation privacy sheet was accepted
+    mapFolded: "italy-itinerary-map-folded", // "1" when she folded the phone map strip away (per device, not per trip)
   });
 
   const VERSION = 1;                 // trip format version this code understands (data-model.md 4.3)
@@ -427,6 +428,8 @@ const Store = (() => {
   const saveVoiceOn = (on) => saveFlag(KEYS.voiceOn, on);
   const loadMicOk = () => loadFlag(KEYS.micOk);
   const saveMicOk = (ok) => saveFlag(KEYS.micOk, ok);
+  const loadMapFolded = () => loadFlag(KEYS.mapFolded);
+  const saveMapFolded = (on) => saveFlag(KEYS.mapFolded, on);
   const loadTripsNotice = () => loadFlag(KEYS.tripsNotice);
   const saveTripsNotice = (seen) => saveFlag(KEYS.tripsNotice, seen);
 
@@ -442,5 +445,5 @@ const Store = (() => {
     migrate, listTrips, loadTrip, createTrip, saveStops, updateTrip, deleteTrip, restoreTrip,
     loadTripsNotice, saveTripsNotice, onTripsChanged,
     loadGoogleKey, saveGoogleKey,
-    loadVoiceOn, saveVoiceOn, loadVoiceName, saveVoiceName, loadMicOk, saveMicOk };
+    loadMapFolded, saveMapFolded, loadVoiceOn, saveVoiceOn, loadVoiceName, saveVoiceName, loadMicOk, saveMicOk };
 })();

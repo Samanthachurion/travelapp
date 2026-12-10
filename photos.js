@@ -4,6 +4,8 @@
 //
 //   Photos.cached(stop)                 -> photo | null | undefined   sync. undefined = not looked up yet, null = looked up, none found
 //   Photos.lookup(stop, { signal, lang }) -> Promise<photo | null | undefined>   network, caches the result
+//   Photos.cachedInfo(stop)             -> { desc, qid } | null   sync. The chosen article's short description (plain text, 140 characters at
+//                                          most) and Wikidata id, read from the same request as the photo (pageprops); null when unknown
 //   Photos.cachedFile(file)             -> photo | null | undefined   sync, by Commons file name (key "f:<file>")
 //   Photos.fromFiles(files, { signal }) -> Promise<Map<file, photo|null>>   up to 50 files per request; failures are left out, never cached
 //   Photos.creditText(photo)            -> "Photo: Jane Doe, CC BY-SA 4.0" (plain text, show with textContent)
@@ -170,7 +172,8 @@ const Photos = (() => {
       for (const [k, e] of Object.entries(data.items)) {
         if (typeof k !== "string" || k.length > 400 || !e || !finite(e.t) || e.t > t0 + 86400000 || t0 - e.t > KEEP_MS) continue;
         if (e.c !== null && !build(e.c)) continue;
-        mem.set(k, { t: e.t, c: e.c });
+        // d and q are optional (older entries have none); anything that fails the checks is dropped, the photo stays
+        mem.set(k, okDesc(e.d) && okQid(e.q || "Q1") ? { t: e.t, c: e.c, d: e.d, q: e.q || "" } : { t: e.t, c: e.c });
       }
     } catch { /* unreadable storage or bad JSON: start empty */ }
   }
@@ -208,8 +211,9 @@ const Photos = (() => {
     document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") flush(); });
   }
 
-  function put(key, c) {
-    mem.set(key, { t: now(), c });
+  // info = { d, q } for a stop lookup (strings, "" when unknown); file entries have none
+  function put(key, c, info) {
+    mem.set(key, info ? { t: now(), c, d: info.d, q: info.q } : { t: now(), c });
     if (mem.size > CAP + 50) trim();
     later();
   }
@@ -218,6 +222,8 @@ const Photos = (() => {
     return e ? build(e.c) : undefined; // build(null) is null: "looked up, none found"
   }
   const fresh = (e) => !!e && now() - e.t < (e.c ? TTL_FOUND : TTL_NONE);
+  // An entry saved before descriptions existed has no d: it is looked up once more (the same request as always) to get one.
+  const hasInfo = (e) => typeof e?.d === "string";
 
   // ---------- network ----------
   async function api(base, params) {
@@ -250,7 +256,17 @@ const Photos = (() => {
   };
 
   const hasPoint = (s) => finite(s.lat) && finite(s.lng) && Math.abs(s.lat) <= 90 && Math.abs(s.lng) <= 180;
-  const WITH_IMAGE = { prop: "pageimages|coordinates", piprop: "name", pilicense: "free", colimit: "max" };
+  // pageprops rides on the same request: the article's short description and Wikidata id (Budget.ticketFromDesc reads the description)
+  const WITH_IMAGE = { prop: "pageimages|coordinates|pageprops", piprop: "name", pilicense: "free", colimit: "max",
+    ppprop: "wikibase-shortdesc|wikibase_item" };
+  const DESC_MAX = 140, QID = /^Q[1-9]\d{0,12}$/;
+  const okDesc = (d) => typeof d === "string" && d.length <= DESC_MAX && !/[<>\u0000-\u001f]/.test(d);
+  const okQid = (q) => typeof q === "string" && QID.test(q);
+  // An article page -> { d, q } (always strings, "" when missing or not usable)
+  const infoOf = (p) => {
+    const pp = p?.pageprops, q = pp?.wikibase_item;
+    return { d: typeof pp?.["wikibase-shortdesc"] === "string" ? plain(pp["wikibase-shortdesc"], DESC_MAX) : "", q: okQid(q) ? q : "" };
+  };
 
   // Articles within 250 m whose title fits the name, best first; only those that have a page image.
   async function nearby(lang, stop) {
@@ -267,8 +283,8 @@ const Photos = (() => {
   }
   function rank(pages, name, min) {
     return pages.filter((p) => typeof p.pageimage === "string" && p.pageimage)
-      .map((p) => ({ file: p.pageimage, s: score(p.title, name), i: p.index || 0 }))
-      .filter((x) => x.s >= min).sort((a, b) => b.s - a.s || a.i - b.i).slice(0, 4).map((x) => x.file);
+      .map((p) => ({ file: p.pageimage, s: score(p.title, name), i: p.index || 0, info: infoOf(p) }))
+      .filter((x) => x.s >= min).sort((a, b) => b.s - a.s || a.i - b.i).slice(0, 4);
   }
   function km(a, b) {
     const R = 6371, rad = Math.PI / 180, dLat = (b.lat - a.lat) * rad, dLng = (b.lng - a.lng) * rad;
@@ -283,26 +299,30 @@ const Photos = (() => {
       iiextmetadatafilter: "Artist|LicenseShortName|License|NonFree|Restrictions" });
     return new Map(pagesOf(d).map((p) => [String(p.title || "").replace(/^File:/, "").replace(/ /g, "_"), p]));
   }
-  // The candidate files in one query; first free one in rank order wins.
-  async function firstFree(files) {
-    if (!files.length) return null;
-    const byName = await infoFor(files);
-    for (const f of files) {
-      const c = fromInfo(byName.get(f.replace(/ /g, "_")));
-      if (c) return c;
+  // The candidates (rank() results) in one query; first free photo in rank order wins. info is the winning article's, else the
+  // best-ranked article's (it matched the name even though its picture was not usable).
+  async function firstFree(list) {
+    if (!list.length) return { c: null, info: null };
+    const byName = await infoFor(list.map((x) => x.file));
+    for (const x of list) {
+      const c = fromInfo(byName.get(x.file.replace(/ /g, "_")));
+      if (c) return { c, info: x.info };
     }
-    return null;
+    return { c: null, info: list[0].info };
   }
 
   async function find(stop, opts) {
     const langs = langsFor(stop, opts);
+    let spare = null;   // the first article that fit the name, in case no language gives a usable photo
     if (hasPoint(stop)) {
       for (const lang of langs) {
-        const c = await firstFree(await nearby(lang, stop));
-        if (c) return c;
+        const r = await firstFree(await nearby(lang, stop));
+        if (r.c) return r;
+        spare ??= r.info;
       }
     }
-    return firstFree(await byTitle(langs[0], stop));
+    const r = await firstFree(await byTitle(langs[0], stop));
+    return r.c ? r : { c: null, info: spare || r.info };
   }
 
   // ---------- queue ----------
@@ -317,8 +337,8 @@ const Photos = (() => {
   }
   async function run(it) {
     try {
-      const c = await find(it.stop, it.opts);
-      put(it.key, c);
+      const { c, info } = await find(it.stop, it.opts);
+      put(it.key, c, info || { d: "", q: "" });
       it.done(valueOf(it.key));
     } catch {
       retryAt.set(it.key, now() + BACKOFF_MS); // nothing cached: a failure is not "none found"
@@ -335,13 +355,22 @@ const Photos = (() => {
     } catch { return undefined; }
   }
 
+  // Sync: { desc, qid } from the article the photo lookup chose, or null (not looked up, no article, or an older entry).
+  function cachedInfo(stop) {
+    try {
+      load();
+      const k = keyOf(stop), e = k ? mem.get(k) : null;
+      return hasInfo(e) && (e.d || e.q) ? Object.freeze({ desc: e.d, qid: e.q || "" }) : null;
+    } catch { return null; }
+  }
+
   function lookup(stop, opts = {}) {
     try {
       load();
       const key = keyOf(stop);
       if (!key) return Promise.resolve(null);
       if (opts.signal?.aborted) return Promise.resolve(undefined);
-      if (fresh(mem.get(key))) return Promise.resolve(valueOf(key));
+      if (fresh(mem.get(key)) && hasInfo(mem.get(key))) return Promise.resolve(valueOf(key));
       if (!online() || now() < pausedUntil || now() < (retryAt.get(key) || 0)) return Promise.resolve(valueOf(key));
       let it = pending.get(key);
       if (!it) {
@@ -402,7 +431,7 @@ const Photos = (() => {
     if (clearStorage) try { store()?.removeItem(KEY); } catch { /* ignore */ }
   }
 
-  return { cached, lookup, cachedFile, fromFiles, creditText, reset, flush, _score: score, _plain: plain, _norm: norm, _tokens: tokens, _freeLicence: freeLicence, KEY, CAP };
+  return { cached, cachedInfo, lookup, cachedFile, fromFiles, creditText, reset, flush, _score: score, _plain: plain, _norm: norm, _tokens: tokens, _freeLicence: freeLicence, KEY, CAP };
 })();
 
 if (typeof module !== "undefined" && module.exports) module.exports = Photos;
