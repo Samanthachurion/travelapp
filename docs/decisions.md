@@ -180,6 +180,8 @@ applies to this app.
 - **Why /guide/ is here:** the user named "the step-by-step guide at /guide/". No such page existed in this repo, and
   neither mcp-api.netlify.app nor the live site could be opened from the build sandbox to check whether it meant a page
   elsewhere, so the guide was written here. https://mcp-api.netlify.app/ is linked as given.
+- **Update (2026-12-10):** the owner had Resources and How it works brought up to date with every current feature;
+  the https://mcp-api.netlify.app/ link was removed from Resources because it isn't part of this app.
 
 See `docs/personalization.md` for all of the user's preferences.
 

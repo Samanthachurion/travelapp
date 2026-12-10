@@ -25,7 +25,6 @@
         <li><a href="https://github.com/Samanthachurion/travelapp">Trip Itinerary on GitHub</a><span>The code, the agents and their knowledge, and the history of every change.</span></li>
         <li><a href="https://tripsg.netlify.app">The live app</a><span>tripsg.netlify.app, deployed by Netlify from the main branch.</span></li>
         <li><a href="guide/">Setup guide</a><span>Step by step: deploy, sign-in, keys, tokens and the Agent Console.</span></li>
-        <li><a href="https://mcp-api.netlify.app/">MCP API</a><span>mcp-api.netlify.app</span></li>
       </ul>
     <h2>Maps and places</h2>
       <ul class="linkList">
@@ -41,17 +40,45 @@
         <li><a href="https://nominatim.org/release-docs/latest/api/Search/">Nominatim search API</a><span>Free address search from OpenStreetMap</span></li>
         <li><a href="https://operations.osmfoundation.org/policies/nominatim/">Nominatim usage policy</a><span>The rules for using the free search</span></li>
       </ul>
-    <h2>Sign-in (Supabase)</h2>
+    <h2>Photos, ideas and ticket types (Wikimedia)</h2>
+      <ul class="linkList">
+        <li><a href="https://www.mediawiki.org/wiki/API:Main_page">MediaWiki Action API</a><span>How the app asks Wikipedia for nearby articles, pictures and short descriptions</span></li>
+        <li><a href="https://en.wikipedia.org/wiki/Wikipedia:Short_description">Wikipedia: short descriptions</a><span>The one-line text used to guess a ticket type and describe an idea</span></li>
+        <li><a href="https://www.mediawiki.org/wiki/API:Geosearch">API: geosearch</a><span>Finding articles near a point</span></li>
+        <li><a href="https://www.mediawiki.org/wiki/Extension:PageViewInfo">PageViewInfo</a><span>Page views, used to rank ideas</span></li>
+        <li><a href="https://www.mediawiki.org/wiki/API:Etiquette">API etiquette</a><span>How to use Wikimedia APIs politely</span></li>
+        <li><a href="https://commons.wikimedia.org/wiki/Commons:API">Wikimedia Commons API</a><span>Reading a photo's author and licence</span></li>
+        <li><a href="https://commons.wikimedia.org/wiki/Commons:Reusing_content_outside_Wikimedia">Commons: reusing content</a><span>Why every photo shows its author and licence</span></li>
+        <li><a href="https://www.wikidata.org/wiki/Wikidata:SPARQL_query_service">Wikidata Query Service (SPARQL)</a><span>Finding notable places near your stops</span></li>
+        <li><a href="https://www.mediawiki.org/wiki/Wikidata_Query_Service/User_Manual">Wikidata Query Service: user manual</a><span>Searching around a point and the usage limits</span></li>
+        <li><a href="https://github.com/lipis/flag-icons">flag-icons</a><span>The flags on My trips (MIT licence, kept on this site)</span></li>
+      </ul>
+    <h2>Budget and exchange rates</h2>
+      <ul class="linkList">
+        <li><a href="https://frankfurter.dev">Frankfurter</a><span>Free exchange rates from central banks, used by Budget</span></li>
+      </ul>
+    <h2>Opening hours and getting there</h2>
+      <ul class="linkList">
+        <li><a href="https://developers.google.com/maps/documentation/javascript/place-details">Place Details (Places API, New)</a><span>Where Google opening hours come from</span></li>
+        <li><a href="https://wiki.openstreetmap.org/wiki/Key:opening_hours">OpenStreetMap: opening_hours</a><span>How OpenStreetMap writes opening hours</span></li>
+        <li><a href="https://www.openstreetmap.org/copyright">OpenStreetMap copyright</a><span>Credit for the hours and addresses from OpenStreetMap contributors</span></li>
+        <li><a href="https://developers.google.com/maps/documentation/urls/get-started">Google Maps URLs</a><span>The directions and hotel search links the app opens</span></li>
+      </ul>
+    <h2>Sign-in and trip sync (Supabase)</h2>
       <ul class="linkList">
         <li><a href="https://supabase.com/docs/guides/getting-started/api-keys">API keys</a><span>Publishable and secret keys</span></li>
         <li><a href="https://supabase.com/docs/guides/auth/passwords">Password sign-in</a><span>Sign up, sign in and password reset</span></li>
-        <li><a href="https://supabase.com/docs/guides/auth/social-login/auth-google">Sign in with Google</a><span>Continue with Google</span></li>
+        <li><a href="https://supabase.com/docs/guides/auth/social-login/auth-google">Sign in with Google</a><span>Optional. Not switched on yet</span></li>
         <li><a href="https://supabase.com/docs/guides/auth/sessions">Sessions</a><span>How sign-in sessions work</span></li>
         <li><a href="https://supabase.com/docs/guides/auth/redirect-urls">Redirect URLs</a><span>Where sign-in links send you back</span></li>
-        <li><a href="https://supabase.com/docs/guides/database/postgres/row-level-security">Row Level Security</a><span>Who can read and change which rows</span></li>
+        <li><a href="https://supabase.com/docs/guides/database/postgres/row-level-security">Row Level Security</a><span>Why you only see your own trips</span></li>
         <li><a href="https://supabase.com/docs/guides/auth/managing-user-data">User profiles</a><span>The profiles table and roles</span></li>
         <li><a href="https://supabase.com/docs/guides/auth/debugging/error-codes">Auth error codes</a><span>What each sign-in error means</span></li>
         <li><a href="https://supabase.com/docs/reference/javascript/initializing">supabase-js: creating a client</a><span>The sign-in library the app uses</span></li>
+        <li><a href="https://supabase.com/docs/guides/database/overview">Database overview</a><span>The Postgres database behind trip sync</span></li>
+        <li><a href="https://supabase.com/docs/guides/database/tables">Tables and data</a><span>The trips table that holds each trip</span></li>
+        <li><a href="https://supabase.com/docs/reference/javascript/select">supabase-js: select</a><span>How a device reads its trips</span></li>
+        <li><a href="https://supabase.com/docs/reference/javascript/upsert">supabase-js: upsert</a><span>How a device saves a trip</span></li>
       </ul>
     <h2>Hosting (Netlify)</h2>
       <ul class="linkList">

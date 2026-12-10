@@ -235,7 +235,7 @@ await context.close();
   }
   await page.goto(url + "/resources.html");
   const hrefs = await page.$$eval(".prose a", (as) => as.map((a) => a.getAttribute("href")));
-  for (const must of ["https://github.com/Samanthachurion/travelapp", "https://mcp-api.netlify.app/", "guide/", "https://platform.claude.com/docs/en/models/overview", "https://docs.netlify.com/build/functions/get-started/", "https://supabase.com/docs/guides/database/postgres/row-level-security"])
+  for (const must of ["https://github.com/Samanthachurion/travelapp", "guide/", "https://platform.claude.com/docs/en/models/overview", "https://docs.netlify.com/build/functions/get-started/", "https://supabase.com/docs/guides/database/postgres/row-level-security"])
     ok(hrefs.includes(must), "resources: links " + must);
   await page.goto(url + "/guide/");
   ok((await page.textContent(".prose")).includes("ANTHROPIC_API_KEY") && (await page.textContent(".prose")).includes("GITHUB_TOKEN"), "guide: lists the environment variables");

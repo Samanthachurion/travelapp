@@ -173,7 +173,7 @@ To set it up (Supabase project, the `profiles` table, Google sign-in, and making
 - **How it works** (`how-it-works.html`): what the app does, where your trip is saved, and how the team and the Agent
   Console work.
 - **Resources** (`resources.html`): every link the project relies on (this repo, the live site,
-  https://mcp-api.netlify.app/, the setup guide, and the official docs for each service).
+  the setup guide, and the official docs for each service).
 - **Setup guide** (`guide/`): step by step, from deploying to switching on the Agent Console.
 - **Agents** (`agents.html`): the agent team and the Agent Console. Anyone can open it from the **Agent team** link in
   every page's footer and see the team; only a `super_admin` can chat. The header link appears once you're signed in as one.

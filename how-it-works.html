@@ -21,31 +21,74 @@
     <h1>How it works</h1>
     <p class="lead">Add the places you want to see. The app finds them, groups them by city and puts each city's stops in an easy walking order.</p>
 
-    <h2>Plan your trip</h2>
+    <h2>My trips</h2>
+    <p>The app opens on <strong>My trips</strong>. Each trip is a card with a cover photo, a flag for the country (up to three flags) and a countdown such as "In 84 days", "On now" or "Past trip". Tap a card to open the trip. Choose <strong>New trip</strong> to start one; it only asks for a name. The <strong>⋯</strong> button on a card renames or deletes a trip. Deleting a trip that has stops asks first.</p>
+
+    <h2>Add places</h2>
     <ol>
-      <li>In <strong>Add a stop</strong>, start typing a place name and pick a suggestion. The address fills in for you.</li>
-      <li>Click <strong>Add to itinerary</strong>. The stop appears under its city in <strong>Your trip</strong>.</li>
-      <li>Inside each city, the next stop is always the closest one left, so you don't walk back and forth.</li>
-      <li>Click <strong>Open in Google Maps</strong> next to a city for walking directions for that day.</li>
+      <li>Open a trip. Choose <strong>Add a place</strong> (the green + at the top on a phone).</li>
+      <li>Start typing a place name and pick a suggestion. The address fills in for you.</li>
+      <li>Tap <strong>Add to itinerary</strong>. The stop appears under its city.</li>
     </ol>
-
-    <h2>Plan day by day</h2>
-    <p>Give a trip start and end dates (in <strong>Edit trip</strong>), then switch <strong>Your trip</strong> to <strong>By day</strong>. Choose how many days to spend in each city and tap <strong>Plan my days</strong>: each city's stops are cut into walkable days. Use <strong>Move</strong> to put a stop on another day, <strong>Set time</strong> to fix a booking to a day and time, and <strong>Add place to stay</strong> to start and end each day at your hotel. <strong>Check opening hours</strong> (needs a Google Maps key) warns about closed days; hours are looked up only when you tap it and are never saved.</p>
-
-    <h2>Bring in a Google Maps list</h2>
-    <p>Open your saved list in Google Maps, scroll to the bottom, copy the whole list and paste it into <strong>Import a Google Maps list</strong>. Each place is found and added with the notes you wrote. Places already in your trip are skipped. Google doesn't let other sites read saved lists, so copy and paste is the way in.</p>
+    <p>Each place is grouped by city. A city with two names, such as Roma and Rome, is one group, and places in Vatican City count as Roma. Inside a city, the next stop is always the closest one left, so you don't walk back and forth. The numbers start again at 1 in each city. Choose <strong>Open in Google Maps</strong> next to a city for walking directions. You can also put the cities in your own order with the arrows. A <strong>Long travel day</strong> note appears when two cities in a row are far apart.</p>
 
     <h2>The map</h2>
-    <p>With a <strong>Google Maps key</strong>, your stops show on a Google map and place suggestions come from Google. Without one, addresses are still found with free OpenStreetMap searches (Photon and Nominatim) and listed, but the map is hidden.</p>
+    <p>With a Google Maps key, your stops show on a Google map and place suggestions come from Google. Without one, addresses are still found with free OpenStreetMap searches (Photon and Nominatim) and listed, but the map is hidden.</p>
+    <ul>
+      <li><strong>On a laptop</strong> the map stays fixed on the left. As you scroll the list, it moves to the city (or day) you are reading. <strong>Whole trip</strong> shows every pin.</li>
+      <li><strong>On a phone</strong> a short map strip sits above the list. <strong>Hide map</strong> folds it away and <strong>Show map</strong> brings it back. The app remembers your choice on that phone.</li>
+      <li><strong>Expand map</strong> opens the map full screen on both. Everything on the map is also in the list.</li>
+      <li><strong>Budget</strong> has no map.</li>
+    </ul>
 
-    <h2>Where your trip is saved</h2>
-    <p>Your trips and their stops are saved in this browser on this device. Nothing is sent to a server. Signing in is optional; it doesn't copy your trips anywhere yet.</p>
+    <h2>Plan day by day</h2>
+    <p>Give the trip start and end dates (in <strong>Edit trip</strong>), then choose <strong>By day</strong> next to <strong>By city</strong>. Choose how many days to spend in each city and tap <strong>Plan my days</strong>: each city's stops are cut into walkable days. In <strong>Edit trip</strong> you can also pick a starting and an ending city. Use <strong>Move</strong> to put a stop on another day, <strong>Set time</strong> to fix a booking to a day and time, and <strong>Add place to stay</strong> to start and end each day at your hotel. When a day has a problem, such as too many stops or a far walk, the app shows a card with a fix you can try. Nothing changes until you tap, and you can undo it.</p>
+
+    <h2>Opening hours</h2>
+    <p><strong>Check opening hours</strong> warns about days when a stop is closed, and about fixed times outside its hours. <strong>Plan my days</strong> also uses the hours to move a closed stop to a day it is open. It needs a Google Maps key. Hours are looked up only when you tap, and they are never saved, so check again after you reload. Some hours come from OpenStreetMap contributors. Hours can change and holidays aren't included, so check before you go.</p>
+
+    <h2>Ideas</h2>
+    <p>In <strong>By city</strong>, each city gets an "Ideas for" block with places you may not have saved yet. They come from free Wikipedia and Wikidata data, and each idea has a short one-line description.</p>
+    <ol>
+      <li>The first time, pick what you like to see (history, art, parks and more), then tap <strong>Done</strong>. <strong>Skip</strong> keeps the best-known places. Your picks only change the order.</li>
+      <li>Each block shows 3 ideas. Tap <strong>Show more</strong> for 3 more.</li>
+      <li>Tap <strong>Add</strong> to put an idea in your trip, or <strong>Not for me</strong> to hide it for that trip. Both can be undone.</li>
+    </ol>
+    <p>Ideas are suggestions, not opening hours. Offline you see the ideas already saved on your phone.</p>
+
+    <h2>Photos and ticket prices</h2>
+    <p>Places get a photo from Wikipedia and Wikimedia Commons when a free one exists. Otherwise you see a pin. Each photo links to its author and licence. The app also reads the short description of the matching Wikipedia article to guess a ticket type (museum, church, monument or park) and shows its price on the row. A guess is never saved, and a price you type always wins.</p>
+
+    <h2>Budget</h2>
+    <p>Choose <strong>Budget</strong> next to <strong>By city</strong> and <strong>By day</strong>. It needs places, not dates. Answer four questions: how many travelers, how many hotel rooms, your travel style and your home currency. You get an estimate of the whole trip, in local money and in yours, by category and by city. Estimates come from a table of typical prices shipped with the app. Tap <strong>Edit</strong> to type a real price, and that line then says <strong>Your price</strong>. Exchange rates come from Frankfurter, which sends only the two currency codes. The last rate is saved, so the budget works offline.</p>
+
+    <h2>Bring in a Google Maps list</h2>
+    <p>Open your saved list in Google Maps, scroll to the bottom, copy the whole list and paste it into <strong>Import a Google Maps list</strong>. Each place is found and added with the notes you wrote. Places already in your trip are skipped. Places the app can't find are listed so you can add them by hand. Google doesn't let other sites read saved lists, so copy and paste is the way in.</p>
+
+    <h2>Sign in to keep trips on every device</h2>
+    <p>You don't need an account. The app works signed out. If you sign in with your email and password, your trips are copied to your account and show on your phone and your laptop.</p>
+    <ul>
+      <li><strong>What syncs:</strong> every trip with its places, dates, plan, budget choices and interests. A change is sent a moment after you make it. Other devices pick it up when you open the app, and about once a minute while it is open.</li>
+      <li><strong>The first time</strong> you sign in on a device, the trips already on it move to your account.</li>
+      <li><strong>Offline:</strong> the app works as usual. The <strong>Account</strong> sheet says "Offline, will sync later", and everything is sent when you are back online. If you change the same trip on two devices while both are offline, the later change wins.</li>
+      <li><strong>Deleting a trip</strong> deletes it on every device.</li>
+      <li><strong>Sign out</strong> leaves your trips on that device.</li>
+      <li><strong>Only you</strong> can see your trips. The database only returns the rows that belong to the signed-in account. A device that was synced with one account never sends its trips to another.</li>
+    </ul>
+    <p>Sign-ups are closed for now, so only accounts the owner made can sign in. Continue with Google is not switched on.</p>
+
+    <h2>Where your data is kept</h2>
+    <ul>
+      <li><strong>In this browser:</strong> your trips, saved photos and ideas (so they load faster and work offline), and whether the map strip is hidden. The photo and idea copies are cleared first if the browser runs out of room.</li>
+      <li><strong>In your account:</strong> your trips, only if you sign in.</li>
+      <li><strong>Never saved:</strong> opening hours and ticket-type guesses.</li>
+    </ul>
 
     <h2>Who builds the app</h2>
     <p>A team of AI agents builds and looks after this app, each with one job, a name, a personality and its own knowledge notes taken from official documentation. Giulia, the orchestrator, plans the work and hands it to the expert who owns it: for example Marco for maps and places, Wren for flows and wording, Sable for the look, Bruno for security, and Tess, who tests every change in a real browser before it ships. <a href="agents.html" data-i18n="howMeetTeam">Meet the team that builds this app</a></p>
 
     <h2>The Agent Console (admins only)</h2>
-    <p>The <strong>Agents</strong> page lets the site owner chat with any agent from the browser.</p>
+    <p>The <strong>Agents</strong> page lets the site owner chat with any agent from the browser. Everyone can see the team. Chat is not turned on yet: it needs the owner to add a Claude key and a GitHub token in Netlify first. Once it is on, it works like this.</p>
     <ol>
       <li>You pick an agent and ask a question or describe a change.</li>
       <li>The agent answers with its own instructions, its own knowledge folder and the model named in its file. It can read the current files on GitHub.</li>
@@ -58,8 +101,11 @@
 
     <h2>What goes to outside services</h2>
     <ul>
-      <li><strong>Google Maps</strong> or <strong>OpenStreetMap</strong> (Photon, Nominatim): the place names and addresses you search for.</li>
-      <li><strong>Supabase</strong>: your email and password, only if you sign in.</li>
+      <li><strong>Google Maps</strong> or <strong>OpenStreetMap</strong> (Photon, Nominatim): the place names and addresses you search for. Google also gets a place's details when you check opening hours.</li>
+      <li><strong>Wikipedia and Wikimedia Commons</strong> (photos, descriptions): a place's name, its city and its position, rounded to about 110 m. Never your notes, trip name or account.</li>
+      <li><strong>Wikidata</strong> (Ideas): an area of about 1 km around the middle of your stops in a city, a radius and the app language. Never stop names, interests or trip names.</li>
+      <li><strong>Frankfurter</strong> (Budget): only the currency codes.</li>
+      <li><strong>Supabase</strong>: your email and password, and your trips, only if you sign in.</li>
       <li><strong>Claude API</strong> and <strong>GitHub</strong>: only from the Agent Console, only for admins, through Netlify Functions.</li>
     </ul>
     <p>Setting it up yourself? Follow the <a href="guide/">setup guide</a>. Every link the project relies on is on <a href="resources.html">Resources</a>.</p>
