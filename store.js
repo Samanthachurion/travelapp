@@ -56,6 +56,7 @@ const Store = (() => {
     voiceName: "italy-itinerary-voice-name", // name of the chosen speech voice ("" = browser default)
     micOk: "italy-itinerary-mic-ok",         // "1" once the dictation privacy sheet was accepted
     mapFolded: "italy-itinerary-map-folded", // "1" when she folded the phone map strip away (per device, not per trip)
+    ownerDevice: "italy-itinerary-owner-device", // "1" once the owner signed in on this device: the header Sign in shows here (auth.js)
     lang: "italy-itinerary-lang",            // "en" or "es": the language she chose (per device, never synced)
     tips: "italy-itinerary-tips",            // JSON list of the first-use tips she tapped "Got it" on, e.g. ["trips","city"] (per device, never synced)
     // Sync (sync.js). Not under tripPrefix, so neither shows up as a trip.
@@ -602,6 +603,8 @@ const Store = (() => {
     try { localStorage.setItem(key, on ? "1" : "0"); return true; } catch { return false; }
   }
 
+  const loadOwnerDevice = () => loadFlag(KEYS.ownerDevice);
+  const saveOwnerDevice = () => saveFlag(KEYS.ownerDevice, true);
   const loadVoiceOn = () => loadFlag(KEYS.voiceOn);
   const saveVoiceOn = (on) => saveFlag(KEYS.voiceOn, on);
   const loadMicOk = () => loadFlag(KEYS.micOk);
@@ -651,5 +654,5 @@ const Store = (() => {
     onLocalTripChange, syncStates, tripState, syncStamp, exportTrip, applyRemote, removeRemote, reIdTrip, clearDeletedMarks,
     loadSyncOwner, saveSyncOwner, loadSyncDone, saveSyncDone,
     loadGoogleKey, saveGoogleKey,
-    loadMapFolded, saveMapFolded, loadTipsSeen, saveTipSeen, resetTips, TIPS, loadLang, saveLang, LANGS, loadVoiceOn, saveVoiceOn, loadVoiceName, saveVoiceName, loadMicOk, saveMicOk };
+    loadMapFolded, saveMapFolded, loadTipsSeen, saveTipSeen, resetTips, TIPS, loadOwnerDevice, saveOwnerDevice, loadLang, saveLang, LANGS, loadVoiceOn, saveVoiceOn, loadVoiceName, saveVoiceName, loadMicOk, saveMicOk };
 })();

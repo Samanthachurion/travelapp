@@ -279,14 +279,14 @@ const { ctx: C, page: P } = await open({ seed: seedMain });
   const row = await rowOf(P, "r1").textContent();
   ok(/Closed on Monday\. Moved to \w+, Mar \d+\./.test(row.replace(/\s+/g, " ")), "5b the row says it was moved because it's closed: " + row.replace(/\s+/g, " ").slice(0, 160));
   ok(/1 stop moved because it's closed\./.test(await txt(P, "#dayBody")), "5c the day says how many stops moved: " + (await txt(P, "#dayBody")).slice(0, 120));
-  ok((await rowOf(P, "r1").locator('[data-act="keep"]').textContent()) === "Keep on Monday", "5d a Keep on Monday button");
+  ok((await rowOf(P, "r1").locator('[data-act="keep"]').count()) === 0, "5d no Keep on Monday button: it is closed that day (owner, 2026-12-11)");
   ok(await P.locator("#hoursNote").isVisible() && /Check before you go/.test(await txt(P, "#hoursNote")), "5e the footer note shows once after a check");
   ok(!/OpenStreetMap/.test(await txt(P, "#hoursNote")), "5f no OSM credit when no hours come from OSM");
   const unknown = await txt(P, "#dayBody");
-  await P.click('#dayBody [data-act="keep"]');
+  await P.evaluate(() => keepOnDay("r1", "2027-03-08"));   // what Move to Monday does by hand: the rest of the test needs a stop pinned to a closed day
   const after = await trip(P, "t1");
   const colo2 = after.stops.find((s) => s.id === "r1");
-  ok(colo2.day === "2027-03-08" && colo2.keepDay === true, "5g Keep on Monday puts it back on Monday and sets keepDay");
+  ok(colo2.day === "2027-03-08" && colo2.keepDay === true, "5g pinned back on Monday with keepDay");
   await P.click(`#dayStrip [data-day="${"2027-03-08"}"]`);
   ok(/Closed on Monday\. Pick another day\.|Closed on Monday\./.test(await rowOf(P, "r1").textContent()), "5h on Monday it is flagged closed, not moved");
 }

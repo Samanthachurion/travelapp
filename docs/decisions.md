@@ -790,3 +790,16 @@ See `docs/personalization.md` for all of the user's preferences.
 - **Tests:** `knowledge/qa-engineer/examples/05-agent-console.mjs`, `06-console-independent-qa.mjs`, `07-team-mode.mjs`,
   `knowledge/supabase-auth-engineer/examples/04-admin-link-on-pages.mjs` (agents.html under the real CSP).
 - **Owner:** `agent-console-engineer` (Enzo); `security` to review.
+
+## 2026-12-11: Sign in is for the owner only, so visitors don't see it
+
+- The owner asked to hide the header **Sign in** from everyone but her. Sign-ups are off, so nobody else can use it anyway.
+- On the trip page the header button shows only when someone is signed in, or on a device where she signed in before
+  (`Store.loadOwnerDevice()`, key `italy-itinerary-owner-device`, set by `auth.js` on sign-in, kept after sign-out).
+- Everywhere else she uses a quiet **Owner sign in** button in the footer, which opens the same sign-in sheet. agents.html is unchanged.
+- This hides a button; it is not a security control. Accounts are protected by sign-ups being off and by Row Level Security.
+
+## 2026-12-11: No "Keep on <day>" button when a stop was moved off a day it is closed
+
+- When the day planner moves a stop because it is closed that day, the row says so ("Closed on Wednesday. Moved to …") with no
+  button to put it back. Keeping a place on a day it's closed makes no sense (owner). Move still lets her pick any day by hand.

@@ -122,6 +122,12 @@
       btn.textContent = tr(u ? "AccountButton" : "SignInButton");
       btn.setAttribute("aria-label", u ? `${tr("AccountButton")}: ${u.email || ""}` : tr("SignInButton"));
       btn.classList.toggle("signedIn", !!u);
+      // Only the owner signs in (sign-ups are off): visitors don't see a Sign in button. Once she has signed in on a device it
+      // stays there, signed out too; elsewhere she uses "Owner sign in" in the footer (decisions.md 2026-12-11).
+      if (u) window.Store?.saveOwnerDevice?.();
+      btn.classList.toggle("ownerDevice", !!u || !!window.Store?.loadOwnerDevice?.());
+      const foot = $("ownerSignInBtn");
+      if (foot) foot.hidden = !!u || btn.classList.contains("ownerDevice");
     }
     if (u) loadProfile(u);
     changed();
@@ -234,6 +240,7 @@
   if (sheet) {
     if (!googleOn) [$("googleBtn"), dialog.querySelector(".or")].forEach((el) => { if (el) el.hidden = true; });
     btn.addEventListener("click", () => open(user ? "account" : "signIn"));
+    $("ownerSignInBtn")?.addEventListener("click", () => open("signIn"));
     form.addEventListener("submit", submit);
     $("googleBtn")?.addEventListener("click", google);
     $("signOutBtn")?.addEventListener("click", signOut);

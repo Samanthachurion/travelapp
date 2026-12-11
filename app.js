@@ -1182,6 +1182,7 @@ function renderList() {
   $("tripsEmpty").hidden = !!trips.length;
   syncTripsNote();
   watchCovers();
+  renderTips(trips);                                   // the My trips tip follows the list (delete, undo, sync, another tab)
   return trips;
 }
 
@@ -2158,8 +2159,8 @@ function stopHoursHtml(s) {
   }
   if (mv && mv.to === s.day && !fixed) {
     const from = weekdayName(weekdayOf(mv.from));
-    return warnHtml(t("hoursClosedMoved", { days: from, date: dayLong(s.day) }),
-      `<button type="button" class="rowBtn" data-act="keep" data-id="${esc(s.id)}" data-day="${esc(mv.from)}" aria-label="${esc(t("hoursKeepOnNamed", { name: s.name, date: from }))}">${esc(t("hoursKeepOn", { date: from }))}</button>`);
+    // Just the note: no "Keep on <closed day>" button, since keeping it on a day it is closed makes no sense (owner, 2026-12-11)
+    return warnHtml(t("hoursClosedMoved", { days: from, date: dayLong(s.day) }));
   }
   if (open === false) {
     const city = plannedDays().find((d) => d.date === s.day)?.city || s.city;     // the group's main city (Pisa shares Florence's days)
