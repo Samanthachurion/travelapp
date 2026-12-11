@@ -24,16 +24,19 @@ self.addEventListener("activate", (event) => {
   );
 });
 
-async function put(request, response) {
-  if (response && response.ok && response.type === "basic") (await caches.open(CACHE)).put(request, response.clone());
+async function put(key, response) {
+  if (response && response.ok && response.type === "basic") (await caches.open(CACHE)).put(key, response.clone());
   return response;
 }
 
 // Network first (new deploys show right away); the cached copy only when the network fails.
+// Pages are stored under their address without the query: a sign-in return (?code=...) or ?trip=<id> must never
+// end up as a Cache Storage key, and the page itself is the same file either way.
 async function networkFirst(request, fallbackUrl) {
-  try { return await put(request, await fetch(request)); }
+  const key = request.mode === "navigate" ? new URL(request.url).origin + new URL(request.url).pathname : request;
+  try { return await put(key, await fetch(request)); }
   catch (e) {
-    return (await caches.match(request, { ignoreSearch: request.mode === "navigate" }))
+    return (await caches.match(key, { ignoreSearch: request.mode === "navigate" }))
       || (fallbackUrl && await caches.match(fallbackUrl)) || Response.error();
   }
 }
