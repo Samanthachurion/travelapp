@@ -173,12 +173,12 @@ await section("1", async () => {
 
 // ================= 2. Signed out, not set up, plain user: the preview and the checklist =================
 await section("2", async () => {
-  const groupsWanted = [["Coordination", 2], ["Trips & places", 2], ["Design", 2], ["Engineering", 4], ["Safety & release", 3]];
+  const groupsWanted = [["Coordination", 4], ["Trips & places", 2], ["Design", 2], ["Engineering", 4], ["Safety & release", 3]];
   const teamShown = async (page, label, visitor = true) => {
     const rows = await page.locator(".agentRow").count();
     const groups = await page.$$eval(".agentGroup", (g) => g.map((x) => [x.querySelector("h3").textContent, x.querySelectorAll(".agentRow").length]));
-    ok(rows === 13 && rows === TEAM_SIZE, `${label}: the team shows ${rows} agents (the .claude/agents folder has ${TEAM_SIZE})`);
-    ok(JSON.stringify(groups) === JSON.stringify(groupsWanted), `${label}: 5 groups in the fixed order with 2, 2, 2, 4, 3 agents (${JSON.stringify(groups)})`);
+    ok(rows === 15 && rows === TEAM_SIZE, `${label}: the team shows ${rows} agents (the .claude/agents folder has ${TEAM_SIZE})`);
+    ok(JSON.stringify(groups) === JSON.stringify(groupsWanted), `${label}: 5 groups in the fixed order with 4, 2, 2, 4, 3 agents (${JSON.stringify(groups)})`);
     if (!visitor) {
       ok(await page.locator("#teamAsk").isVisible() && /Ask the whole team/.test(await page.locator("#teamAsk").textContent()), `${label}: "Ask the whole team" is pinned above the groups`);
       const row = await page.$eval(".agentRow[data-agent='orchestrator']", (r) => ({ name: r.querySelector(".agentName").textContent, model: r.querySelector(".chip").textContent, role: r.querySelector(".agentRole").textContent, persona: r.querySelector(".agentPersona").textContent }));
@@ -283,7 +283,7 @@ await section("2", async () => {
     // Only the GitHub token missing: the design says chat still works and Approve stays off (docs/design/agent-console-team.md section 0.3).
     const savedGh = process.env.GITHUB_TOKEN; delete process.env.GITHUB_TOKEN;
     await page.click("#setupSteps .step[data-step='4'] button.secondary").catch(() => {});
-    await page.reload(); await page.waitForFunction(() => document.querySelectorAll(".agentRow").length === 13);
+    await page.reload(); await page.waitForFunction(() => document.querySelectorAll(".agentRow").length === 15);
     await page.waitForFunction(() => document.querySelector("#setupSteps .step.todo, #setupSteps .step.done"), null, { timeout: 5000 });
     const locked = await page.evaluate(() => document.querySelector("#msgInput").readOnly);
     known(!locked, "only the GitHub token missing: the composer is on and step 5 is Next (design 0.3: step 5 is not a blocker for chat)", "the composer stays locked: isReady() needs setup.missing to be empty, and agent-chat, team-route, team-answer and team-combine all call missing(s, [\"claude\", \"github\"]) so they answer 503 without GITHUB_TOKEN. Chat is off until the GitHub token is set, and the checklist then shows step 4 as Done and step 5 as Next with a locked box");
@@ -399,7 +399,7 @@ await section("3", async () => {
     await page.click(".ownerPick button");
     ok(/Pick 1 to 4/.test(await page.textContent(".ownerPick [role=status]")) || (await page.textContent(".ownerPick")).length > 0, "owner pick: Run with nobody ticked asks for 1 to 4 experts");
     const boxes = await page.locator(".ownerPick input[type=checkbox]:not(.pickStress)").count();
-    ok(boxes === 12, `owner pick: 12 experts to choose from, never Giulia (${boxes})`);
+    ok(boxes === 14, `owner pick: 14 experts to choose from, never Giulia (${boxes})`);
     for (let i = 0; i < 5; i++) await page.locator(".ownerPick input[type=checkbox]:not(.pickStress)").nth(i).check();
     await page.click(".ownerPick button");
     ok(/1 to 4|Pick/i.test(await page.textContent(".ownerPick [role=status]")) && log.calls("/api/team-answer").length === 0, "owner pick: five ticked is refused, nothing runs");
@@ -605,7 +605,7 @@ await section("5", async () => {
     await page.click("#readAloud");
     ok(await page.getAttribute("#readAloud", "aria-checked") === "true" && (await store(page)).on === "1", "voice: turning it on is remembered (and only the on/off flag, no text)");
     ok((await spoken(page)).join("|") === "Read aloud is on." && /Voice: Samantha · default · English/.test(await page.textContent("#voiceLine")), `voice: it says "Read aloud is on." from that tap, and shows the voice (${await page.textContent("#voiceName")})`);
-    await page.reload(); await page.waitForFunction(() => document.querySelectorAll(".agentRow").length === 13 && !document.querySelector("#msgInput").readOnly);
+    await page.reload(); await page.waitForFunction(() => document.querySelectorAll(".agentRow").length === 15 && !document.querySelector("#msgInput").readOnly);
     ok(await page.getAttribute("#readAloud", "aria-checked") === "true", "voice: after a reload it is still on (remembered per browser)");
     // On: a final answer in the chat on screen is read, and sending stops the speech.
     await page.evaluate(() => { window.__speech.spoken.length = 0; });
@@ -884,7 +884,7 @@ await section("8", async () => {
     const v = await page.evaluate(() => ({ intro: document.querySelector("#consoleIntro").textContent, tagline: document.querySelector("#teamTagline").textContent, btn: document.querySelector("#accountBtn").textContent,
       groups: [...document.querySelectorAll(".agentGroup h3")].map((h) => h.textContent), role: [...document.querySelectorAll("#agentList .agentRow")].find((r) => r.querySelector(".agentName").textContent === "Giulia").querySelector(".agentRole").textContent,
       foot: document.querySelector(".foot").textContent }));
-    ok(/Conoce al equipo/.test(v.intro) && /13 especialistas, cada uno con su tarea/.test(v.tagline) && v.btn.trim() === "Acceso de la dueña", `Spanish visitor: the intro, the tagline and the owner's sign-in button (${v.btn})`);
+    ok(/Conoce al equipo/.test(v.intro) && /15 especialistas, cada uno con su tarea/.test(v.tagline) && v.btn.trim() === "Acceso de la dueña", `Spanish visitor: the intro, the tagline and the owner's sign-in button (${v.btn})`);
     ok(v.groups.join() === "Coordinación,Viajes y lugares,Diseño,Ingeniería,Seguridad y publicación" && v.role === "Dirige al equipo y reparte el trabajo", `Spanish visitor: the group headings and a role (${v.groups})`);
     ok(/Equipo de agentes/.test(v.foot) && /Información general, no asesoramiento legal/.test(v.foot), "Spanish visitor: the footer");
     ok((await visitorShown(page)).length === 0 && !/Prepara a tu equipo|Enviar/.test(await page.evaluate(() => document.body.innerText)), "Spanish visitor: no checklist, no message box");
@@ -903,7 +903,7 @@ await section("8", async () => {
     ok(text.marks.join() === "Listo,Listo,Listo,Siguiente,Listo" && /Añade tu clave de Claude/.test(text.step4), `Spanish owner: the step marks (${text.marks})`);
     ok(/Pregunta a todo el equipo/.test(text.ask) && /Chatea con el equipo/.test(text.intro2), "Spanish owner: the pinned team row and the owner's intro");
     known(text.persona === "Escéptico, con calma", "Spanish: a personality line", `personalities stay in English ("${text.persona.slice(0, 40)}…"): the design (section 7.2, consolePersona<Name>) has Spanish ones, the page shows the agent file's English text. Roles are translated`);
-    ok(/La caja de mensajes se activa/.test(text.ph) && /Toca Enviar para ir al siguiente/.test(text.note) && text.send === "Enviar" && /13 especialistas/.test(text.tagline), "Spanish owner: the locked composer, Send and the tagline");
+    ok(/La caja de mensajes se activa/.test(text.ph) && /Toca Enviar para ir al siguiente/.test(text.note) && text.send === "Enviar" && /15 especialistas/.test(text.tagline), "Spanish owner: the locked composer, Send and the tagline");
     ok(/Saltar a la caja/.test(text.skip), "Spanish owner: the skip link");
     ok(/Cuando el equipo esté listo, toca una pregunta/.test(text.examples) && /¿Qué haría falta para elegir tren o coche/.test(text.examples), "Spanish owner: the example questions, plain text while locked");
     const before = log.api.length;

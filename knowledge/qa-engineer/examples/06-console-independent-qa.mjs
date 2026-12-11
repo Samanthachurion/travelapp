@@ -348,7 +348,7 @@ for (const p of ["/", "/how-it-works.html", "/resources.html", "/guide/"]) {
     Object.assign(c, await page.evaluate(() => ({ job: document.querySelector("#about .job")?.textContent || "", know: document.querySelector("#about .meta")?.textContent || "" })));
     srcs.push(...await page.$$eval("#about a", (as) => as.map((a) => ({ h: a.href, t: a.target, r: a.rel }))));
   }
-  ok(cards.length === 13 && TEAM.length === 13, `team: 13 agents listed (${cards.length}) for 13 files (${TEAM.length})`);
+  ok(cards.length === 15 && TEAM.length === 15, `team: 15 agents listed (${cards.length}) for 15 files (${TEAM.length})`);
   for (const t of TEAM) {
     const c = cards.find((x) => x.id === t.id);
     ok(c && c.name === t.name && c.model === t.model && c.personality.length > 10 && c.job.length > 20, `team: ${t.id}: name ${t.name}, model ${t.model}, personality and job shown`);

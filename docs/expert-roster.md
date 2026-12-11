@@ -12,7 +12,7 @@ fallbacks.
 
 ## The team
 
-13 agents: the 10 roles the project lead asked for, plus 3 the app really needs. Models and personalities are in `docs/agent-brains.md`.
+15 agents: the 10 roles the project lead asked for, plus 5 added. Two of them (14, 15) prepare the owner's final-project expo pitch. Models and personalities are in `docs/agent-brains.md`.
 
 | # | Agent | Name | Model | Role | Job |
 |---|-------|------|-------|------|-----|
@@ -29,12 +29,16 @@ fallbacks.
 | 11 | `travel-planner` | **Chiara** | Sonnet | Added | Brings the traveler's view for trips anywhere in the world: realistic days per city, travel between cities, opening hours and sights to book ahead. |
 | 12 | `supabase-auth-engineer` | **Livia** | Opus | Added | Owns sign-in with Supabase Auth, the profiles table and roles, Row Level Security, and the token and role check every server function runs. |
 | 13 | `agent-console-engineer` | **Enzo** | Opus | Added | Owns the Agent Console: the Agents page, the Netlify Functions that chat with each agent through the Claude API, proposals shown as diffs, and commits to GitHub on Approve. |
+| 14 | `marketing-strategist` | **Valentina** | Sonnet | Added | Positioning, personas, the problem and value proposition, sourced competitor comparison, near-zero-budget growth, English and Spanish messaging and the pitch story. Writes in `docs/pitch/`. |
+| 15 | `sales-and-monetization` | **Luca** | Sonnet | Added | Business model and pricing (freemium Pro, affiliate, B2B white-label, labeled sponsored ideas), unit economics and break-even, simple projections with stated assumptions, and pitch Q&A. Writes in `docs/pitch/`. |
 
-### Why the three added roles
+### Why the added roles
 
 - **`travel-planner`:** an itinerary app needs someone who knows how trips are planned, not only how apps are built. Chiara decides what a good day in a city looks like, how long to stay in each place, which sights need tickets booked ahead and how to get between cities, in any country. The other roles turn that into features.
 - **`supabase-auth-engineer`:** the app has sign-in and a `super_admin` role that guards the Agent Console. Auth mistakes are silent and costly, so it has its own owner on Opus, and `security` reviews every change.
 - **`agent-console-engineer`:** the console calls the Claude API and commits to GitHub with a token. That is server code with real keys, so it has its own owner on Opus, and `security` reviews every change.
+- **`marketing-strategist`:** the owner must show a professor the problem the app solves in a 7-minute expo. Valentina keeps the problem, audience, competitor facts and story tied to what the app really does (`README.md`) and to sources.
+- **`sales-and-monetization`:** the same pitch must show the app can make money. Luca keeps every number labeled (fact, estimate, assumption) so no invented figure reaches a slide. Neither agent changes app code.
 
 ### Considered and not added
 
@@ -49,7 +53,7 @@ fallbacks.
 
 ## Skills, and which agents share them
 
-Checked on Dec 4, 2026: every agent's `skills:` list in `.claude/agents/` matches this table (28 skills).
+Checked on Dec 11, 2026: every agent's `skills:` list in `.claude/agents/` matches this table (34 skills).
 
 
 | Skill | What it covers | Agents |
@@ -77,11 +81,17 @@ Checked on Dec 4, 2026: every agent's `skills:` list in `.claude/agents/` matche
 | Netlify hosting | Git deploys from `main`, deploy previews, `_headers` and redirects, rollbacks, custom domain, Netlify Functions settings | `netlify-engineer`, `security`, `mobile-pwa`, `agent-console-engineer` |
 | Git and releases | Small clear commits, undoing changes with new commits instead of rewriting history, pushing to `main` | `orchestrator`, `netlify-engineer`, `software-architect` |
 | Code review | Checking changes for bugs, security problems and needless complexity before they ship | `software-architect`, `security`, `qa-engineer`, `meta-agent`, `supabase-auth-engineer`, `agent-console-engineer` |
-| Clear writing | README, in-app help and messages in plain language | `ux-designer-apple-hig`, `orchestrator`, `meta-agent` |
+| Clear writing | README, in-app help and messages in plain language | `ux-designer-apple-hig`, `orchestrator`, `meta-agent`, `marketing-strategist`, `sales-and-monetization` |
 | Supabase Auth and sessions | Email and password sign-in, password reset, Continue with Google, supabase-js sessions, publishable vs secret keys, verifying tokens on a server | `supabase-auth-engineer`, `security`, `software-architect`, `qa-engineer`, `agent-console-engineer` |
 | Supabase Row Level Security | Grants and policies, the profiles table and sign-up trigger, locking the role column, testing policies | `supabase-auth-engineer`, `security` |
 | Claude Messages API | Model IDs, headers and API version, tool use and strict tools, effort, max_tokens, stop reasons, prompt caching, fitting in 60 seconds | `agent-console-engineer` |
 | GitHub commits API | Reading files and committing several files at once with a fine-grained token: contents and Git database endpoints, base SHA checks, no force updates | `agent-console-engineer` |
+| Positioning and messaging | Problem statement, personas, value proposition, sourced competitor table, English and Spanish messages; only real features | `marketing-strategist` |
+| Growth on a small budget | Short video, Reddit, university and Latin American travel groups, city pages for search; channel rules to check, no invented results | `marketing-strategist` |
+| Pitch storytelling | 7-minute expo arc, slide timings, demo script, speaker notes in English and Spanish | `marketing-strategist` |
+| Business model and pricing | Freemium Pro, affiliate, B2B white-label, labeled sponsored ideas; programs to verify; pricing method | `sales-and-monetization` |
+| Unit economics | Cost per user from Google Maps, Supabase and Netlify limits, break-even, low/base/high cases | `sales-and-monetization` |
+| Pitch Q&A and objections | Honest 20-second answers to a professor's questions, with evidence and the next test | `sales-and-monetization` |
 
 ## Where the team lives
 
@@ -119,6 +129,12 @@ rows in the table above. Skill folder names:
 | Supabase Row Level Security | `supabase-row-level-security` |
 | Claude Messages API | `claude-api-messages` |
 | GitHub commits API | `github-commits-api` |
+| Positioning and messaging | `positioning-and-messaging` |
+| Growth on a small budget | `growth-on-a-small-budget` |
+| Pitch storytelling | `pitch-storytelling` |
+| Business model and pricing | `business-model-and-pricing` |
+| Unit economics | `unit-economics` |
+| Pitch Q&A and objections | `pitch-qa-and-objections` |
 
 ## 2026-12-04: worldwide
 

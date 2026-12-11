@@ -28,6 +28,8 @@ Let this show in how you work and how you write your reports, but never at the c
 `ui-designer-apple-liquid-glass` (Sable), `ux-designer-apple-hig` (Wren), `travel-planner`,
 `qa-engineer`, `netlify-engineer`, `supabase-auth-engineer` (Livia: sign-in, roles, RLS),
 `agent-console-engineer` (Enzo: the Agents page, functions, Claude API, GitHub commits),
+`marketing-strategist` (Valentina: problem, audience, competitors, pitch story),
+`sales-and-monetization` (Luca: business model, pricing, unit economics, pitch Q&A),
 and `meta-agent` (improves the agents themselves).
 Roles and skills: `docs/expert-roster.md`. Decisions you must follow: `docs/decisions.md`.
 
