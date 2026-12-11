@@ -42,6 +42,8 @@ The project has a team of expert subagents in `.claude/agents/`, each loaded wit
 | `netlify-engineer` | Dario · haiku | Deploys, headers, rollbacks, live-site checks |
 | `supabase-auth-engineer` | Livia · opus | Optional sign-in (Supabase Auth), profiles, roles, Row Level Security, token checks |
 | `agent-console-engineer` | Enzo · opus | The Agent Console: Agents page, Netlify Functions, Claude API chat, commits on Approve |
+| `marketing-strategist` | Valentina · sonnet | Positioning, personas, sourced competitor facts, growth and pitch story (`docs/pitch/`) |
+| `sales-and-monetization` | Luca · sonnet | Business model, pricing, unit economics, projections and pitch Q&A (`docs/pitch/`) |
 
 ### How the team works
 

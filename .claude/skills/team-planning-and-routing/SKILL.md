@@ -18,6 +18,8 @@ description: "Break a request for the Trip Itinerary app into tasks, route each 
 | Deploys, headers, Netlify settings | `netlify-engineer` | `security` |
 | Sign-in, roles, Row Level Security | `supabase-auth-engineer` | `security` |
 | Agent Console, Netlify Functions, Claude API, GitHub commits | `agent-console-engineer` | `security`, `qa-engineer` |
+| Problem, audience, competitors, growth, pitch story (`docs/pitch/`) | `marketing-strategist` | `sales-and-monetization` |
+| Business model, pricing, unit economics, pitch Q&A (`docs/pitch/`) | `sales-and-monetization` | `marketing-strategist` |
 | Agent and skill files | `meta-agent` | none |
 
 ## Plan a request
