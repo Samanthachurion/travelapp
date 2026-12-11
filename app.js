@@ -274,7 +274,7 @@ function orderNoteHtml(row, first) {
 
 // The long travel day note: text and a train icon (not colour alone). Link: transit directions between the two row centres, never driving.
 function legHtml(l) {
-  const km = new Intl.NumberFormat(LANG).format(Math.round(l.km / 10) * 10);
+  const km = new Intl.NumberFormat(uiLocale()).format(Math.round(l.km / 10) * 10);
   const href = `https://www.google.com/maps/dir/?api=1&travelmode=transit&origin=${l.fromAt.lat},${l.fromAt.lng}&destination=${l.toAt.lat},${l.toAt.lng}`;
   return `<div class="legNote"><span class="ico ico-train" aria-hidden="true"></span><div class="legText">
     <p class="legTitle">${esc(t("legLongTitle"))}</p>
@@ -588,7 +588,7 @@ function loadGoogleMaps() {
   if (mapsStarted) return;
   mapsStarted = true;
   $("keyBox").hidden = !!SITE_KEY;
-  if (SITE_KEY) $("mapNote").textContent = "";   // its default text points to the hidden key card
+  $("mapNote").textContent = SITE_KEY ? "" : t("mapNoKey");   // with the site's own key there is no key card to point to
   const key = getKey();
   if (!key) { $("keyBox").open = true; return; }
   // The input is never prefilled with a key: the working map shows one is saved, and a key on screen ends up in screenshots
@@ -962,6 +962,7 @@ function nameFor(list) {
 
 function show(view) {
   current = view;
+  document.body.dataset.view = view;      // the header's language switch hides on the trip page (the footer one stays)
   VIEWS.forEach((v) => { $(v).hidden = v !== view; });
 }
 
@@ -971,6 +972,9 @@ function tripUrl(id) {
   if (id === null) u.searchParams.delete("trip"); else u.searchParams.set("trip", id);
   return u.toString();
 }
+
+// i18n.js asks this before it reloads for a language switch: what to open again afterwards (the trip itself is in the URL)
+function langKeep() { return current === "plannerView" && trip ? { view } : {}; }
 
 function go(id, { replace = false } = {}) {
   const next = tripUrl(id);
@@ -1187,6 +1191,12 @@ function openTrip(id, focus) {
   const found = Store.loadTrip(id);
   if (!found) return showNotFound(focus);
   if (trip?.id !== found.id) resetPlanner();
+  // Just after a language switch the page reloaded: open the same view again (langKeep, i18n.js)
+  const kept = history.state && history.state.view;
+  if (kept !== undefined) {
+    if (["city", "day", "budget", "todo"].includes(kept)) view = kept;
+    try { const { view: _gone, ...rest } = history.state; history.replaceState(rest, ""); } catch { /* nothing to clean */ }
+  }
   trip = found; stops = found.stops;
   unify(trip);
   lastTripId = found.id;
@@ -1276,7 +1286,7 @@ function fillCities(tr) {
   box.hidden = !tr || !!tr.readOnly;
   if (box.hidden) return;
   const cities = organize(tr.stops, tr).map((g) => g.city).filter((c) => c.length <= 120) // the longest name Store keeps
-    .sort((a, b) => a.localeCompare(b, LANG));
+    .sort((a, b) => a.localeCompare(b, uiLocale()));
   const any = `<option value="">${esc(t("tripCityAny"))}</option>`;
   [["tripStartCity", tr.startCity], ["tripEndCity", tr.endCity]].forEach(([id, saved]) => {
     const here = saved ? Planner.matchCity(tr, tr.stops, saved) : null;
@@ -1529,15 +1539,15 @@ function resetDayState() {
 
 // ---- dates and times, written in the app language ----
 const isoMs = (d) => Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10));
-const fmtDate = (d, o) => new Intl.DateTimeFormat(LANG, { timeZone: "UTC", ...o }).format(isoMs(d));
+const fmtDate = (d, o) => new Intl.DateTimeFormat(uiLocale(), { timeZone: "UTC", ...o }).format(isoMs(d));
 const dayShort = (d) => fmtDate(d, { weekday: "short", month: "short", day: "numeric" });
 const dayLong = (d) => fmtDate(d, { weekday: "long", month: "short", day: "numeric" });
-const weekdayName = (wd) => new Intl.DateTimeFormat(LANG, { weekday: "long", timeZone: "UTC" }).format(Date.UTC(2023, 0, 1 + wd));
+const weekdayName = (wd) => new Intl.DateTimeFormat(uiLocale(), { weekday: "long", timeZone: "UTC" }).format(Date.UTC(2023, 0, 1 + wd));
 const weekdayOf = (d) => new Date(isoMs(d)).getUTCDay();
-const fmtClock = (hhmm) => new Intl.DateTimeFormat(LANG, { hour: "numeric", minute: "2-digit", timeZone: "UTC" })
+const fmtClock = (hhmm) => new Intl.DateTimeFormat(uiLocale(), { hour: "numeric", minute: "2-digit", timeZone: "UTC" })
   .format(Date.UTC(1970, 0, 1, +hhmm.slice(0, 2), +hhmm.slice(3, 5)));
-const listOf = (a) => new Intl.ListFormat(LANG, { style: "long", type: "conjunction" }).format(a);
-const rangeText = (a, b) => new Intl.DateTimeFormat(LANG, { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" }).formatRange(isoMs(a), isoMs(b));
+const listOf = (a) => new Intl.ListFormat(uiLocale(), { style: "long", type: "conjunction" }).format(a);
+const rangeText = (a, b) => new Intl.DateTimeFormat(uiLocale(), { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" }).formatRange(isoMs(a), isoMs(b));
 function localToday() {
   const d = new Date(), p = (n) => String(n).padStart(2, "0");
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
@@ -1574,7 +1584,7 @@ const hashText = (s) => { let h = 2166136261; for (let i = 0; i < s.length; i++)
 const suggDomId = (id) => "sg-" + hashText(id);
 const fingerprint = () => JSON.stringify([trip.startDate, trip.endDate, trip.days, trip.dismissed, stops]);
 const undoReady = () => { if (lastChange && (!trip || lastChange.tripId !== trip.id || lastChange.after !== fingerprint())) lastChange = null; return !!lastChange; };
-const fmtNum = (n) => new Intl.NumberFormat(LANG, { maximumFractionDigits: 1 }).format(n);
+const fmtNum = (n) => new Intl.NumberFormat(uiLocale(), { maximumFractionDigits: 1 }).format(n);
 const shortDate = (d) => fmtDate(d, { month: "short", day: "numeric" });
 const nameList = (a) => (a.length <= 2 ? listOf(a) : t("tripCitiesMore", { names: listOf(a.slice(0, 2)), n: a.length - 2 }));
 
@@ -2197,7 +2207,7 @@ function creditHtml(s) {
   return `<p class="photoCredit" data-credit-for="${esc(s.id)}"${photoUrl(p) ? "" : " hidden"}>${photoUrl(p) ? creditLinkHtml(p) : ""}</p>`;
 }
 function creditLinkHtml(p) {
-  const text = esc(p && p.credit && p.license ? t("photoCredit", { who: p.credit, lic: p.license }) : "");
+  const text = esc(p && p.credit && p.license ? t("photoCredit", { who: p.credit === "Unknown author" ? t("photoUnknownAuthor") : p.credit, lic: p.license }) : "");
   return httpsHost(p.page, "commons.wikimedia.org") ? `<a href="${esc(p.page)}" target="_blank" rel="noopener noreferrer">${text}</a>` : text;
 }
 
@@ -2501,7 +2511,7 @@ function ideaCardHtml(item, city, st) {
 }
 
 const ideaSkelHtml = () => `<ul class="ideaList" aria-hidden="true">${'<li class="ideaSkel"><span class="skelTile"></span><span class="skelBars"><span class="skelBar"></span><span class="skelBar"></span></span></li>'.repeat(3)}</ul>`;
-const dateText = (ms) => (Number.isFinite(ms) ? new Intl.DateTimeFormat(LANG, { month: "short", day: "numeric" }).format(ms) : "");
+const dateText = (ms) => (Number.isFinite(ms) ? new Intl.DateTimeFormat(uiLocale(), { month: "short", day: "numeric" }).format(ms) : "");
 
 function ideasBlockHtml(g) {
   if (!ideasOn()) return "";
@@ -3251,18 +3261,18 @@ function money(v, code, { cents = false, name = false, asCode = false } = {}) {
   const frac = cents ? { minimumFractionDigits: 2, maximumFractionDigits: 2 } : { minimumFractionDigits: 0, maximumFractionDigits: 0 };
   const k = [LANG, code, cents, name, asCode].join("|");
   if (!moneyFmt.has(k)) {
-    try { moneyFmt.set(k, new Intl.NumberFormat(LANG, { style: "currency", currency: code, currencyDisplay: name ? "name" : asCode ? "code" : "symbol", ...frac })); }
+    try { moneyFmt.set(k, new Intl.NumberFormat(uiLocale(), { style: "currency", currency: code, currencyDisplay: name ? "name" : asCode ? "code" : "symbol", ...frac })); }
     catch { moneyFmt.set(k, { format: (n) => `${code} ${n}` }); }
   }
   return moneyFmt.get(k).format(v);
 }
-const symbolOf = (code) => { try { return new Intl.NumberFormat(LANG, { style: "currency", currency: code }).formatToParts(0).find((p) => p.type === "currency")?.value || code; } catch { return code; } };
+const symbolOf = (code) => { try { return new Intl.NumberFormat(uiLocale(), { style: "currency", currency: code }).formatToParts(0).find((p) => p.type === "currency")?.value || code; } catch { return code; } };
 const currencyName = (() => {
   let dn = null;
-  try { dn = new Intl.DisplayNames(LANG, { type: "currency" }); } catch { /* old browser: show the code */ }
+  try { dn = new Intl.DisplayNames(uiLocale(), { type: "currency" }); } catch { /* old browser: show the code */ }
   return (code) => { try { return dn?.of(code) || code; } catch { return code; } };
 })();
-const regionName = (code) => { try { return new Intl.DisplayNames(LANG, { type: "region" }).of(code) || code; } catch { return code; } };
+const regionName = (code) => { try { return new Intl.DisplayNames(uiLocale(), { type: "region" }).of(code) || code; } catch { return code; } };
 const fmtPlain = (v, code) => money(v, code, { asCode: bud.useCodes });
 
 // "about €1,500": the words and the symbol are for the eye (aria-hidden); a twin with the currency name is for the screen reader.
@@ -3296,7 +3306,7 @@ const COMMON_CURRENCIES = "AED ARS AUD BRL CAD CHF CLP CNY COP CZK DKK EGP EUR G
 function currencyList(...extra) {
   const set = new Set([...COMMON_CURRENCIES, ...Object.values(Budget.TABLE.countries).map((c) => c.currency), "USD", ...extra].filter((c) => /^[A-Z]{3}$/.test(c || "")));
   return [...set].map((code) => ({ code, label: `${currencyName(code)} (${code})`, name: currencyName(code) }))
-    .sort((a, b) => a.name.localeCompare(b.name, LANG));
+    .sort((a, b) => a.name.localeCompare(b.name, uiLocale()));
 }
 const currencyOptions = (list, selected) => list.map((o) => `<option value="${esc(o.code)}"${o.code === selected ? " selected" : ""}>${esc(o.label)}</option>`).join("");
 
@@ -3314,11 +3324,13 @@ function parseDecimal(text, maxDecimals = 2) {
   const n = Number(s.replace(",", "."));
   return Number.isFinite(n) ? n : null;
 }
-const fmtRate = (n) => new Intl.NumberFormat(LANG, { maximumSignificantDigits: 4 }).format(n);
-const fmtRateInput = (n) => new Intl.NumberFormat(LANG, { maximumSignificantDigits: 5, useGrouping: false }).format(n);
+// The decimal mark of the chosen language, for prices written back into a field (she may type a comma or a point; both are read)
+const decimalMark = () => new Intl.NumberFormat(uiLocale()).formatToParts(1.5).find((p) => p.type === "decimal")?.value || ".";
+const fmtRate = (n) => new Intl.NumberFormat(uiLocale(), { maximumSignificantDigits: 4 }).format(n);
+const fmtRateInput = (n) => new Intl.NumberFormat(uiLocale(), { maximumSignificantDigits: 5, useGrouping: false }).format(n);
 const fmtRateDate = (iso) => {
   const d = new Date(`${iso}T12:00:00Z`);
-  return Number.isNaN(d.getTime()) ? iso : new Intl.DateTimeFormat(LANG, { month: "short", day: "numeric", timeZone: "UTC" }).format(d);
+  return Number.isNaN(d.getTime()) ? iso : new Intl.DateTimeFormat(uiLocale(), { month: "short", day: "numeric", timeZone: "UTC" }).format(d);
 };
 
 // ---- focus: after a redraw, find the row's button again by its line key ----
@@ -3446,7 +3458,7 @@ $("budgetBody").addEventListener("submit", (e) => {
   render();
   $("budTitleH")?.focus();
   const said = totalText();
-  bsay(t("budReady", { amount: said.charAt(0).toLocaleUpperCase(LANG) + said.slice(1), n: next.travelers }));
+  bsay(t("budReady", { amount: said.charAt(0).toLocaleUpperCase(uiLocale()) + said.slice(1), n: next.travelers }));
 });
 
 // "about 4,800 euros" for a status sentence: plain words from Intl, no symbols
@@ -3463,7 +3475,7 @@ const kindOf = (est) => (est ? "round" : "exact");
 const shownCode = (B) => (bud.showSecond && B.second ? B.second : B.main);
 const BUD_DOT = '<span aria-hidden="true" class="budDot"> · </span><span class="sr">, </span>';
 const oneAmt = (totals, code, kind, bare = false) => (Number.isFinite(totals?.[code]) ? `<span class="budAmt">${amt(totals[code], code, kind, bare).html}</span>` : "");
-const plainNum = (v) => new Intl.NumberFormat(LANG, { maximumFractionDigits: 0 }).format(v);
+const plainNum = (v) => new Intl.NumberFormat(uiLocale(), { maximumFractionDigits: 0 }).format(v);
 const BUD_CATS = [["stay", "budCatStay"], ["food", "budCatFood"], ["transport", "budCatTransport"], ["tickets", "budCatTickets"], ["other", "budCatOther"]];
 
 function budPageHtml(B) {
@@ -3618,7 +3630,7 @@ function lineHtml(B, l, c) {
   if (l.kind === "stay") {
     const stay = stayOf(c);
     detail = stay ? t("budStayAt", { name: stay.name }) : t("budNoHotel");
-  } else if (l.kind === "leg") detail = t("budLegDetail", { km: new Intl.NumberFormat(LANG).format(Math.round(l.km / 10) * 10), n: B.travelers });
+  } else if (l.kind === "leg") detail = t("budLegDetail", { km: new Intl.NumberFormat(uiLocale()).format(Math.round(l.km / 10) * 10), n: B.travelers });
   const unit = none ? null : l.tag === "yours" ? l.unit : unitIn(l.unit, B.main);   // her price stays in the currency she typed
   const tag = l.tag === "yours" ? `<span class="budTag yours"><span class="ico ico-check" aria-hidden="true"></span>${esc(t("budYourPrice"))}</span>`
     : l.tag === "estimate" ? `<span class="budTag est"><span class="ico ico-est" aria-hidden="true"></span>${esc(t("budEstimate"))}</span>` : "";
@@ -3808,7 +3820,7 @@ function openBudEdit(key, opener) {
   $("budEditLabelRow").hidden = l.kind !== "other";
   $("budEditLabel").value = l.kind === "other" ? l.label || "" : "";
   $("budEditPriceLbl").textContent = t(PRICE_LABEL[l.kind]);
-  $("budEditPrice").value = mine ? String(item.amount).replace(".", LANG === "es" ? "," : ".") : "";
+  $("budEditPrice").value = mine ? String(item.amount).replace(".", decimalMark()) : "";
   const cur = mine ? item.currency : B.main, extra = [B.main, B.second, cur].filter(Boolean);
   $("budEditCur").innerHTML = currencyOptions(currencyList(...extra).filter((o) => extra.includes(o.code)), cur);
   const hasQty = ["stay", "food", "local"].includes(l.kind);
@@ -3839,7 +3851,7 @@ function budInfoHtml(B, l) {
     const c = l.kind === "leg" ? B.cities.find((x) => x.city === l.from || x.cities.includes(l.from)) : B.cities.find((x) => x.keys.includes(l.key));
     if (c && l.kind !== "stop") {
       out.push(`<p class="muted">${esc(c.world || !c.country ? t("budBasisWorld")
-        : t("budBasis", { country: regionName(c.country), level: t("budLevel" + c.tier), style: styleName(B.style).toLocaleLowerCase(LANG) }))}</p>`);
+        : t("budBasis", { country: regionName(c.country), level: t("budLevel" + c.tier), style: styleName(B.style).toLocaleLowerCase(uiLocale()) }))}</p>`);
     }
     if (l.kind === "stay") {
       const usd = l.taxUSD > 0 ? { amount: l.taxUSD, currency: "USD" } : null;   // the table is in dollars: "about $5"
@@ -3904,7 +3916,7 @@ function setBudMode(mode) {
   const e = bud.edit;
   if (!e || e.mode === mode) return;
   const price = parseDecimal($("budEditPrice").value), mult = (budQtyNow() ?? e.line.qty) * e.line.per;
-  if (price !== null && mult > 0) $("budEditPrice").value = String(Math.round((mode === "total" ? price * mult : price / mult) * 100) / 100).replace(".", LANG === "es" ? "," : ".");
+  if (price !== null && mult > 0) $("budEditPrice").value = String(Math.round((mode === "total" ? price * mult : price / mult) * 100) / 100).replace(".", decimalMark());
   e.mode = mode;
   budPaintMode();
   budEditPreview();

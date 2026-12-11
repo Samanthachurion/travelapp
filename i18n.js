@@ -1,6 +1,7 @@
 // Trip Itinerary: the words the app shows.
 // Every message app.js writes into the page comes from this table through t(key, values).
-// English, plus Spanish for the Agent Console and the footer. The language switch comes later (see docs/decisions.md).
+// English (en) and Spanish (es, Latin American, "tú"). Every key in en has a Spanish twin; knowledge/qa-engineer/examples/23-language-switch.mjs
+// checks that. Which language shows, and the "English / Español" control, are at the bottom of this file (docs/decisions.md 2026-12-11).
 // A value is either plain text or a function of the values passed to t(), used for plurals.
 
 const STRINGS = {
@@ -82,18 +83,16 @@ const STRINGS = {
     authSignInButton: "Sign in",
     authAccountButton: "Account",
     authTitle_signIn: "Sign in",
-    authTitle_signUp: "Create an account",
     authTitle_forgot: "Reset your password",
     authTitle_newPassword: "Choose a new password",
     authTitle_account: "Your account",
     authSubmit_signIn: "Sign in",
-    authSubmit_signUp: "Create account",
     authSubmit_forgot: "Send reset link",
     authSubmit_newPassword: "Save new password",
     authWorking: "One moment…",
     authSignedIn: "You're signed in.",
     authSignedOut: "You're signed out. Your trips are still saved on this device.",
-    authStaysSaved: "Signing in is optional. Sign in to see your trips on your phone and your computer. They stay saved on this device either way.",
+    authStaysSaved: "Sign-in is only for the owner of this site, to see the same trips on every device. You don't need it: the app works fully without it, and your trips stay saved on this device.",
     authSavedHere: "Your trips are saved in your account, so they show up wherever you sign in. Signing out keeps them on this device too.",
     // Trip sync (sync.js), the line under it in the Account sheet
     authSync_synced: "Trips synced",
@@ -102,12 +101,11 @@ const STRINGS = {
     authSync_failed: "Couldn't sync right now. We'll try again in a minute.",
     authSync_full: "Some trips couldn't be copied to your account: it holds up to 100 trips, each up to 512 KB. They're still saved on this device.",
     authSync_otherAccount: "The trips on this device were synced with a different account, so they aren't copied to this one.",
-    authCheckEmail: ({ email }) => `Check your email (${email}) for a link to finish creating your account.`,
     authResetSent: "If an account uses that email, we've sent a link to reset the password. Open it in this browser.",
     authPasswordSaved: "Password changed. You're signed in.",
     authGoogleFailed: "Google sign-in didn't finish. Please try again.",
     authLinkFailed: "That link didn't work. It may have expired or been opened in a different browser. Ask for a new one.",
-    authLinkOtherBrowser: "That link couldn't sign you in here. Links only work in the browser where you asked for them. If you were confirming your email, it's confirmed now: sign in below. If you were resetting your password, ask for a new link in this browser.",
+    authLinkOtherBrowser: "That link couldn't sign you in here. Links only work in the browser where you asked for them. Ask for a new link in this browser.",
     authNeedEmail: "Enter your email address.",
     authNeedPassword: "Enter a password of at least 8 characters.",
     authError_invalid_credentials: "That email and password don't match. Try again, or reset your password.",
@@ -118,7 +116,7 @@ const STRINGS = {
     authError_over_request_rate_limit: "Too many tries. Wait a few minutes and try again.",
     authError_email_address_invalid: "Check the email address and try again.",
     authError_validation_failed: "Check the email address and try again.",
-    authError_signup_disabled: "New accounts can't be created right now.",
+    authError_signup_disabled: "Sign-in is only for the owner of this site. The app works fully without it.",
     authError_provider_disabled: "This sign-in option isn't turned on yet.",
     authError_offline: "Couldn't reach the sign-in service. Check your internet connection.",
     authError_other: "Something went wrong. Please try again.",
@@ -133,6 +131,10 @@ const STRINGS = {
     // Agent Console (agents.html, console.js). The team list is public; chat is super_admin only (the server checks).
     consoleTitle: "Agents",
     consoleIntro: "Chat with the team that builds this app. Changes they suggest are saved to GitHub only when you approve them.",
+    // What everyone else sees (agents.html): only the team's names and what each one does.
+    consoleVisitorIntro: "Meet the team of AI helpers that builds and checks this app.",
+    consoleVisitorTagline: ({ n }) => `${n} experts, each with their own job.`,
+    consoleOwnerSignIn: "Owner sign in",
     consoleLoading: "Loading the team…",
     consoleNotSetUpTitle: "Sign-in isn't set up yet",
     consoleNotSetUp: "The Agent Console needs sign-in with an admin account. The setup guide shows how to turn it on.",
@@ -195,7 +197,7 @@ const STRINGS = {
 
     // Agent Console: "Get your team ready" checklist (shown until chat is available)
     consoleReadyTitle: "Get your team ready",
-    consoleReadyIntro: "Everyone can meet the team. Only the site owner can chat with them. If that's you, here's what's left.",
+    consoleReadyIntro: "Here's what's left before you can chat with the team.",
     consoleReadyCount: ({ done, total }) => `${done} of ${total} done`,
     consoleReadyAllDone: "Your team is ready. Pick someone and say hello.",
     consoleStep1Title: "Turn on sign-in",
@@ -841,16 +843,54 @@ const STRINGS = {
     todoSug_packAdapter: "Plug adapter",
     todoSug_packMeds: "Medicines",
     todoSug_packShoes: "Comfortable walking shoes",
+
+    // Language switch and pages not yet translated
+    langGroupLabel: "Language / Idioma",
+    langNote: "This page is only in English for now.",
+    pagesNavLabel: "Pages",
+    photoUnknownAuthor: "Unknown author",
+
+    // Fixed text in index.html: sign-in sheet, the add-a-stop card, import, Google Maps key
+    authEmail: "Email",
+    authPassword: "Password",
+    authGoogle: "Continue with Google",
+    authOr: "or use your email",
+    authForgotIntro: "Enter your account email. We'll send you a link to choose a new password.",
+    authForgotLink: "Forgot password?",
+    authBackLink: "Back to sign in",
+    authAdmin: "Admin",
+    authSignOut: "Sign out",
+    authClose: "Close",
+    mapNoKey: "Add a Google Maps key (below the list) to see your stops on the map.",
+    clearAll: "Clear all",
+    addNameLabel: "Place name",
+    addNamePlaceholder: "Start typing, e.g. Eiffel Tower",
+    addHint: "Pick a suggestion and the address fills in for you.",
+    addAddressLabel: "Address",
+    addAddressPlaceholder: "e.g. Champ de Mars, 5 Av. Anatole France, Paris",
+    addNoteLabel: "Note (optional)",
+    addNotePlaceholder: "e.g. Tickets at 10:00",
+    addSubmit: "Add to itinerary",
+    importTitle: "Import a Google Maps list",
+    importStep1: "Open your list in Google Maps and scroll to the bottom so every place loads.",
+    importStep2: "Select the whole list, copy it, and paste it below.",
+    importPlaceholder: "Paste your Google Maps list here",
+    importButton: "Import places",
+    keyTitle: "Google Maps key",
+    keyIntro: "The map needs a Google Maps API key (Maps JavaScript API, Geocoding API and Places API (New)). It is saved only in this browser.",
+    keyPlaceholder: "Paste API key",
   },
 
-  // Spanish, for the language switch that comes later (LANG stays "en" until then). Agent Console and footer only;
-  // a key missing here falls back to English.
+  // Spanish. A key missing here would fall back to English, so add it here whenever you add one to en.
   es: {
     navTrip: "Mis viajes", navHowItWorks: "Cómo funciona", navResources: "Recursos", navGuide: "Guía de configuración", navAgents: "Agentes",
     consoleTitle: "Agentes",
     consoleIntro: "Chatea con el equipo que construye esta app. Los cambios que propongan se guardan en GitHub solo si tú los apruebas.",
+    consoleVisitorIntro: "Conoce al equipo de asistentes de IA que construye y revisa esta app.",
+    consoleVisitorTagline: ({ n }) => `${n} especialistas, cada uno con su tarea.`,
+    consoleOwnerSignIn: "Acceso de la dueña",
     consoleReadyTitle: "Prepara a tu equipo",
-    consoleReadyIntro: "Todo el mundo puede conocer al equipo. Solo la persona dueña del sitio puede chatear con él. Si eres tú, esto es lo que falta.",
+    consoleReadyIntro: "Esto es lo que falta para que puedas chatear con el equipo.",
     consoleReadyCount: ({ done, total }) => `${done} de ${total} listos`,
     consoleReadyAllDone: "Tu equipo está listo. Elige a alguien y saluda.",
     consoleStep1Title: "Activa el inicio de sesión",
@@ -1053,9 +1093,9 @@ const STRINGS = {
     tripSummary: ({ stops, cities }) => `${stops} ${stops === 1 ? "parada" : "paradas"} en ${cities} ${cities === 1 ? "ciudad" : "ciudades"}`,
     emptyTrip: "Aún no hay paradas. Usa Añadir un lugar para añadir la primera.",
     authSignedOut: "Cerraste sesión. Tus viajes siguen guardados en este dispositivo.",
-    authStaysSaved: "Iniciar sesión es opcional. Inicia sesión para ver tus viajes en el móvil y en el ordenador. Se quedan guardados en este dispositivo de todos modos.",
+    authStaysSaved: "Iniciar sesión es solo para la persona dueña de este sitio, para ver los mismos viajes en todos sus dispositivos. No lo necesitas: la app funciona completa sin iniciar sesión y tus viajes se quedan guardados en este dispositivo.",
     authSavedHere: "Tus viajes se guardan en tu cuenta, así que aparecen donde inicies sesión. Si cierras sesión, también se quedan en este dispositivo.",
-    authLinkOtherBrowser: "Ese enlace no pudo iniciar tu sesión aquí. Los enlaces solo funcionan en el navegador donde los pediste. Si estabas confirmando tu correo, ya está confirmado: inicia sesión abajo. Si estabas cambiando la contraseña, pide un enlace nuevo en este navegador.",
+    authLinkOtherBrowser: "Ese enlace no pudo iniciar tu sesión aquí. Los enlaces solo funcionan en el navegador donde los pediste. Pide un enlace nuevo en este navegador.",
     authSync_synced: "Viajes sincronizados",
     authSync_syncing: "Sincronizando…",
     authSync_offline: "Sin conexión, se sincronizará más tarde",
@@ -1557,10 +1597,112 @@ const STRINGS = {
     todoSug_packAdapter: "Adaptador de enchufe",
     todoSug_packMeds: "Medicinas",
     todoSug_packShoes: "Calzado cómodo para caminar",
+
+    // Cuenta, direcciones, importación y mapa
+    openInGoogleMaps: "Abrir en Google Maps ↗",
+    removeStop: "Quitar",
+    removeStopNamed: ({ name }) => `Quitar ${name}`,
+    confirmClearAll: "¿Quitar todas las paradas de tu itinerario?",
+    gettingAddress: "Obteniendo la dirección…",
+    addressFilledIn: "Dirección completada. Añade una nota si quieres y pulsa Añadir.",
+    addressNotFetched: "No pudimos obtener esa dirección. Escríbela tú.",
+    findingAddress: "Buscando la dirección…",
+    addressNotFound: "No encontramos esa dirección. Prueba añadiendo la ciudad y el país, p. ej. \"5 Av. Anatole France, París, Francia\".",
+    importEmpty: "Pega primero tu lista.",
+    importProgress: ({ n, total }) => `Buscando lugares… ${n} de ${total}`,
+    importAdded: ({ n }) => (n === 1 ? "Se añadió 1 lugar." : `Se añadieron ${n} lugares.`),
+    importAlready: ({ n }) => (n === 1 ? "1 ya estaba en tu viaje." : `${n} ya estaban en tu viaje.`),
+    importMissing: ({ n }) => (n === 1 ? "No encontramos 1; añádelo con el formulario de arriba:" : `No encontramos ${n}; añádelos con el formulario de arriba:`),
+    mapKeyRejected: "Google Maps rechazó la clave de API. Revisa la clave, que Maps JavaScript API esté activada y que este sitio web tenga permiso.",
+    mapLoadFailed: "No se pudo cargar Google Maps. Revisa tu conexión a internet.",
+    authSignInButton: "Iniciar sesión",
+    authAccountButton: "Cuenta",
+    authTitle_signIn: "Iniciar sesión",
+    authTitle_forgot: "Restablecer tu contraseña",
+    authTitle_newPassword: "Elige una contraseña nueva",
+    authTitle_account: "Tu cuenta",
+    authSubmit_signIn: "Iniciar sesión",
+    authSubmit_forgot: "Enviar enlace",
+    authSubmit_newPassword: "Guardar contraseña nueva",
+    authWorking: "Un momento…",
+    authSignedIn: "Iniciaste sesión.",
+    authResetSent: "Si hay una cuenta con ese correo, te enviamos un enlace para restablecer la contraseña. Ábrelo en este navegador.",
+    authPasswordSaved: "Contraseña cambiada. Iniciaste sesión.",
+    authGoogleFailed: "No se completó el inicio de sesión con Google. Inténtalo de nuevo.",
+    authLinkFailed: "Ese enlace no funcionó. Puede que haya caducado o que lo abrieras en otro navegador. Pide uno nuevo.",
+    authNeedEmail: "Escribe tu correo electrónico.",
+    authNeedPassword: "Escribe una contraseña de al menos 8 caracteres.",
+    authError_invalid_credentials: "Ese correo y esa contraseña no coinciden. Inténtalo de nuevo o restablece tu contraseña.",
+    authError_email_not_confirmed: "Primero confirma tu correo. Revisa tu bandeja de entrada: te enviamos un enlace.",
+    authError_weak_password: "Elige una contraseña más larga, de al menos 8 caracteres.",
+    authError_same_password: "Elige una contraseña que no hayas usado antes aquí.",
+    authError_over_email_send_rate_limit: "Se enviaron demasiados correos. Espera unos minutos e inténtalo de nuevo.",
+    authError_over_request_rate_limit: "Demasiados intentos. Espera unos minutos e inténtalo de nuevo.",
+    authError_email_address_invalid: "Revisa el correo electrónico e inténtalo de nuevo.",
+    authError_validation_failed: "Revisa el correo electrónico e inténtalo de nuevo.",
+    authError_signup_disabled: "Iniciar sesión es solo para la persona dueña de este sitio. La app funciona completa sin iniciar sesión.",
+    authError_provider_disabled: "Esta forma de iniciar sesión aún no está activada.",
+    authError_offline: "No pudimos conectar con el servicio de inicio de sesión. Revisa tu conexión a internet.",
+    authError_other: "Algo salió mal. Inténtalo de nuevo.",
+    consoleChatWith: ({ name }) => `Chatear con ${name}`,
+    consoleLines: ({ add, del }) => `+${add} −${del}`,
+
+    // Idioma y páginas que aún no están traducidas
+    langGroupLabel: "Language / Idioma",
+    langNote: "Esta página todavía está solo en inglés.",
+    pagesNavLabel: "Páginas",
+    photoUnknownAuthor: "Autor desconocido",
+
+    // Texto fijo de index.html: inicio de sesión, tarjeta para añadir una parada, importación, clave de Google Maps
+    authEmail: "Correo electrónico",
+    authPassword: "Contraseña",
+    authGoogle: "Continuar con Google",
+    authOr: "o usa tu correo",
+    authForgotIntro: "Escribe el correo de tu cuenta. Te enviaremos un enlace para elegir una contraseña nueva.",
+    authForgotLink: "¿Olvidaste tu contraseña?",
+    authBackLink: "Volver a iniciar sesión",
+    authAdmin: "Admin",
+    authSignOut: "Cerrar sesión",
+    authClose: "Cerrar",
+    mapNoKey: "Añade una clave de Google Maps (debajo de la lista) para ver tus paradas en el mapa.",
+    clearAll: "Borrar todo",
+    addNameLabel: "Nombre del lugar",
+    addNamePlaceholder: "Empieza a escribir, p. ej. Torre Eiffel",
+    addHint: "Elige una sugerencia y la dirección se completa sola.",
+    addAddressLabel: "Dirección",
+    addAddressPlaceholder: "p. ej. Champ de Mars, 5 Av. Anatole France, París",
+    addNoteLabel: "Nota (opcional)",
+    addNotePlaceholder: "p. ej. Entradas a las 10:00",
+    addSubmit: "Añadir al itinerario",
+    importTitle: "Importar una lista de Google Maps",
+    importStep1: "Abre tu lista en Google Maps y baja hasta el final para que carguen todos los lugares.",
+    importStep2: "Selecciona toda la lista, cópiala y pégala abajo.",
+    importPlaceholder: "Pega aquí tu lista de Google Maps",
+    importButton: "Importar lugares",
+    keyTitle: "Clave de Google Maps",
+    keyIntro: "El mapa necesita una clave de API de Google Maps (Maps JavaScript API, Geocoding API y Places API (New)). Se guarda solo en este navegador.",
+    keyPlaceholder: "Pega la clave",
   },
 };
 
+// Which language shows (docs/decisions.md 2026-12-11): the choice saved on this device (Store.loadLang), else Spanish when the
+// phone's first language is Spanish, else English. The QA examples force Spanish by rewriting the next line to `let LANG = "es";`,
+// so the pick below only runs while it still says "en".
 let LANG = "en";
+const LANG_NAMES = Object.freeze({ en: "English", es: "Español" });   // each language is named in itself, so these are never translated
+function pickLang() {
+  try {
+    const saved = typeof Store !== "undefined" ? Store.loadLang() : null;
+    if (saved) return saved;
+    const first = (navigator.languages && navigator.languages[0]) || navigator.language || "";
+    return String(first).toLowerCase().split("-")[0] === "es" ? "es" : "en";
+  } catch { return "en"; }
+}
+if (LANG === "en") LANG = pickLang();
+// The locale for dates, numbers, money, lists and sorting. Plain "es" today, as the Budget design asks (decimal comma, "4.960 €":
+// docs/design/budget/ux.md). Latin American Spanish would be "es-419" (12,345.5): change this one line to switch, and update 19-budget-qa.mjs.
+// A function, so it follows LANG if a test changes it later.
+function uiLocale() { return LANG; }
 
 // t("stopAdded", { name, city }) -> 'Added "Louvre" in Paris.'
 // Falls back to English, then to the key itself, so a missing string never breaks the page.
@@ -1579,7 +1721,61 @@ function applyText(root = document) {
     if (el.dataset.i18nAttr) el.setAttribute(el.dataset.i18nAttr, text); else el.textContent = text;
   });
 }
+
+// ---- the "English / Español" switch ----
+// Any element with data-lang-switch="head" (header) or "foot" (footer) becomes the switch. Choosing a language saves it and reloads the
+// page, so every word, date and number is drawn again in one pass. A reload keeps the trip (it is in the URL); app.js's langKeep() adds the
+// view, and history.state carries both across the reload without touching storage.
+function setLanguage(code, where = "") {
+  if (code === LANG || !LANG_NAMES[code]) return;
+  if (typeof Store !== "undefined") Store.saveLang(code);
+  const keep = typeof langKeep === "function" ? langKeep() : {};
+  try { history.replaceState({ ...(history.state || {}), ...keep, langFocus: where }, ""); } catch { /* the reload still works */ }
+  location.reload();
+}
+
+function renderLangSwitches(root = document) {
+  root.querySelectorAll("[data-lang-switch]").forEach((host) => {
+    host.replaceChildren();
+    host.classList.add("langSwitch");
+    host.setAttribute("role", "group");
+    host.setAttribute("aria-label", t("langGroupLabel"));
+    for (const code of Object.keys(LANG_NAMES)) {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.lang = code;                                   // read in its own language by a screen reader
+      b.textContent = LANG_NAMES[code];
+      b.setAttribute("aria-pressed", String(code === LANG));
+      b.addEventListener("click", () => setLanguage(code, host.dataset.langSwitch));
+      host.append(b);
+    }
+  });
+  // After a switch the page was reloaded: put the keyboard back on the control she used.
+  const where = history.state && history.state.langFocus;
+  if (where) {
+    const host = [...document.querySelectorAll("[data-lang-switch]")].find((h) => h.dataset.langSwitch === where);
+    host?.querySelector('[aria-pressed="true"]')?.focus();
+    try { const { langFocus, ...rest } = history.state; history.replaceState(rest, ""); } catch { /* nothing to clean */ }
+  }
+}
+
+// A page whose text is not translated yet (data-lang-fixed="en") says so, and marks its text as English for screen readers.
+function markFixedPages(root = document) {
+  if (LANG === "en") return;
+  root.querySelectorAll("[data-lang-fixed]").forEach((el) => {
+    if (el.dataset.langFixed === LANG || el.querySelector(":scope > .langNote")) return;
+    el.lang = el.dataset.langFixed;
+    const note = document.createElement("p");
+    note.className = "langNote muted";
+    note.lang = LANG;
+    note.textContent = t("langNote");
+    el.prepend(note);
+  });
+}
+
 if (typeof document !== "undefined") {
-  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", () => applyText());
-  else applyText();
+  document.documentElement.lang = LANG;   // screen readers, spell check, and the language sent to Google, Wikipedia and speech
+  const start = () => { applyText(); renderLangSwitches(); markFixedPages(); };
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start);
+  else start();
 }

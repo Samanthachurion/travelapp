@@ -1284,3 +1284,38 @@ button.rowToggle:focus-visible { outline: 3px solid var(--focus); outline-offset
   .todoRingDone { stroke: Highlight; } .todoRingBack { stroke: GrayText; }
   .todoBadge { border: 1px solid CanvasText; }
 }
+
+/* ===== Language switch: "English / Español" (i18n.js builds it into every [data-lang-switch]) =====
+   Two buttons in one pill, in the header and in the footer. The chosen one is filled, bold and checked (not colour alone).
+   Each target is 44px high. On a phone the header copy sits on its own row; on the trip page the footer copy is enough. */
+.langSwitch {
+  display: inline-flex; flex: none; gap: 2px; padding: 2px; max-width: 100%;
+  border: 1px solid var(--line); border-radius: 999px; background: var(--soft);
+}
+.langSwitch button {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 44px; min-height: 44px; padding: 0 14px;
+  border: 2px solid transparent; border-radius: 999px; background: transparent; color: var(--text);
+  font: inherit; font-size: .92rem; font-weight: 600; cursor: pointer;
+}
+.langSwitch button:hover { background: var(--card); }
+.langSwitch button[aria-pressed="true"] { background: var(--card); border-color: var(--green-text); color: var(--green-text); font-weight: 700; }
+.langSwitch button[aria-pressed="true"]::before {
+  content: ""; width: 14px; height: 14px; background: currentColor;
+  -webkit-mask: var(--ico-check) center / contain no-repeat; mask: var(--ico-check) center / contain no-repeat;
+}
+.langSwitch button:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.top > div.langSwitch { flex: none; margin-left: 8px; }   /* beats ".top > div:not(.flag)" (the brand box) */
+.top .topNav + .langSwitch + .accountBtn { margin-left: 8px; }
+.foot .langSwitch { margin-top: 8px; }
+.langNote { margin: 0 0 12px; }
+@media (max-width: 600px) {
+  .top .langSwitch { order: 4; margin: 0 auto 0 0; }
+  body[data-view="plannerView"] .top .langSwitch { display: none; }   /* the trip page has little room: its footer copy stays */
+}
+@media (forced-colors: active) {
+  .langSwitch button[aria-pressed="true"] { border-color: Highlight; }
+  .langSwitch button[aria-pressed="true"]::before { forced-color-adjust: none; background: CanvasText; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .langSwitch button { transition: background-color .15s ease-out, border-color .15s ease-out; }
+}

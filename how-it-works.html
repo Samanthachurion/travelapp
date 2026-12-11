@@ -10,14 +10,15 @@
 <body class="page">
   <header class="top glassBar">
     <a class="home" href="./"><div class="flag" aria-hidden="true">🌍</div><span class="brand">My Trip Itinerary</span></a>
-    <nav class="topNav" aria-label="Pages">
+    <nav class="topNav" aria-label="Pages" data-i18n="pagesNavLabel" data-i18n-attr="aria-label">
       <a href="./" data-i18n="navTrip">Trip</a>
       <a href="how-it-works.html" aria-current="page" data-i18n="navHowItWorks">How it works</a>
       <a href="resources.html" data-i18n="navResources">Resources</a>
       <a href="agents.html" data-admin-only hidden data-i18n="navAgents">Agents</a>
     </nav>
+    <div data-lang-switch="head"></div>
   </header>
-  <main class="prose">
+  <main class="prose" data-lang-fixed="en">
     <h1>How it works</h1>
     <p class="lead">Add the places you want to see. The app finds them, groups them by city and puts each city's stops in an easy walking order.</p>
 
@@ -75,7 +76,7 @@
       <li><strong>Sign out</strong> leaves your trips on that device.</li>
       <li><strong>Only you</strong> can see your trips. The database only returns the rows that belong to the signed-in account. A device that was synced with one account never sends its trips to another.</li>
     </ul>
-    <p>Sign-ups are closed for now, so only accounts the owner made can sign in. Continue with Google is not switched on.</p>
+    <p>Sign-in is only for the owner of this site: there is no way to create an account in the app, and sign-ups are off in Supabase too. Everyone else uses the app fully without signing in; trips stay saved on their device. Continue with Google is not switched on.</p>
 
     <h2>Where your data is kept</h2>
     <ul>
@@ -88,7 +89,7 @@
     <p>A team of AI agents builds and looks after this app, each with one job, a name, a personality and its own knowledge notes taken from official documentation. Giulia, the orchestrator, plans the work and hands it to the expert who owns it: for example Marco for maps and places, Wren for flows and wording, Sable for the look, Bruno for security, and Tess, who tests every change in a real browser before it ships. <a href="agents.html" data-i18n="howMeetTeam">Meet the team that builds this app</a></p>
 
     <h2>The Agent Console (admins only)</h2>
-    <p>The <strong>Agents</strong> page lets the site owner chat with any agent from the browser. Everyone can see the team. Chat is not turned on yet: it needs the owner to add a Claude key and a GitHub token in Netlify first. Once it is on, it works like this.</p>
+    <p>The <strong>Agents</strong> page lets the site owner chat with any agent from the browser. Everyone else sees only the team: each agent's name and what they do. For the owner, it works like this.</p>
     <ol>
       <li>You pick an agent and ask a question or describe a change.</li>
       <li>The agent answers with its own instructions, its own knowledge folder and the model named in its file. It can read the current files on GitHub.</li>
@@ -113,8 +114,10 @@
   <footer class="foot">
     <p data-i18n="footerDisclaimer">General information, not legal or travel-booking advice. Always check opening hours and tickets on official sites.</p>
     <p class="footLinks"><a href="resources.html" data-i18n="navResources">Resources</a> · <a href="how-it-works.html" data-i18n="navHowItWorks">How it works</a> · <a href="agents.html" data-i18n="footerAgents">Agent team</a> · <a href="https://github.com/Samanthachurion/travelapp" target="_blank" rel="noopener noreferrer" aria-label="Source code on GitHub (opens in a new tab)" data-i18n="footerSourceLabel" data-i18n-attr="aria-label"><span data-i18n="footerSource">Source code on GitHub</span> ↗</a></p>
+    <div data-lang-switch="foot"></div>
   </footer>
   <script src="config.js"></script>
+  <script src="store.js"></script>
   <script src="i18n.js"></script>
   <script src="auth.js"></script>
 </body>

@@ -10,11 +10,12 @@
   <header class="top">
     <div class="flag" aria-hidden="true">🌍</div>
     <div><a class="brand" href="index.html">My Trip Itinerary</a></div>
-    <nav class="topNav" aria-label="Pages">
+    <nav class="topNav" aria-label="Pages" data-i18n="pagesNavLabel" data-i18n-attr="aria-label">
       <a href="how-it-works.html" data-i18n="navHowItWorks">How it works</a>
       <a href="resources.html" data-i18n="navResources">Resources</a>
       <a href="agents.html" data-i18n="navAgents" data-admin-only hidden>Agents</a>
     </nav>
+    <div data-lang-switch="head"></div>
     <button id="accountBtn" class="accountBtn" type="button" aria-haspopup="dialog" hidden>Sign in</button>
   </header>
 
@@ -22,39 +23,38 @@
   <dialog id="authDialog" class="sheet" aria-labelledby="authTitle">
     <div class="sheetHead">
       <h2 id="authTitle">Sign in</h2>
-      <form method="dialog"><button id="authClose" class="link closeBtn" aria-label="Close">Close</button></form>
+      <form method="dialog"><button id="authClose" class="link closeBtn" aria-label="Close" data-i18n="authClose" data-i18n-attr="aria-label"><span data-i18n="authClose">Close</span></button></form>
     </div>
 
-    <div data-view="signIn signUp">
-      <p class="muted" data-i18n="authStaysSaved">Signing in is optional. Sign in to see your trips on your phone and your computer. They stay saved on this device either way.</p>
-      <button type="button" id="googleBtn" class="googleBtn">Continue with Google</button>
-      <p class="or"><span>or use your email</span></p>
+    <div data-view="signIn">
+      <p class="muted" data-i18n="authStaysSaved">Sign-in is only for the owner of this site, to see the same trips on every device. You don't need it: the app works fully without it, and your trips stay saved on this device.</p>
+      <button type="button" id="googleBtn" class="googleBtn" data-i18n="authGoogle">Continue with Google</button>
+      <p class="or"><span data-i18n="authOr">or use your email</span></p>
     </div>
-    <p data-view="forgot" class="muted">Enter the email you signed up with. We'll send you a link to choose a new password.</p>
+    <p data-view="forgot" class="muted" data-i18n="authForgotIntro">Enter your account email. We'll send you a link to choose a new password.</p>
 
     <form id="authForm" novalidate>
-      <label data-view="signIn signUp forgot">Email
+      <label data-view="signIn forgot"><span data-i18n="authEmail">Email</span>
         <input id="authEmail" type="email" autocomplete="email" inputmode="email" autocapitalize="off" spellcheck="false" />
       </label>
-      <label data-view="signIn signUp newPassword">Password
+      <label data-view="signIn newPassword"><span data-i18n="authPassword">Password</span>
         <input id="authPassword" type="password" autocomplete="current-password" minlength="8" />
       </label>
-      <button type="submit" id="authSubmit" class="wide" data-view="signIn signUp forgot newPassword">Sign in</button>
+      <button type="submit" id="authSubmit" class="wide" data-view="signIn forgot newPassword">Sign in</button>
     </form>
     <p id="authMsg" class="msg" role="status" aria-live="polite"></p>
 
     <div class="authLinks">
-      <button type="button" class="link" data-go="forgot" data-view="signIn">Forgot password?</button>
-      <button type="button" class="link" data-go="signUp" data-view="signIn">Create an account</button>
-      <button type="button" class="link" data-go="signIn" data-view="signUp forgot">Back to sign in</button>
+      <button type="button" class="link" data-go="forgot" data-view="signIn" data-i18n="authForgotLink">Forgot password?</button>
+      <button type="button" class="link" data-go="signIn" data-view="forgot" data-i18n="authBackLink">Back to sign in</button>
     </div>
 
     <div data-view="account">
-      <p class="who"><span id="authName"></span> <strong id="authWho"></strong> <span id="authBadge" class="badge" hidden>Admin</span></p>
+      <p class="who"><span id="authName"></span> <strong id="authWho"></strong> <span id="authBadge" class="badge" hidden data-i18n="authAdmin">Admin</span></p>
       <p class="muted" data-i18n="authSavedHere">Your trips are saved in your account, so they show up wherever you sign in. Signing out keeps them on this device too.</p>
       <!-- Trip sync status (sync.js): Trips synced / Syncing… / Offline, will sync later -->
       <p id="authSync" class="muted" role="status" hidden></p>
-      <button type="button" id="signOutBtn" class="wide secondary">Sign out</button>
+      <button type="button" id="signOutBtn" class="wide secondary" data-i18n="authSignOut">Sign out</button>
     </div>
   </dialog>
 
@@ -130,7 +130,7 @@
       <div class="planArea">
         <div class="row">
           <h2 id="yourTripTitle" data-i18n="yourTripTitle">Your trip</h2>
-          <button id="clear" class="link" type="button">Clear all</button>
+          <button id="clear" class="link" type="button" data-i18n="clearAll">Clear all</button>
         </div>
         <div id="groups"></div>
         <section id="budgetArea" class="budgetArea" aria-labelledby="budTitleH" hidden>
@@ -191,42 +191,42 @@
 
       <form id="add" class="card">
         <h2 data-i18n="addStopTitle">Add a stop</h2>
-        <label>Place name
+        <label><span data-i18n="addNameLabel">Place name</span>
           <div class="field">
-            <input id="name" type="text" placeholder="Start typing, e.g. Eiffel Tower" autocomplete="off" required
+            <input id="name" type="text" placeholder="Start typing, e.g. Eiffel Tower" data-i18n="addNamePlaceholder" data-i18n-attr="placeholder" autocomplete="off" required
                    role="combobox" aria-autocomplete="list" aria-controls="suggest" aria-expanded="false" />
             <ul id="suggest" class="suggest" role="listbox" hidden></ul>
           </div>
         </label>
-        <p class="hint">Pick a suggestion and the address fills in for you.</p>
-        <label>Address
-          <input id="address" type="text" placeholder="e.g. Champ de Mars, 5 Av. Anatole France, Paris" required />
+        <p class="hint" data-i18n="addHint">Pick a suggestion and the address fills in for you.</p>
+        <label><span data-i18n="addAddressLabel">Address</span>
+          <input id="address" type="text" placeholder="e.g. Champ de Mars, 5 Av. Anatole France, Paris" data-i18n="addAddressPlaceholder" data-i18n-attr="placeholder" required />
         </label>
-        <label>Note (optional)
-          <input id="note" type="text" placeholder="e.g. Tickets at 10:00" />
+        <label><span data-i18n="addNoteLabel">Note (optional)</span>
+          <input id="note" type="text" placeholder="e.g. Tickets at 10:00" data-i18n="addNotePlaceholder" data-i18n-attr="placeholder" />
         </label>
-        <button type="submit" id="addBtn">Add to itinerary</button>
+        <button type="submit" id="addBtn" data-i18n="addSubmit">Add to itinerary</button>
         <p id="msg" class="msg" role="status"></p>
       </form>
 
       <details id="importBox" class="card">
-        <summary>Import a Google Maps list</summary>
+        <summary data-i18n="importTitle">Import a Google Maps list</summary>
         <ol class="steps">
-          <li>Open your list in Google Maps and scroll to the bottom so every place loads.</li>
-          <li>Select the whole list, copy it, and paste it below.</li>
+          <li data-i18n="importStep1">Open your list in Google Maps and scroll to the bottom so every place loads.</li>
+          <li data-i18n="importStep2">Select the whole list, copy it, and paste it below.</li>
         </ol>
-        <textarea id="importText" rows="6" placeholder="Paste your Google Maps list here"></textarea>
-        <button type="button" id="importBtn">Import places</button>
+        <textarea id="importText" rows="6" placeholder="Paste your Google Maps list here" data-i18n="importPlaceholder" data-i18n-attr="placeholder"></textarea>
+        <button type="button" id="importBtn" data-i18n="importButton">Import places</button>
         <p id="importMsg" class="msg" role="status"></p>
         <ul id="importMissing" class="missing" hidden></ul>
       </details>
 
       <details id="keyBox" class="card">
-        <summary>Google Maps key</summary>
-        <p class="muted">The map needs a Google Maps API key (Maps JavaScript API, Geocoding API and Places API (New)). It is saved only in this browser.</p>
+        <summary data-i18n="keyTitle">Google Maps key</summary>
+        <p class="muted" data-i18n="keyIntro">The map needs a Google Maps API key (Maps JavaScript API, Geocoding API and Places API (New)). It is saved only in this browser.</p>
         <form id="keyForm" class="row">
-          <input id="keyInput" type="text" placeholder="Paste API key" autocomplete="off" spellcheck="false" />
-          <button type="submit">Save</button>
+          <input id="keyInput" type="text" placeholder="Paste API key" data-i18n="keyPlaceholder" data-i18n-attr="placeholder" autocomplete="off" spellcheck="false" />
+          <button type="submit" data-i18n="tripSave">Save</button>
         </form>
       </details>
       <p id="photosNote" class="photosNote" data-i18n="photosFrom" hidden>Photos from Wikimedia Commons</p>
@@ -451,11 +451,12 @@
   <footer class="foot">
     <p data-i18n="footerDisclaimer">General information, not legal or travel-booking advice. Always check opening hours and tickets on official sites.</p>
     <p class="footLinks"><a href="resources.html" data-i18n="navResources">Resources</a> · <a href="how-it-works.html" data-i18n="navHowItWorks">How it works</a> · <a href="agents.html" data-i18n="footerAgents">Agent team</a> · <a href="https://github.com/Samanthachurion/travelapp" target="_blank" rel="noopener noreferrer" aria-label="Source code on GitHub (opens in a new tab)" data-i18n="footerSourceLabel" data-i18n-attr="aria-label"><span data-i18n="footerSource">Source code on GitHub</span> ↗</a></p>
+    <div data-lang-switch="foot"></div>
   </footer>
 
   <script src="config.js"></script>
-  <script src="i18n.js"></script>
   <script src="store.js"></script>
+  <script src="i18n.js"></script>
   <script src="planner.js"></script>
   <script src="budget.js"></script>
   <script src="photos.js"></script>

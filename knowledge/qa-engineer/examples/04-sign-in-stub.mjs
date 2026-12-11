@@ -1,7 +1,7 @@
 // Sign-in tests with a stand-in Supabase. Runs the real app, the real auth.js and the real vendored
 // supabase-js, but every request to https://testproj.supabase.co is answered here (no network).
-// Covers: hidden when not set up, secret key refused, email sign-up (through the confirmation link, and that link opened in
-// another browser) / sign-in / wrong password,
+// Covers: hidden when not set up, secret key refused, no sign-up anywhere (owner-only sign-in, both pages, English and
+// Spanish), sign-in / wrong password, a reset link opened in another browser,
 // profile shown as text (hostile name), sign-out, forgot password + reset link, Continue with Google
 // (PKCE round trip; only when config.js turns Google on), a Google error coming back, the site CSP, and the phone layout.
 // Trip sync (sync.js) is answered with an empty trips table here; it is tested in
@@ -50,10 +50,8 @@ async function newPage({ key = "sb_publishable_test", configured = true, google 
       if (!body.code_verifier) return json(400, { code: "bad_code_verifier", msg: "no verifier" });
       if (body.auth_code === "GOOGLE-CODE") return json(200, session(GOO));
       if (body.auth_code === "RECOVERY-CODE") return json(200, session(ANA));
-      if (body.auth_code === "SIGNUP-CODE") return json(200, session(user("22222222-2222-2222-2222-222222222222", "new@example.com")));
       return json(400, { code: "flow_state_not_found", msg: "invalid flow state" });
     }
-    if (u.pathname === "/auth/v1/signup") return json(200, user("22222222-2222-2222-2222-222222222222", body.email));
     if (u.pathname === "/auth/v1/recover") return json(200, {});
     if (u.pathname === "/auth/v1/user" && req.method() === "PUT") return json(200, ANA);
     if (u.pathname === "/auth/v1/logout") return r.fulfill({ status: 204, body: "" });
@@ -107,15 +105,11 @@ const waitMsg = (page, text) => page.waitForFunction((t) => document.querySelect
   ok(await page.evaluate(() => document.activeElement.id) === "authEmail", "focus starts in the email field");
   ok(await page.isHidden("#googleBtn") && await page.isHidden("#authDialog .or"), "Google not turned on in config.js: no Continue with Google button");
 
-  await page.click("[data-go=signUp]");
-  ok((await page.textContent("#authTitle")) === "Create an account", "Create an account view");
-  await page.fill("#authEmail", "new@example.com"); await page.fill("#authPassword", "short");
+  ok((await page.textContent("#authDialog [data-i18n=authStaysSaved]")).includes("only for the owner of this site"), "sheet says sign-in is for the site owner");
+  await page.fill("#authEmail", "ana@example.com"); await page.fill("#authPassword", "short");
   await page.click("#authSubmit");
   ok((await msg(page)).includes("at least 8"), "short password: asks for 8 characters, nothing sent");
-  ok(!log.calls.some((c) => c.includes("/signup")), "short password: no sign-up request");
-  await page.fill("#authPassword", "long-enough-1"); await page.click("#authSubmit");
-  await waitMsg(page, "Check your email (new@example.com)");
-  ok(log.calls.some((c) => c.startsWith("POST /auth/v1/signup") && c.includes("redirect_to=")), "sign-up sent with a redirect back to the app");
+  ok(!log.calls.some((c) => c.includes("/token")), "short password: no sign-in request");
 
   await page.fill("#authEmail", "ana@example.com"); await page.fill("#authPassword", "wrong-password");
   await page.click("#authSubmit");
@@ -156,43 +150,58 @@ const waitMsg = (page, text) => page.waitForFunction((t) => document.querySelect
   await context.close();
 }
 
-// 3b. Sign-up end to end: Create account, "check your email", the confirmation link lands back on the app signed in.
-// Supabase's email link goes to its verify page, which sends the browser to emailRedirectTo with ?code=.
-// A link opened in another browser (no PKCE verifier there) signs nobody in: the app says so in plain words.
+// 3b. No sign-up anywhere (docs/decisions.md 2026-12-11): sign-in is for the site owner only. Both pages with the sheet, in
+// English and Spanish, have no create-account control, no sign-up view and no sign-up words; nothing ever calls /auth/v1/signup.
+// (The real lock is "Allow new users to sign up" off in Supabase; this checks the app doesn't lead anyone to a dead end.)
+// A reset link opened in another browser (no PKCE verifier there) signs nobody in: the app says so in plain words.
 {
-  const { context, page, log } = await newPage();
-  await page.goto(url + "/");
-  await page.waitForSelector("#accountBtn:not([hidden])");
-  await page.click("#accountBtn"); await page.click("[data-go=signUp]");
-  await page.fill("#authEmail", "new@example.com"); await page.fill("#authPassword", "long-enough-1");
-  const [req] = await Promise.all([page.waitForRequest((r) => r.url().includes("/auth/v1/signup")), page.click("#authSubmit")]);
-  await waitMsg(page, "Check your email (new@example.com)");
-  const sent = req.postDataJSON(), to = new URL(req.url()).searchParams.get("redirect_to");
-  ok(to === url + "/" && sent.code_challenge && sent.code_challenge_method?.toLowerCase() === "s256",
-    "sign-up: the email link will come back to this page (emailRedirectTo = the app's address), with PKCE");
-  ok(await page.evaluate(() => Object.keys(localStorage).some((k) => k.endsWith("-code-verifier"))), "sign-up: the PKCE verifier waits in this browser");
-  ok((await page.textContent("#authTitle")) === "Sign in", "after sign-up the sheet is back on Sign in, with the message");
-  await page.goto(url + "/?code=SIGNUP-CODE");     // the confirmation link, opened in the same browser
-  await page.waitForFunction(() => document.querySelector("#accountBtn").textContent === "Account", null, { timeout: 10000 });
-  ok(log.calls.some((c) => c.includes("grant_type=pkce")), "confirmation link: code exchanged for a session");
-  await page.waitForFunction(() => !location.search.includes("code="));
-  ok(true, "confirmation link: signed in, and the code is removed from the address bar");
-  await page.click("#accountBtn");
-  ok((await page.textContent("#authWho")) === "new@example.com", "confirmation link: the Account sheet shows the new account");
-  ok(log.errors.length === 0 && log.unknown.length === 0, "sign-up: no page errors or unexpected requests " + [...log.errors, ...log.unknown].join("; "));
-  await context.close();
-
-  for (const [what, code] of [["confirmation", "SIGNUP-CODE"], ["password reset", "RECOVERY-CODE"]]) {
-    const other = await newPage();                 // another browser: no verifier
-    await other.page.goto(url + "/?code=" + code);
-    await other.page.waitForFunction(() => document.querySelector("#authDialog").open, null, { timeout: 10000 });
-    const m = await other.page.textContent("#authMsg");
-    ok(/browser where you asked/.test(m) && /confirmed now: sign in below/.test(m) && /ask for a new link/.test(m) &&
-      (await other.page.textContent("#authTitle")) === "Sign in" && !other.page.url().includes("code="),
-      `${what} link opened in another browser: plain message, Sign in open, address bar tidied`);
-    ok((await other.page.textContent("#accountBtn")) === "Sign in" && other.log.errors.length === 0, `${what} link in another browser: nobody signed in, no page errors`);
-    await other.context.close();
+  const SIGNUP_WORDS = /create (an )?account|sign[ -]?up|crear (una )?cuenta|registr/i;
+  for (const [pageName, lang] of [["/", "en"], ["/", "es"], ["/agents.html", "en"], ["/agents.html", "es"]]) {
+    const { context, page, log } = await newPage();
+    if (lang === "es") await page.addInitScript(() => localStorage.setItem("italy-itinerary-lang", "es"));
+    await page.goto(url + pageName);
+    await page.waitForSelector("#accountBtn:not([hidden])");
+    await page.click("#accountBtn");
+    const where = `${pageName} (${lang})`;
+    ok(await page.evaluate(() => !document.querySelector("[data-go=signUp], [data-view~=signUp], [data-i18n=authCreateLink]")),
+      `${where}: no sign-up control or sign-up view in the sheet`);
+    const sheetText = await page.evaluate(() => document.querySelector("#authDialog").textContent);
+    ok(!SIGNUP_WORDS.test(sheetText), `${where}: no create-account words in the sheet`);
+    const allViews = await page.evaluate(() => [...document.querySelectorAll("#authDialog [data-view]")].flatMap((el) => el.dataset.view.split(" ")));
+    ok(allViews.every((v) => ["signIn", "forgot", "newPassword", "account"].includes(v)), `${where}: only Sign in, Forgot password, new password and Account views`);
+    const owner = lang === "es" ? "solo para la persona dueña de este sitio" : "only for the owner of this site";
+    ok((await page.textContent("#authDialog [data-i18n=authStaysSaved]")).includes(owner), `${where}: the sheet says sign-in is for the site owner`);
+    ok(await page.isVisible("[data-go=forgot]"), `${where}: Forgot password? is still there`);
+    // A stale cached page that still had the old link must not open a sign-up view either.
+    await page.evaluate(() => { const b = document.createElement("button"); b.type = "button"; b.dataset.go = "signUp"; b.id = "staleSignUp";
+      document.querySelector("#authDialog .authLinks").appendChild(b); });
+    await page.click("#staleSignUp");
+    ok((await page.textContent("#authTitle")) === (lang === "es" ? "Iniciar sesión" : "Sign in"), `${where}: an old sign-up link opens nothing`);
+    ok(!log.calls.some((c) => c.includes("/signup")) && log.errors.length === 0, `${where}: no sign-up request, no page errors ` + log.errors.join("; "));
+    await context.close();
   }
+  const src = readFileSync(new URL("../../../auth.js", import.meta.url), "utf8");
+  ok(!/\.signUp\s*\(|auth\/v1\/signup/.test(src), "auth.js never calls signUp");
+  const i18n = readFileSync(new URL("../../../i18n.js", import.meta.url), "utf8");
+  ok(!/authTitle_signUp|authSubmit_signUp|authCheckEmail|authCreateLink/.test(i18n), "i18n.js has no sign-up strings left");
+
+  const other = await newPage();                 // a reset link opened in another browser: no verifier
+  await other.page.goto(url + "/?code=RECOVERY-CODE");
+  await other.page.waitForFunction(() => document.querySelector("#authDialog").open, null, { timeout: 10000 });
+  const m = await other.page.textContent("#authMsg");
+  ok(/browser where you asked/.test(m) && /Ask for a new link in this browser/.test(m) && !/confirm/i.test(m) &&
+    (await other.page.textContent("#authTitle")) === "Sign in" && !other.page.url().includes("code="),
+    "reset link opened in another browser: plain message (no sign-up wording), Sign in open, address bar tidied");
+  ok((await other.page.textContent("#accountBtn")) === "Sign in" && other.log.errors.length === 0, "reset link in another browser: nobody signed in, no page errors");
+  await other.context.close();
+
+  // Google (once on) with an address that has no account: Supabase sends the browser back with error_code=signup_disabled.
+  const g = await newPage();
+  await g.page.goto(url + "/?error=access_denied&error_code=signup_disabled&error_description=Signups+not+allowed+for+this+instance");
+  await g.page.waitForFunction(() => document.querySelector("#authDialog").open);
+  ok((await g.page.textContent("#authMsg")).includes("only for the owner of this site") && !g.page.url().includes("error"),
+    "sign-ups off, coming back from Google: says sign-in is for the owner, address bar tidied");
+  await g.context.close();
 }
 
 // 4. Continue with Google (PKCE) and a Google error coming back. Google is on only when config.js says so.

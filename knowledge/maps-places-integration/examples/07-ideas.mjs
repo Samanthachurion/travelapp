@@ -219,6 +219,7 @@ ok(st && st.name === "Colosseum" && st.city === "Roma" && st.wikidata === "Q1028
 
 // ---- failures ----
 fresh(); sparqlStatus = 500;
+wikiBody = (q) => ({ batchcomplete: true, query: { pages: q.get("generator") === "geosearch" ? [{ title: "Colosseum", coordinates: [{ lat: 41.8902, lon: 12.4922 }], pageprops: { wikibase_item: "Q10285", "wikibase-shortdesc": "Ancient amphitheatre in Rome" }, pageviews: { "2026-10-01": 9000, "2026-10-02": 9000 } }] : [] } });
 let g = await Ideas.forCity(ROMA, { lang: "en" });
 ok(g.status === "ok" && g.source === "geosearch" && calls.some((c) => c.url.host === "en.wikipedia.org"), "SPARQL fails: geosearch fallback runs (no new host)");
 fresh(); sparqlStatus = 500; wikiStatus = 500;
@@ -290,7 +291,7 @@ ok(apos && !/[<>\u0000‮]/.test(apos.name) && apos.name.length <= 120, "hostile
 ok(g.items.every((x) => /^Q[1-9]\d{0,12}$/.test(x.qid) && x.lat >= -90 && x.lat <= 90), "hostile: every item has a valid Q id and coordinates");
 fresh(); sparqlBody = { results: { bindings: "nope" } };
 g = await Ideas.forCity(ROMA);
-ok(g.status === "ok" && g.items.length === 0, "hostile: a malformed answer gives an empty list, not an error");
+ok(g.status === "failed" && g.items.length === 0 && !Ideas.cached(ROMA, { lang: "en" }), "hostile: a malformed answer is a failure (Retry) with nothing cached, not 'nothing here'");
 fresh(); const big = JSON.parse(JSON.stringify(SPARQL)); big.pad = "x".repeat(2.1 * 1024 * 1024); sparqlBody = big;
 g = await Ideas.forCity(ROMA);
 ok(g.source === "geosearch" || g.status === "failed", "hostile: a body over 2 MB is not used");

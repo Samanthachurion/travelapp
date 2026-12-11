@@ -10,63 +10,64 @@
 <body class="page">
   <header class="top glassBar">
     <a class="home" href="./"><div class="flag" aria-hidden="true">🌍</div><span class="brand">My Trip Itinerary</span></a>
-    <nav class="topNav" aria-label="Pages">
+    <nav class="topNav" aria-label="Pages" data-i18n="pagesNavLabel" data-i18n-attr="aria-label">
       <a href="./" data-i18n="navTrip">Trip</a>
       <a href="how-it-works.html" data-i18n="navHowItWorks">How it works</a>
       <a href="resources.html" data-i18n="navResources">Resources</a>
       <a href="agents.html" aria-current="page" data-i18n="navAgents">Agents</a>
     </nav>
-    <button id="accountBtn" class="accountBtn" type="button" aria-haspopup="dialog" hidden>Sign in</button>
+    <div data-lang-switch="head"></div>
+    <button id="accountBtn" class="accountBtn" type="button" aria-haspopup="dialog" hidden data-i18n="consoleOwnerSignIn">Owner sign in</button>
   </header>
   <!-- Optional sign-in. Shown only when Supabase is set up in config.js (see auth.js). -->
   <dialog id="authDialog" class="sheet" aria-labelledby="authTitle">
     <div class="sheetHead">
       <h2 id="authTitle">Sign in</h2>
-      <form method="dialog"><button id="authClose" class="link closeBtn" aria-label="Close">Close</button></form>
+      <form method="dialog"><button id="authClose" class="link closeBtn" aria-label="Close" data-i18n="authClose" data-i18n-attr="aria-label"><span data-i18n="authClose">Close</span></button></form>
     </div>
 
-    <div data-view="signIn signUp">
-      <p class="muted">Signing in is optional. Your trip stays saved on this device either way.</p>
-      <button type="button" id="googleBtn" class="googleBtn">Continue with Google</button>
-      <p class="or"><span>or use your email</span></p>
+    <div data-view="signIn">
+      <p class="muted" data-i18n="authStaysSaved">Sign-in is only for the owner of this site, to see the same trips on every device. You don't need it: the app works fully without it, and your trips stay saved on this device.</p>
+      <button type="button" id="googleBtn" class="googleBtn" data-i18n="authGoogle">Continue with Google</button>
+      <p class="or"><span data-i18n="authOr">or use your email</span></p>
     </div>
-    <p data-view="forgot" class="muted">Enter the email you signed up with. We'll send you a link to choose a new password.</p>
+    <p data-view="forgot" class="muted" data-i18n="authForgotIntro">Enter your account email. We'll send you a link to choose a new password.</p>
 
     <form id="authForm" novalidate>
-      <label data-view="signIn signUp forgot">Email
+      <label data-view="signIn forgot"><span data-i18n="authEmail">Email</span>
         <input id="authEmail" type="email" autocomplete="email" inputmode="email" autocapitalize="off" spellcheck="false" />
       </label>
-      <label data-view="signIn signUp newPassword">Password
+      <label data-view="signIn newPassword"><span data-i18n="authPassword">Password</span>
         <input id="authPassword" type="password" autocomplete="current-password" minlength="8" />
       </label>
-      <button type="submit" id="authSubmit" class="wide" data-view="signIn signUp forgot newPassword">Sign in</button>
+      <button type="submit" id="authSubmit" class="wide" data-view="signIn forgot newPassword">Sign in</button>
     </form>
     <p id="authMsg" class="msg" role="status" aria-live="polite"></p>
 
     <div class="authLinks">
-      <button type="button" class="link" data-go="forgot" data-view="signIn">Forgot password?</button>
-      <button type="button" class="link" data-go="signUp" data-view="signIn">Create an account</button>
-      <button type="button" class="link" data-go="signIn" data-view="signUp forgot">Back to sign in</button>
+      <button type="button" class="link" data-go="forgot" data-view="signIn" data-i18n="authForgotLink">Forgot password?</button>
+      <button type="button" class="link" data-go="signIn" data-view="forgot" data-i18n="authBackLink">Back to sign in</button>
     </div>
 
     <div data-view="account">
-      <p class="who"><span id="authName"></span> <strong id="authWho"></strong> <span id="authBadge" class="badge" hidden>Admin</span></p>
-      <p class="muted">Your trip is saved on this device. Signing in doesn't copy it anywhere yet.</p>
-      <button type="button" id="signOutBtn" class="wide secondary">Sign out</button>
+      <p class="who"><span id="authName"></span> <strong id="authWho"></strong> <span id="authBadge" class="badge" hidden data-i18n="authAdmin">Admin</span></p>
+      <p class="muted" data-i18n="authSavedHere">Your trips are saved in your account, so they show up wherever you sign in. Signing out keeps them on this device too.</p>
+      <button type="button" id="signOutBtn" class="wide secondary" data-i18n="authSignOut">Sign out</button>
     </div>
   </dialog>
 
-  <main class="console" id="console" aria-labelledby="consoleTitle">
+  <!-- Starts as the visitor view (names and descriptions only); console.js shows the console to a signed-in super_admin. -->
+  <main class="console visitor" id="console" aria-labelledby="consoleTitle">
     <div class="consoleHead">
       <h1 id="consoleTitle" data-i18n="consoleTitle">Agents</h1>
-      <p data-i18n="consoleIntro">Chat with the team that builds this app. Changes they suggest are saved to GitHub only when you approve them.</p>
+      <p id="consoleIntro" data-i18n="consoleVisitorIntro">Meet the team of AI helpers that builds and checks this app.</p>
     </div>
     <div id="setupBanner" class="banner warn" role="status" hidden></div>
 
     <!-- The team is public (from /team.json); chat opens only for a super_admin (every /api/ call is checked on the server). -->
     <div id="consoleBody" class="consoleBody">
       <nav id="teamPreview" class="team" aria-labelledby="teamName">
-        <a class="sr skipLink" href="#msgInput" data-i18n="consoleSkipToBox">Skip to the message box</a>
+        <a class="sr skipLink" href="#msgInput" hidden data-i18n="consoleSkipToBox">Skip to the message box</a>
         <div class="teamHead">
           <h2 id="teamName" data-i18n="consoleTeamName">Trip Itinerary team</h2>
           <p id="teamTagline" class="teamTagline"></p>
@@ -75,7 +76,7 @@
           <div><strong data-i18n="consoleReadyTitle">Get your team ready</strong> <span id="setupCompactCount"></span></div>
           <button type="button" id="continueSetupBtn" data-i18n="consoleContinueSetup">Continue setup</button>
         </div>
-        <a id="teamAsk" href="#team" data-agent="team">
+        <a id="teamAsk" href="#team" data-agent="team" hidden>
           <span class="avatar" data-color="purple" aria-hidden="true">G</span>
           <span class="agentMain">
             <span class="agentLine"><span class="agentName" data-i18n="consoleTeamTitle">Ask the whole team</span><span class="chip opus">opus</span><span class="rowStatus" hidden></span></span>
@@ -85,7 +86,7 @@
         <div id="agentList" class="agentList" aria-live="polite"></div>
       </nav>
 
-      <section id="chat" class="chat" aria-labelledby="chatTitle">
+      <section id="chat" class="chat" aria-labelledby="chatTitle" hidden>
         <div class="chatHead">
           <button type="button" id="backBtn" class="ghost backBtn">‹ <span data-i18n="consoleBack">Team</span></button>
           <span id="chatAvatar" class="avatar" data-color="purple" aria-hidden="true"></span>
@@ -107,7 +108,7 @@
         <section id="setupChecklist" aria-labelledby="setupTitle" hidden>
           <h2 id="setupTitle" tabindex="-1" data-i18n="consoleReadyTitle">Get your team ready</h2>
           <p id="setupCount" class="checkCount"></p>
-          <p id="setupIntro" data-i18n="consoleReadyIntro">Everyone can meet the team. Only the site owner can chat with them. If that's you, here's what's left.</p>
+          <p id="setupIntro" data-i18n="consoleReadyIntro">Here's what's left before you can chat with the team.</p>
           <ol id="setupSteps"></ol>
         </section>
 
@@ -150,10 +151,11 @@
   <footer class="foot">
     <p data-i18n="footerDisclaimer">General information, not legal or travel-booking advice. Always check opening hours and tickets on official sites.</p>
     <p class="footLinks"><a href="resources.html" data-i18n="navResources">Resources</a> · <a href="how-it-works.html" data-i18n="navHowItWorks">How it works</a> · <a href="agents.html" data-i18n="footerAgents">Agent team</a> · <a href="https://github.com/Samanthachurion/travelapp" target="_blank" rel="noopener noreferrer" aria-label="Source code on GitHub (opens in a new tab)" data-i18n="footerSourceLabel" data-i18n-attr="aria-label"><span data-i18n="footerSource">Source code on GitHub</span> ↗</a></p>
+    <div data-lang-switch="foot"></div>
   </footer>
   <script src="config.js"></script>
-  <script src="i18n.js"></script>
   <script src="store.js"></script>
+  <script src="i18n.js"></script>
   <script src="voice.js"></script>
   <script src="auth.js"></script>
   <script src="console.js"></script>

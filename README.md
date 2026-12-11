@@ -28,6 +28,23 @@ stops and cities, and the cities. On a phone the cards are stacked; on a laptop 
 - Trips are saved in your browser on this device only. A link to a trip doesn't open it on another device.
 - The map (Google Maps) loads only when you open a trip, not on the list.
 
+## English and Spanish
+
+The app speaks English and Spanish (Latin American, "tú").
+
+- **It starts in your phone's language:** Spanish if your first browser language is Spanish (`es`, `es-MX`, `es-ES`, ...), otherwise
+  English. Your own choice, once you make one, always wins.
+- **The switch** is a small **English | Español** control (each language named in itself; the chosen one is filled and checked).
+  It is in the header of **My trips** and of every page, and in the footer of every page. On a phone it is in the footer of the
+  trip page, to leave room for the plan. Choosing a language saves it on this device (it is not synced to your account) and
+  reloads the page; you stay on the same trip and the same view (By city, By day, Budget, To do), and the keyboard focus returns to the switch.
+- **Dates, numbers, money and sorting** follow the language: "8–10 mar 2027" and "12.345,5" in Spanish (decimal comma, as the Budget
+  design asks), "Mar 8 – 10, 2027" and "12,345.5" in English. The page's `lang` is set too, so screen readers, spell check, Google's place names
+  and the read-aloud voice use the same language.
+- **Still English only:** the long text of **How it works**, **Resources** and the **Setup guide** (their header, footer and
+  switch are translated; a note says so and the text is marked `lang="en"` for screen readers). The words of the app live in
+  `i18n.js` (one English and one Spanish line per key); `knowledge/qa-engineer/examples/23-language-switch.mjs` fails if a key has no Spanish.
+
 ## The trip page layout
 
 - **Phone:** the trip's name, its dates ("Mar 3 to Mar 16 · 14 days · 59 places") and **Edit trip** at the top; a short map
@@ -165,11 +182,11 @@ Without a key, addresses are still found (using OpenStreetMap) and listed, but t
 
 ## Sign in (optional)
 
-The app works without an account, and your trip is always saved in your browser. Once sign-in is set up, a
-**Sign in** button appears at the top right:
+The app works fully without an account, and your trip is always saved in your browser. Sign-in is only for the
+site owner, so she sees the same trips on every device. There is no way to create an account in the app, and
+sign-ups are off in Supabase; the owner's account was made by hand. Once sign-in is set up, a **Sign in** button
+appears at the top right:
 
-- **Create an account** with your email and a password (at least 8 characters), then click the link in the
-  confirmation email.
 - **Sign in** with email and password. (**Continue with Google** appears once Google sign-in is set up.)
 - **Forgot password?** sends a link to choose a new password. Open it in the same browser.
 - **Account** shows who is signed in, whether your trips are synced, and **Sign out**.
@@ -187,6 +204,8 @@ To set it up (Supabase project, the `profiles` table, Google sign-in, and making
 
 ## Pages
 
+Every page has the **English | Español** switch (see above).
+
 - **Trip** (`index.html`): the planner.
 - **How it works** (`how-it-works.html`): what the app does, where your trip is saved, and how the team and the Agent
   Console work.
@@ -194,14 +213,18 @@ To set it up (Supabase project, the `profiles` table, Google sign-in, and making
   the setup guide, and the official docs for each service).
 - **Setup guide** (`guide/`): step by step, from deploying to switching on the Agent Console.
 - **Agents** (`agents.html`): the agent team and the Agent Console. Anyone can open it from the **Agent team** link in
-  every page's footer and see the team; only a `super_admin` can chat. The header link appears once you're signed in as one.
+  every page's footer and see each agent's name and what they do; only a `super_admin` sees the console and can chat.
+  The header link appears once you're signed in as one.
 
 ## Agent Console (admins only)
 
-**Finding it:** click **Agent team** in the footer of any page. Everyone sees the team, grouped like Coordination,
-Trips & places, Design, Engineering and Safety & release (from the public `team.json`). Until chat is ready, the page
-shows a **Get your team ready** checklist: sign-in set up, signed in, you're the admin, Claude key added, GitHub token
-added. Each step links to the guide and ticks itself when done; then the message box unlocks.
+**Finding it:** click **Agent team** in the footer of any page. Visitors (signed out, or signed in without the
+`super_admin` role) see only the team: each agent's name, role and personality, grouped like Coordination, Trips & places,
+Design, Engineering and Safety & release (from the public `team.json`). Nothing to tap, no setup steps, no message box.
+The owner signs in with the small **Owner sign in** button in the header, and the console appears without a reload.
+Until chat is ready, she sees a **Get your team ready** checklist: Claude key added, GitHub token added (sign-in and the
+role are already done by then). Each step links to the guide and ticks itself when done; then the message box unlocks.
+Hiding the console from visitors is only a display choice: every `/api/` function checks the token and role itself.
 
 **Ask the whole team:** the pinned card at the top. Giulia (the orchestrator) picks 2–4 experts, they answer in
 parallel, Vittorio stress-tests big decisions, and Giulia combines it all into one answer (you can also pick the experts

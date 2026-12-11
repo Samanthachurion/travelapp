@@ -56,6 +56,7 @@ const Store = (() => {
     voiceName: "italy-itinerary-voice-name", // name of the chosen speech voice ("" = browser default)
     micOk: "italy-itinerary-mic-ok",         // "1" once the dictation privacy sheet was accepted
     mapFolded: "italy-itinerary-map-folded", // "1" when she folded the phone map strip away (per device, not per trip)
+    lang: "italy-itinerary-lang",            // "en" or "es": the language she chose (per device, never synced)
     // Sync (sync.js). Not under tripPrefix, so neither shows up as a trip.
     deletedTrips: "italy-itinerary-trips-deleted", // { tripId: ms } trips deleted on this device, newest 1,000
     syncOwner: "italy-itinerary-sync-owner",       // the account this device's trips belong to, set as its first sync starts
@@ -609,6 +610,16 @@ const Store = (() => {
   const loadTripsNotice = () => loadFlag(KEYS.tripsNotice);
   const saveTripsNotice = (seen) => saveFlag(KEYS.tripsNotice, seen);
 
+  // The chosen language, "en" or "es", or null when she has not chosen (i18n.js then follows the phone).
+  const LANGS = Object.freeze(["en", "es"]);
+  function loadLang() {
+    try { const v = localStorage.getItem(KEYS.lang); return LANGS.includes(v) ? v : null; } catch { return null; }
+  }
+  function saveLang(code) {
+    if (!LANGS.includes(code)) return false;
+    try { localStorage.setItem(KEYS.lang, code); return true; } catch { return false; }
+  }
+
   function loadVoiceName() {
     try { return localStorage.getItem(KEYS.voiceName) || ""; } catch { return ""; }
   }
@@ -623,5 +634,5 @@ const Store = (() => {
     onLocalTripChange, syncStates, tripState, syncStamp, exportTrip, applyRemote, removeRemote, reIdTrip, clearDeletedMarks,
     loadSyncOwner, saveSyncOwner, loadSyncDone, saveSyncDone,
     loadGoogleKey, saveGoogleKey,
-    loadMapFolded, saveMapFolded, loadVoiceOn, saveVoiceOn, loadVoiceName, saveVoiceName, loadMicOk, saveMicOk };
+    loadMapFolded, saveMapFolded, loadLang, saveLang, LANGS, loadVoiceOn, saveVoiceOn, loadVoiceName, saveVoiceName, loadMicOk, saveMicOk };
 })();

@@ -114,6 +114,23 @@ for (const [name, path] of PAGES) {
   }
 }
 
+// agents.html (added 2026-12-11, Enzo): the console is shown only when profiles says super_admin. Everyone else, including a
+// user whose user_metadata claims super_admin, gets the visitor view: names and descriptions, no checklist, no message box.
+// A display rule only: the functions still check the token and role on every /api/ call (05-agent-console.mjs, section 3).
+for (const [who, opts, owner] of [["super_admin", { as: ADMIN }, true], ["plain user", { as: PLAIN }, false], ["signed out", {}, false],
+  ["not set up", { configured: false, as: ADMIN }, false], ["library fails", { as: ADMIN, libFails: true }, false]]) {
+  const { context, page, log } = await newPage(opts);
+  await page.goto(url + "/agents.html"); await settle(page);
+  if (owner) await page.waitForFunction(() => !document.querySelector("#console").classList.contains("visitor"), null, { timeout: 10000 }).catch(() => {});
+  const v = await page.evaluate(() => ({ visitor: document.querySelector("#console").classList.contains("visitor"),
+    shown: ["#setupChecklist", "#setupCompact", "#chat", "#msgInput", "#sendBtn"].filter((s) => document.querySelector(s).getClientRects().length),
+    rows: document.querySelectorAll("#agentList .agentRow").length }));
+  ok(owner ? !v.visitor && v.shown.includes("#msgInput") : v.visitor && v.shown.length === 0 && v.rows > 0,
+    `Agents page, ${who}: ${owner ? "the console is shown" : "names and descriptions only, no checklist or message box"} (${JSON.stringify(v)})`);
+  ok((await page.evaluate(() => window.__violations)).length === 0 && log.errors.length === 0, `Agents page, ${who}: no CSP violations, no page errors ${log.errors.join("; ")}`);
+  await context.close();
+}
+
 // A sign-in code in the address bar of a page without the sheet is left alone (only the trip page and
 // agents.html take codes back from Supabase).
 {

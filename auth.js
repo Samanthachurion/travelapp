@@ -1,7 +1,9 @@
-// Optional sign-in with Supabase Auth: email and password (sign up, sign in, forgot password), and
+// Optional sign-in with Supabase Auth, for the site owner only: email and password (sign in, forgot password), and
 // Continue with Google only when config.js sets window.SUPABASE_GOOGLE_SIGN_IN = true (the provider must be on in
 // Supabase first). The app works signed out; trips stay saved on this device, and sync.js copies them to the account.
 // Nothing here runs unless SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY are set in config.js.
+// There is no sign-up here on purpose (docs/decisions.md 2026-12-11): sign-ups are off in Supabase too, and the owner's
+// account was made by hand. Hiding sign-up is not the lock; the Supabase setting is.
 // All text shown to people is in i18n.js (keys starting with "auth").
 // Security: never put text into the page with innerHTML here; use textContent.
 // The "Admin" label is only a display hint. Real access rules live in the database
@@ -12,6 +14,7 @@
 (() => {
   // Resolved next to auth.js itself, so pages in subfolders (guide/) load the same file.
   const SUPABASE_JS = new URL("vendor/supabase-js/supabase-2.119.2.js", document.currentScript?.src || location.href).href;
+  const VIEWS = ["signIn", "forgot", "newPassword", "account"];
   let sb = null, view = "signIn", user = null, profile = null, busy = false;
 
   // All text comes from i18n.js (keys starting with "auth"), ready for the Spanish/English switch.
@@ -85,7 +88,7 @@
     return tr(error.status === 429 ? "Error_over_request_rate_limit" : "Error_other");
   }
 
-  // Show one view of the sheet: signIn, signUp, forgot, newPassword or account.
+  // Show one view of the sheet: signIn, forgot, newPassword or account.
   function show(next, { keepMessage = false } = {}) {
     view = next;
     $("authTitle").textContent = tr("Title_" + view);
@@ -149,12 +152,6 @@
         password.value = "";
         setUser(data.user);
         show("account"); say(tr("SignedIn"), "ok");
-      } else if (view === "signUp") {
-        const { data, error } = await sb.auth.signUp({ email: mail, password: pass, options: { emailRedirectTo: here() } });
-        if (error) return say(errorText(error), "err");
-        password.value = "";
-        if (data.session) { setUser(data.user); show("account"); say(tr("SignedIn"), "ok"); }
-        else { show("signIn", { keepMessage: true }); say(tr("CheckEmail", { email: mail }), "ok"); }
       } else if (view === "forgot") {
         const { error } = await sb.auth.resetPasswordForEmail(mail, { redirectTo: here() });
         // Same answer whether or not the account exists, so nobody can test which emails have accounts.
@@ -196,10 +193,12 @@
     ["error", "error_code", "error_description", "code", "state"].forEach((p) => clean.searchParams.delete(p));
     clean.hash = "";
     history.replaceState(history.state, "", clean.toString());
+    // Google with an address that has no account: sign-ups are off, so say who sign-in is for.
+    if (/signup_disabled/i.test(code + (q.get("error_code") || h.get("error_code") || ""))) return tr("Error_signup_disabled");
     return /otp|expired|flow_state|code/i.test(code + (q.get("error_description") || "")) ? tr("LinkFailed") : tr("GoogleFailed");
   }
 
-  // An email link (confirm sign-up, reset password) or Google sends the browser back with ?code=. With PKCE only the
+  // An email link (reset password) or Google sends the browser back with ?code=. With PKCE only the
   // browser that asked can use it, so a link opened elsewhere signs nobody in: say what happened and tidy the address bar.
   function codeUnused() {
     const clean = new URL(location.href);
@@ -240,7 +239,7 @@
     $("signOutBtn")?.addEventListener("click", signOut);
     dialog.addEventListener("click", (e) => {
       const go = e.target.closest("[data-go]");
-      if (go) open(go.dataset.go);
+      if (go) { if (VIEWS.includes(go.dataset.go)) open(go.dataset.go); } // only known views (no sign-up view exists)
       else if (e.target === dialog) { // the backdrop counts as the dialog too; close only for taps outside the sheet
         const r = dialog.getBoundingClientRect();
         if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) dialog.close();

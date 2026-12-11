@@ -7,6 +7,9 @@
 // public team list plus the "Get your team ready" checklist (#setupChecklist, steps by data-step), rows are .agentRow,
 // knowledge moved to "About" (#about), and a signed-in plain user makes no /api call (the browser knows the role; the
 // server's 403 is still checked in section 3). Same checks otherwise.
+// Update 2026-12-11 (Enzo): visitors (not set up, signed out, signed in without the role) see only each agent's name and
+// description: no checklist, no setup bar, no message box. The header button says "Owner sign in"; signing in as a
+// super_admin turns the page into the console without a reload. `visitorView()` checks what a visitor can see.
 import { serveConsole, startStubs } from "../../_tools/console-stubs.mjs";
 import { readdirSync } from "node:fs";
 import { playwright, ok, done, ROOT } from "../../_tools/app.mjs";
@@ -69,29 +72,87 @@ async function ask(page, text) {
   await page.waitForFunction((n) => document.querySelectorAll("#log .bubble.agent, #log .bubble.err").length > n, before, { timeout: 15000 });
 }
 
-// 1. Not set up.
+// What a visitor can see: every agent's name and description, and nothing of the console.
+const teamCount = readdirSync(ROOT + ".claude/agents").filter((f) => f.endsWith(".md")).length;
+async function visitorView(page, who) {
+  await page.waitForFunction(() => document.querySelectorAll("#agentList .agentRow").length > 0);
+  const v = await page.evaluate(() => {
+    const seen = (sel) => [...document.querySelectorAll(sel)].some((e) => e.offsetParent || e.getClientRects().length);
+    return {
+      text: document.body.innerText,
+      rows: [...document.querySelectorAll("#agentList .agentRow")].map((r) => ({ tag: r.tagName, name: r.querySelector(".agentName")?.textContent, role: r.querySelector(".agentRole")?.textContent,
+        persona: r.querySelector(".agentPersona")?.textContent || "", pill: !!r.querySelector(".chip"), href: r.getAttribute("href") })),
+      shown: ["#setupChecklist", "#setupCompact", "#setupBanner", "#chat", "#composer", "#msgInput", "#sendBtn", "#micBtn", "#voiceBar", "#readAloud", "#lockedNote", "#continueSetupBtn", "#teamAsk", ".skipLink"].filter(seen),
+      intro: document.querySelector("#consoleIntro").textContent, visitor: document.querySelector("#console").classList.contains("visitor"),
+    };
+  });
+  ok(v.visitor && v.rows.length === teamCount && v.rows.every((r) => r.name && r.role && r.tag === "DIV" && !r.href && !r.pill), `${who}: all ${v.rows.length} agents with a name and description, plain rows (no links, no model pill)`);
+  ok(v.rows.find((r) => r.name === "Giulia")?.persona.startsWith("Calm, decisive conductor"), `${who}: the personality line is shown as part of the description`);
+  ok(v.shown.length === 0, `${who}: no checklist, setup bar, banner, message box, Send, mic, read aloud, locked note or team chat row` + (v.shown.length ? " (shown: " + v.shown.join(", ") + ")" : ""));
+  ok(!/Get your team ready|Continue setup|ANTHROPIC|GITHUB_|of 5 done|Send|Read answers aloud|approve/i.test(v.text), `${who}: no setup, server-key or chat words anywhere on the page`);
+  ok(/Meet the team/.test(v.intro), `${who}: the intro is worded for visitors`);
+  const hash = await page.evaluate(() => location.hash);
+  await page.locator("#agentList .agentRow").first().click();
+  ok(await page.evaluate((h) => !document.querySelector("#consoleBody").classList.contains("chatting") && location.hash === h, hash) && await page.isHidden("#chat"), `${who}: tapping an agent does nothing (no chat opens)`);
+}
+
+// 1. Not set up: the visitor view, no sign-in button.
 {
   const { context, page, log } = await newPage({ configured: false });
-  await page.goto(url + "/agents.html");
-  await page.waitForSelector("#setupSteps .step[data-step='1'].todo");
-  ok(await page.isVisible("#setupSteps a[href='guide/#step-3']") && await page.locator(".agentRow").count() > 0, "not set up: the team shows, step 1 is next and links to the setup guide");
+  await page.goto(url + "/agents.html#qa-engineer");
+  await visitorView(page, "not set up");
+  ok(await page.isHidden("#accountBtn"), "not set up: no sign-in button");
   ok(log.api.length === 0 && log.errors.length === 0, "not set up: no /api calls, no page errors");
   await context.close();
 }
 
-// 2. Signed out, then a non-admin: the server refuses with 403 even though user_metadata claims super_admin.
+// 2. Signed out, then a non-admin: the visitor view; the server refuses with 403 even though user_metadata claims super_admin.
+{
+  const { context, page, log } = await newPage();
+  // While sign-in is still loading the page must already be the visitor view (no flash of the checklist).
+  let release, held = 0;
+  const gate = new Promise((res) => { release = res; });
+  await page.route("**/supabase-js/**", async (r) => { held++; await gate; await r.continue(); });
+  await page.goto(url + "/agents.html", { waitUntil: "domcontentloaded" });
+  await page.waitForSelector("#agentList .agentRow");
+  await page.waitForTimeout(300);
+  const loading = await page.evaluate(() => ({ ready: !!window.ItineraryAuth?.ready, cls: document.querySelector("#console").className }));
+  loading.held = held; release();
+  ok(!loading.ready && loading.held === 1 && /visitor/.test(loading.cls) && await page.isHidden("#setupChecklist") && await page.isHidden("#chat") && await page.isHidden("#setupCompact"), "auth still loading: visitor view, no checklist flash");
+  await page.waitForSelector("#accountBtn:not([hidden])");
+  await visitorView(page, "signed out");
+  ok((await page.textContent("#accountBtn")).trim() === "Owner sign in", "signed out: one quiet 'Owner sign in' button in the header");
+  ok(log.api.length === 0, "signed out: nothing requested from the server");
+  await page.click("#accountBtn");
+  ok(await page.isVisible("#authDialog"), "signed out: Owner sign in opens the sign-in sheet");
+  await page.keyboard.press("Escape");
+  await signIn(page, USER.email);
+  await page.waitForFunction(() => window.ItineraryAuth.role === "user");
+  await visitorView(page, "role 'user'");
+  ok(log.api.length === 0, "role 'user': no /api call from the page (the server's 403 is checked below)");
+  ok(log.errors.length === 0, "visitors: no page errors " + log.errors.join("; "));
+  await context.close();
+}
+
+// 2b. The owner signs in on agents.html: the console appears without a reload; signing out goes back to the visitor view.
 {
   const { context, page, log } = await newPage();
   await page.goto(url + "/agents.html");
-  await page.waitForSelector("#setupSteps .step[data-step='2'].todo #gateSignIn");
-  ok(await page.isVisible("#gateSignIn") && log.api.length === 0, "signed out: asks to sign in, nothing requested from the server");
-  await page.click("#gateSignIn");
-  ok(await page.isVisible("#authDialog"), "signed out: Sign in opens the sign-in sheet");
-  await page.keyboard.press("Escape");
-  await signIn(page, USER.email);
-  await page.waitForFunction(() => /isn't an owner/.test(document.querySelector("#setupSteps .step[data-step='3']").textContent));
-  ok(log.api.length === 0, "role 'user': no /api call from the page (the server's 403 is checked below)");
-  ok(await page.isVisible("#setupChecklist") && await page.evaluate(() => document.querySelector("#msgInput").readOnly), "role 'user': checklist shown, the message box stays locked");
+  await page.waitForSelector("#accountBtn:not([hidden])");
+  await page.evaluate(() => { window.__noReload = true; });
+  await signIn(page, ADMIN.email);
+  await page.waitForFunction(() => !document.querySelector("#console").classList.contains("visitor") && document.querySelector("#setupChecklist").hidden && document.querySelector("a.agentRow"));
+  ok(await page.evaluate(() => window.__noReload === true), "owner: the console appears without a reload");
+  ok(await page.isVisible("#chat") && await page.isVisible("#msgInput") && await page.isVisible("#teamAsk") && await page.locator("#agentList a.agentRow .chip").count() === teamCount, "owner: message box, Ask the whole team, and agent rows with model pills");
+  ok(/Chat with the team/.test(await page.textContent("#consoleIntro")), "owner: the owner's intro");
+  await page.click("a.agentRow[data-agent='netlify-engineer']");
+  await ask(page, "hello");
+  await page.click("#accountBtn"); await page.click("#signOutBtn");
+  await page.waitForFunction(() => document.querySelector("#console").classList.contains("visitor"));
+  await page.keyboard.press("Escape").catch(() => {});
+  await visitorView(page, "after signing out");
+  ok(await page.evaluate(() => !document.querySelector("#log").textContent), "after signing out: the chat is gone from the page");
+  ok(log.errors.length === 0, "owner sign in and out: no page errors " + log.errors.join("; "));
   await context.close();
 }
 

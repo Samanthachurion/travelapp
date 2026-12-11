@@ -32,10 +32,9 @@ and access to edit `config.js` in this repo.
 ## 3. Email sign-in settings
 
 1. Open **Authentication > Sign In / Providers**. **First**, turn **Allow new users to sign up** off (at the top) and
-   click **Save**. Until you decide to open the site to others (step 10, optional), only accounts you make yourself
-   can sign in, so nobody else can store trips in your project.
-2. **Email** is on by default. Keep **Confirm email** on: anyone who makes an account in the app later (step 10) must
-   prove the address first.
+   click **Save**, and keep it off. Only accounts you make yourself can sign in, so nobody else can store trips in
+   your project. (The app has no sign-up screen either; see step 10.)
+2. **Email** is on by default. Keep **Confirm email** on (a safety net if sign-ups are ever turned on by mistake).
 3. Set **Minimum password length** to **8** (the app asks for at least 8).
 4. Make your account: **Authentication > Users > Add user > Create new user**. Enter your email and a password of at
    least 8 characters, tick **Auto Confirm User**, click **Create user**. (Auto confirm is safe here: you are adding
@@ -92,8 +91,8 @@ In https://console.cloud.google.com, select a project (the one with your Google 
 ## 8. Try it
 
 1. Open https://tripsg.netlify.app. A **Sign in** button appears at the top right.
-2. **Sign in** with the email and password from step 3.4. (While sign-ups are off, **Create an account** in the app
-   says new accounts can't be made right now: that's step 3.1 working.)
+2. **Sign in** with the email and password from step 3.4. The sheet has **Sign in** and **Forgot password?** only;
+   there is no **Create an account**, on purpose.
 3. Open **Account**: under your email it says **Trips synced**. Your trips are now in **Table Editor > trips**.
 4. On your phone, open the site, **Sign in** with the same email and password: your trips appear. Change one, then open
    the app on the computer (or wait a minute): the change is there.
@@ -115,31 +114,16 @@ Only you can do this, by hand. Nobody can do it from the app.
 
 To remove it: `update public.profiles set role = 'user' where email = '...';`
 
-## 10. Optional: let your class make their own accounts
+## 10. Other people's accounts (not in the app)
 
-Do this only when you've decided to open the site (for example after asking your professor). Each person then makes
-their own account in the app and sees only their own trips. Allow about 20 minutes.
+The app is for you only: it has no **Create an account** option (decided 2026-12-11, `docs/decisions.md`), and
+**Allow new users to sign up** stays off. Everyone else uses the app fully without signing in.
 
-1. **Your own email sender (SMTP) first.** Supabase's built-in sender is for testing: it sends only a few emails an
-   hour, and may only deliver to addresses of your Supabase team, so classmates might never get their confirmation
-   email. Sign up with an email-sending service (any that offers SMTP), verify your sending address or domain there,
-   then in Supabase open **Authentication > Emails > SMTP Settings**, turn on **Enable custom SMTP** and fill in the
-   host, port, username and password from that service, the sender email (the verified one) and a sender name such as
-   *Trip Itinerary*. Click **Save**.
-2. **Authentication > Rate Limits:** check **Rate limit for sending emails** (sign-up and reset emails per hour) fits a
-   class signing up at once, for example 60. Click **Save**.
-3. Check step 4 is done: **Site URL** `https://tripsg.netlify.app` and `https://tripsg.netlify.app/` in the redirect
-   URLs. The confirmation link brings people back there, signed in.
-4. Keep **Confirm email** on (step 3.2). Then turn **Allow new users to sign up** on and click **Save**.
-5. Try it with a second email address of yours: **Create an account**, the app says to check your email, the email
-   arrives, the link opens the app signed in. Tell people to open the link **in the same browser** where they made the
-   account; opened elsewhere, the email is still confirmed and the app asks them to sign in.
-6. Limits that protect your project, set by the database: each account holds up to 100 trips (deleted ones don't
-   count), 512 KB each.
-7. Look at **Authentication > Users** now and then. If accounts you don't recognise appear, turn **Allow new users to
-   sign up** off again (existing accounts keep working) and delete the strangers. To keep sign-ups open but stop
-   robots, the team can add Cloudflare Turnstile to the app; **don't** turn on **Attack Protection > CAPTCHA** in
-   Supabase before the app supports it, or every sign-in and password reset will fail.
+- To let one trusted person sync too, add them by hand like yourself (step 3.4). Each account sees only its own trips.
+- Turning **Allow new users to sign up** on would **not** add a button to the app, but anyone could then make an account
+  by calling Supabase directly with the public key. So keep it off. Opening the app to a class would be a new decision
+  and new work for the team (a sign-up screen, your own email sender, rate limits, and a robot check).
+- Look at **Authentication > Users** now and then: it should list only the accounts you made.
 
 ## If something goes wrong
 
@@ -150,9 +134,9 @@ their own account in the app and sees only their own trips. Allow about 20 minut
 | Back from Google with "Google sign-in didn't finish" | Google provider off or wrong secret (step 6), or you're not a test user (step 5.2). |
 | Email link: "That link didn't work" | It expired, was used already, or was opened in another browser. Ask for a new one in the same browser. |
 | Email link opens `localhost:3000` | Site URL not set (step 4). |
-| "Database error saving new user" when signing up | The SQL in step 2 was changed or only partly run. Run the whole file again. |
-| Few or no emails arrive | Built-in email sender limits; set up your own sender (step 10.1). |
-| "New accounts can't be created right now" | Sign-ups are off (step 3.1). That's the default; open them only with step 10. |
-| "That link couldn't sign you in here" | The email link was opened in another browser or app. The email is confirmed anyway: sign in. For a password reset, ask for a new link in the browser you'll use. |
+| "Database error saving new user" when you add a user (step 3.4) | The SQL in step 2 was changed or only partly run. Run the whole file again. |
+| Few or no emails arrive | Supabase's built-in sender sends only a few emails an hour. Wait, then ask once more. |
+| "Sign-in is only for the owner of this site" | Someone tried an address with no account (for example with Google, once it's on). Sign-ups are off (step 3.1), as they should be. |
+| "That link couldn't sign you in here" | The password reset link was opened in another browser or app. Ask for a new link in the browser you'll use. |
 | Account says "Couldn't sync right now" | The trips table is missing (run step 2.4), or the project is paused: on the Free plan Supabase pauses a project that isn't used for a while. Open the project in Supabase and click **Restore**. Your trips are safe on each device meanwhile. |
 | Account says the trips "were synced with a different account" | This device's trips belong to the account you signed in with first. Sign in with that account to sync them. |

@@ -34,8 +34,10 @@ Check before every commit: `git grep -nE "sb_secret_[A-Za-z0-9]{10,}|eyJ[A-Za-z0
   script injection now also means account takeover. That makes `esc()` / `textContent` and the CSP below more
   important. `auth.js` uses only `textContent`.
 - **PKCE flow:** sign-in codes, not tokens, come back in the address bar, and supabase-js removes them.
-- **No account enumeration:** **Forgot password?** shows the same message whether or not the account exists, and
-  sign-up shows "Check your email" either way.
+- **No account enumeration:** **Forgot password?** shows the same message whether or not the account exists.
+- **No sign-up:** the app has no create-account path (decisions.md 2026-12-11), and **Allow new users to sign up** is
+  off in Supabase. The setting is the real lock: anyone can still call `POST /auth/v1/signup` with the public key, and
+  Supabase refuses it with `signup_disabled`. Nothing in the repo creates users (no secret key, no admin API).
 - Third-party code: supabase-js is a vendored, pinned copy with its SHA-256 in `vendor/supabase-js/README.md`.
 
 ## Trip sync (`public.trips`, `sync.js`)

@@ -63,12 +63,12 @@ applies to this app.
   list now loads as an empty trip instead of breaking the page, and the saved text is not deleted.
 - **Why:** Proposed by `software-architect` and approved by the user. Spanish needs one place for all
   the text, and checking saved stops and versioned migrations need one place for saved data.
-- **Next:** Text in `index.html` still needs to move into `i18n.js` when the language switch is built.
+- **Next:** (done 2026-12-11, see "Language switch" below) text in `index.html` moves into `i18n.js` when the language switch is built.
 
 ## 2026-11-29: Optional sign-in with Supabase Auth
 
-- **Decision:** People can create an account and sign in with email and password (sign up, sign in, sign out,
-  forgot password) or **Continue with Google** (`signInWithOAuth({ provider: 'google' })`), through Supabase Auth.
+- **Decision:** People can ~~create an account and~~ sign in with email and password (~~sign up,~~ sign in, sign out,
+  forgot password; sign-up removed from the app on 2026-12-11, see "No create-account option") or **Continue with Google** (`signInWithOAuth({ provider: 'google' })`), through Supabase Auth.
 - **Signed out stays the default.** The app works exactly as before without signing in, and the trip stays saved
   in this browser (`localStorage`) either way. ~~Signing in doesn't copy the trip anywhere yet.~~ (Replaced on
   2026-12-10 by "Trips sync to the account".) If `config.js` has no Supabase settings, no sign-in code is loaded at all.
@@ -666,8 +666,9 @@ See `docs/personalization.md` for all of the user's preferences.
 ## 2026-12-10: Sign-ups stay off (only the owner); if ever opened, email confirmation and per-account limits
 
 - **Decision (the owner, 2026-12-10):** she is the only one who signs up, so sign-ups stay **off** and her account was made
-  by hand (Add user, Auto Confirm). Opening sign-ups for others stays possible as an **optional** step
-  (`docs/setup-supabase-auth.md` step 10); the rules below apply if she ever does.
+  by hand (Add user, Auto Confirm). ~~Opening sign-ups for others stays possible as an **optional** step
+  (`docs/setup-supabase-auth.md` step 10); the rules below apply if she ever does.~~ (Replaced on 2026-12-11 by "No
+  create-account option": the app has no sign-up screen any more; the rules below would only matter for a new decision.)
 - **When open:** **Confirm email** stays on; email goes through her own SMTP sender (Supabase's built-in one is for testing);
   sign-up links come back to `https://tripsg.netlify.app/` (`emailRedirectTo`, PKCE). Each person sees only their own trips
   (Row Level Security). Limits per account, in the database: 100 trips (deleted ones don't count), 2,000 rows in all, 512 KB per
@@ -702,3 +703,69 @@ See `docs/personalization.md` for all of the user's preferences.
   Two tabs editing the same list at once: the later save wins for the whole list (as for hidden ideas).
 - **Tests:** `knowledge/software-architect/examples/12-todo-store.mjs` (cleaning, old code, size, sync records, suggestion rules)
   and `13-todo-browser.mjs` (the tab in Chromium at 390 px). **Owner:** `software-architect` (Vittorio).
+
+## 2026-12-11: Language switch (English / Español)
+
+- **Decision (the owner asked for it; it was planned since 2026-11-29, "Spanish and English, matching the phone's language"):**
+  a small **English | Español** control, each language named in itself. Which language shows: the saved choice, else Spanish when
+  `navigator.languages[0]` is `es` or `es-*`, else English. Choosing saves it and **reloads the page**.
+- **Why reload, not redraw:** most of the words are written into the page when a view is drawn (hundreds of places). One reload
+  draws every word, date and number again with nothing left behind, and can't leave a half-English screen. The cost is about a second.
+  The trip is in the URL; the view (By city, By day, Budget, To do) and where the focus goes travel in `history.state`
+  (`langKeep()` in app.js, `setLanguage()` in i18n.js), so no storage and no extra URL.
+- **Saved by `Store`:** `Store.loadLang()` / `saveLang()`, key `italy-itinerary-lang` (`"en"` or `"es"`). A device setting: outside the
+  trip keys, so it is never synced. An unknown value is ignored. i18n.js reads it, so `store.js` now loads **before** `i18n.js` on every page.
+- **Where the control is:** header and footer of every page (`data-lang-switch="head"` / `"foot"`, built by `i18n.js`). On a phone the
+  header copy is hidden on the trip page (little room); its footer copy stays. Targets 44 px, `aria-pressed`, a check mark as well as colour.
+- **`<html lang>` follows the language** (it was fixed to `en`). Side effect: Google place search, opening-hours and Wikipedia look-ups
+  and the read-aloud voice, which read it, now ask in Spanish. Saved stops keep the city names they were saved with.
+- **Dates and numbers follow the language** through one function, `uiLocale()` in i18n.js (all `Intl` calls in app.js use it, and the
+  price field is filled back with the language's decimal mark; typing a comma or a point still works). It returns plain `es`
+  (`12.345,5`, "4.960 €", "8–10 mar 2027"), because the Budget design asks for a decimal comma (`docs/design/budget/ux.md`) and
+  `19-budget-qa.mjs` tests it. **Open question for the owner:** Latin American readers (Mexico, for example) write `12,345.5`;
+  returning `"es-419"` gives that. It is a one-line change, and then those three Budget checks change with it.
+  Wording keeps the file's existing choices ("móvil", "Añadir", "tú").
+- **Text that stays English for now:** the body of `how-it-works.html`, `resources.html` and `guide/index.html`. They carry
+  `data-lang-fixed="en"`: when Spanish is on, i18n.js adds a one-line note ("Esta página todavía está solo en inglés.") and marks the text
+  `lang="en"`. Also still English: the agents' own knowledge files, Wikipedia descriptions, and the "Unknown author" already saved
+  inside cached photo credits (shown as "Autor desconocido" now).
+- **QA hook:** the old examples force Spanish by rewriting the line `let LANG = "en";`. Keep that line as it is; the saved-choice pick
+  runs only while it still says `"en"`.
+- **Test:** `knowledge/qa-engineer/examples/23-language-switch.mjs` (every key has Spanish, no hard-coded English in `index.html`,
+  the pick, the switch, persistence, trip and view kept, dates and numbers, no sideways scroll at 320 px).
+
+## 2026-12-11: No create-account option; sign-in is for the owner only
+
+- **Decision (the owner, 2026-12-11):** "I want that to work for me only, so I can enter from different devices." The sign-in
+  sheet (`index.html`, `agents.html`) has **Sign in**, **Forgot password?** and the **Account** view only. The **Create an
+  account** link, the `signUp` view and its `sb.auth.signUp` call in `auth.js`, and the strings `authTitle_signUp`,
+  `authSubmit_signUp`, `authCheckEmail` and `authCreateLink` are gone, in English and Spanish. No config flag brings them back:
+  opening the app to others would be a new decision.
+- **Sign-ups stay off** in Supabase (**Allow new users to sign up**). That setting is the real lock: the public key can still
+  call `POST /auth/v1/signup` directly, and Supabase answers `signup_disabled`. Removing the button only stops people from
+  reaching a dead end. Nothing in the repo creates users: no secret / `service_role` key, no admin API calls, and the
+  `on_auth_user_created` trigger only adds a `profiles` row (role `user`) after a user exists.
+- **Wording:** the sheet says sign-in is for the site owner, and that the app works fully without it, with trips saved on this
+  device (`authStaysSaved`). If someone without an account gets through (for example with Google, once it's on), they see
+  `authError_signup_disabled`: "Sign-in is only for the owner of this site. The app works fully without it."
+- **Replaces:** the optional "open sign-ups for the class" step (`docs/setup-supabase-auth.md` step 10, now "Other people's
+  accounts"). A trusted person can still be added by hand in Supabase (Add user).
+- **Tests:** `knowledge/qa-engineer/examples/04-sign-in-stub.mjs` (no sign-up control on either page, in either language, and no
+  request to `/auth/v1/signup`).
+- **Owner:** `supabase-auth-engineer` (Livia), reviewed by `security`.
+
+## 2026-12-11: The Agents page shows visitors only the team's names and descriptions
+
+- **Decision:** anyone who isn't the signed-in `super_admin` (signed out, signed in without the role, sign-in not set up, or
+  the sign-in library failed) sees only the team list on `agents.html`: each agent's name, role and personality line. No
+  "Get your team ready" checklist, no setup card or banner, no message box, Send, mic or read aloud, no "Ask the whole team"
+  row, and rows aren't links (tapping does nothing). The intro and tagline are worded for visitors.
+- **Why:** the owner asked that people who follow the link don't see her setup steps or server-key hints.
+- **How:** the page starts as the visitor view in the HTML (`<main class="console visitor">`, `#chat` hidden), so nothing
+  flashes while sign-in loads. `console.js` switches to the console only when `ItineraryAuth.role` (read from
+  `public.profiles`) is `super_admin`, and back on sign-out (chats are dropped from memory and the page). The header's
+  sign-in button reads **Owner sign in** on this page while nobody is signed in; it opens the existing sheet.
+- **Not a lock:** this is display only. Every `/api/` function still checks the token and role on every request.
+- **Tests:** `knowledge/qa-engineer/examples/05-agent-console.mjs`, `06-console-independent-qa.mjs`, `07-team-mode.mjs`,
+  `knowledge/supabase-auth-engineer/examples/04-admin-link-on-pages.mjs` (agents.html under the real CSP).
+- **Owner:** `agent-console-engineer` (Enzo); `security` to review.

@@ -24,7 +24,7 @@
 
 const Ideas = (() => {
   const KEY = "itinerary-ideas-v1";
-  const QV = 1;                                  // bump when the query or the class lists change: old cache entries are then ignored
+  const QV = 2;                                  // bump when the query or the class lists change: old cache entries are then ignored
   const WDQS = "https://query.wikidata.org/sparql"; // moves to query-next.wikidata.org in the 2026-2027 migration: change here and in _headers together
   const WIKI = "https://en.wikipedia.org/w/api.php";
   const WIKI_PAGE = "https://en.wikipedia.org/wiki/";
@@ -380,7 +380,7 @@ LIMIT ${SPARQL_LIMIT}`;
   const KIND_WORDS = [
     [/\b(church|cathedral|basilica|abbey|monastery|duomo|chapel)\b/i, "churches"], [/\b(castle|palace|fortress|fort|citadel|villa)\b/i, "castles"],
     [/\b(museum|gallery)\b/i, "art"], [/\b(tower|skyscraper)\b/i, "towers"], [/\b(square|piazza|fountain|bridge)\b/i, "squares"],
-    [/\b(park|garden|gardens)\b/i, "parks"], [/\b(theatre|theater|opera|concert hall)\b/i, "stage"], [/\b(market|neighbou?rhood)\b/i, "quarters"],
+    [/\b(park|garden|gardens|green ?space)\b/i, "parks"], [/\b(theatre|theater|opera|concert hall)\b/i, "stage"], [/\b(market|neighbou?rhood)\b/i, "quarters"],
     [/\b(zoo|aquarium|amusement park)\b/i, "kids"], [/\b(mountain|island|lake|waterfall)\b/i, "nature"],
     [/\b(archaeological|ancient|ruins?|monument|historic|temple|arch|amphitheat\w+|forum|catacombs?|mausoleum|obelisk|column|baths?|circus)\b/i, "history"],
   ];
@@ -401,16 +401,24 @@ LIMIT ${SPARQL_LIMIT}`;
 
   // ---------- one city ----------
   async function fetchCity(c, sig) {
-    let cands = null;
+    let cands = null, answered = false;
     try {
       cands = await inSparqlQueue(async () => {
         if (sig.aborted) throw err("aborted");
-        return candidatesFrom(await runSparql(buildQuery(c), sig), c);
+        const json = await runSparql(buildQuery(c), sig);
+        if (!Array.isArray(json?.results?.bindings)) throw err("http");   // an error body ({"error":..}) is not "no places here"
+        answered = true;
+        return candidatesFrom(json, c);
       });
     } catch (e) {
       if (e.code === "aborted" || e.code === "limited") throw e;   // anything else: try the geosearch fallback
     }
-    if (!cands) return withPhotos({ src: "g", rows: finishRows(await geoRows(c, sig)), partial: false }, sig);
+    if (!cands || !cands.length) {                                 // no answer, or an answer with nothing usable: the geosearch tries
+      const rows = finishRows(await geoRows(c, sig));
+      if (rows.length) return withPhotos({ src: "g", rows, partial: false }, sig);
+      if (!answered) throw err("empty");                          // both failed: a failure (Retry), never cached as "nothing here"
+      return { src: "w", rows: [], partial: false };               // Wikidata answered and the area really is empty
+    }
     const top = cands.slice(0, ROW_CAP);
     let partial = false, got = null;
     try { got = await wikiEnrich(top.map((r) => r.t), sig); } catch (e) { if (e.code === "aborted") throw e; partial = true; }
@@ -418,7 +426,11 @@ LIMIT ${SPARQL_LIMIT}`;
       const p = got?.find(r.t);
       return { ...r, v: got ? viewsOf(p?.pageviews) : null, f: got ? fileOf(p) : null, d: got ? descOf(p) : null };
     });
-    return withPhotos({ src: "w", rows: finishRows(rows), partial }, sig);   // partial: no page views, so it is shown but not cached
+    const kept = finishRows(rows);
+    if (!kept.length) {                                          // Wikidata's places all fell under the fame floor: the geosearch may still know some
+      try { const g = finishRows(await geoRows(c, sig)); if (g.length) return withPhotos({ src: "g", rows: g, partial: false }, sig); } catch (e) { if (e.code === "aborted") throw e; }
+    }
+    return withPhotos({ src: "w", rows: kept, partial }, sig);   // partial: no page views, so it is shown but not cached
   }
   // Pictures for the best 24 (one Commons request); a failure only means no picture.
   async function withPhotos(res, sig) {
