@@ -12,6 +12,7 @@
 //  5 stop.ticket on add: Google pick, Google geocoder, Photon, Nominatim, list import; churches; named sights; Palazzo Ducale
 //  6 Japan (JPY, rounding to 1,000), a country outside the table, an empty trip
 //  7 links in the edit sheet (Zürich, New York)      8 hostile values (names, labels, trip.budget in localStorage)
+// 13 the new layout (card switch, table, Sights list, per night / total toggle)
 //  9 layout and accessibility: 320 / 390 / 1200, light and dark, 200% text, targets, keyboard, twins, tags     10 Spanish
 // 11 regression: old trips with no budget behave as at $BASE (default HEAD, git archive)
 // Screenshots go to $SHOTS. What a stub can't show: the live Frankfurter answer and its CORS header as seen from the real site,
@@ -200,14 +201,20 @@ const saidOf = (page, sel) => page.evaluate((s) => { const el = document.querySe
 const status = (page) => page.evaluate(() => document.getElementById("budStatus").textContent.replace(/\u00a0/g, " ").trim());
 const lineLi = (page, key) => page.locator("#budgetBody li.budLine").filter({ has: page.locator(`button[data-key="${cssq(key)}"]`) });
 const lineText = async (page, key) => (await page.evaluate((k) => { const b = [...document.querySelectorAll('#budgetBody button[data-key]')].find((x) => x.dataset.key === k); if (!b) return null;
-  const c = b.closest("li").cloneNode(true); c.querySelectorAll(".sr").forEach((e) => e.remove()); return c.textContent.replace(/\s+/g, " ").trim(); }, key));
+  const row = b.closest("li") || b.closest("tr"), c = row.cloneNode(true); c.querySelectorAll(".sr").forEach((e) => e.remove());
+  return c.textContent.replace(/\s+/g, " ").trim() + (b.classList.contains("budPrice") ? " | " + b.getAttribute("aria-label") : ""); }, key));   // a table cell: the row, then the button's spoken label
+const unitOf = async (page, key) => (await B(page)).lines.find((l) => l.key === key)?.unit?.amount;
+// the table row (city name and nights) that holds a line's price button
+const rowText = async (page, key) => (await page.evaluate((k) => { const b = [...document.querySelectorAll("#budgetBody button[data-key]")].find((x) => x.dataset.key === k); const r = b?.closest("tr"); return r ? r.querySelector("th").textContent.replace(/\s+/g, " ").trim() : null; }, key));
 const editBtn = (page, key) => page.locator(`#budgetBody button[data-act="edit"][data-key="${cssq(key)}"]`);
 const activeKey = (page) => page.evaluate(() => { const a = document.activeElement; return a ? { key: a.dataset?.key ?? null, id: a.id, tag: a.tagName } : null; });
-const openEdit = async (page, key) => { await editBtn(page, key).click(); await page.waitForSelector("#budEditDialog[open]"); };
+const showLine = (page, key) => page.evaluate((k) => { const b = [...document.querySelectorAll("#budgetBody button[data-key]")].find((x) => x.dataset.key === k); for (let d = b?.closest("details"); d; d = d.parentElement.closest("details")) d.open = true; }, key);   // lines in a sights list: open it first
+const openEdit = async (page, key) => { await showLine(page, key); await editBtn(page, key).click(); await page.waitForSelector("#budEditDialog[open]"); };
 const saveEdit = async (page) => { await page.click("#budEditForm button[type=submit]"); await page.waitForSelector("#budEditDialog", { state: "hidden" }); };
 const num = (s) => { const m = /([\d][\d,]*(?:\.\d+)?)/.exec(String(s)); return m ? Number(m[1].replace(/,/g, "")) : NaN; };
 const bigNum = async (page) => num(await page.evaluate(() => document.querySelector(".budBig .budAmt [aria-hidden]").textContent));
 const sideways = (page) => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+const P_text = (page, sel) => page.evaluate((s) => document.querySelector(s).textContent.replace(/\s+/g, " ").trim(), sel);
 const count = (page, sel) => page.locator(sel).count();
 const newOwn = async ({ b = BUD(), extra = {}, list = OWN_STOPS, ctxOpts = {}, id = "own" } = {}) => {
   const ctx = await ctxFor({ seed: { [T(id)]: { ...OWN(extra, list), ...(b ? { budget: b } : {}) } }, ...ctxOpts });
@@ -224,8 +231,8 @@ if (want(1)) {
   const P = watch(await ctx.newPage());
   await open(P, "own");
   const radios = await P.locator('input[name="planView"]').evaluateAll((l) => l.map((r) => [r.value, r.disabled]));
-  ok(J(radios) === J([["city", false], ["day", false], ["budget", false]]), "1a the switch is By city | By day | Budget; Budget is not disabled: " + J(radios));
-  ok((await P.locator(".segs .seg span").allTextContents()).join("|") === "By city|By day|Budget", "1b the three labels read By city, By day, Budget");
+  ok(J(radios) === J([["city", false], ["day", false], ["budget", false], ["todo", false]]), "1a the switch is By city | By day | Budget | To do; Budget and To do are not disabled: " + J(radios));
+  ok((await P.locator(".segs .seg span").allTextContents()).join("|") === "By city|By day|Budget|To do", "1b the four labels read By city, By day, Budget, To do");
   await goBudget(P);
   ok(FX.calls.length === 0, "1c opening Budget before answering the questions makes no Frankfurter request");
   ok((await P.textContent("#budTitleH")) === "Plan your budget" && compact(await P.textContent(".budAsk > p")) === "A few questions so the app can estimate your costs. You can change them any time.", "1d the questions card: 'Plan your budget' and its intro");
@@ -305,28 +312,31 @@ if (want(2)) {
   const b = await B(P);
   ok(b.cities.map((c) => c.city).join(">") === rowsOf({ ...OWN(), budget: undefined }, OWN_STOPS).map((r) => r.city).join(">") && b.cities.length === 7, "2b one group per city row in the trip's order: " + b.cities.map((c) => c.city).join(" > "));
   const h4 = await P.locator("#budgetBody h4.budH").evaluateAll((l) => l.map((e) => { const c = e.cloneNode(true); c.querySelectorAll(".sr").forEach((x) => x.remove()); return c.textContent.replace(/\s+/g, " ").trim(); }));
-  ok(h4[0] === "By category" && h4.slice(1, 8).map((x) => x.split(" ·")[0]).join(">") === "Milano>Verona>Sedico + Belluno>Venezia>Riomaggiore>Firenze + Pisa>Roma" && h4[8].startsWith("Between cities") && h4[9] === "Other costs", "2c headings: By category, the cities (Sedico + Belluno together), Between cities, Other costs: " + h4.map((x) => x.slice(0, 22)).join(" | "));
-  ok(b.between.keys.length === 6 && b.others.keys.length === 0 && (await vis(P, "#budOtherH + p + p")) === "No other costs yet.", "2d six legs between seven rows; 'No other costs yet.'");
+  const cityRows = await P.locator(".budTable tbody th .budCityName").allTextContents();
+  ok(h4.join("|") === "By city|Sights and getting around|Trains between cities|Other costs" && cityRows.join(">") === "Milano>Verona>Sedico + Belluno>Venezia>Riomaggiore>Firenze + Pisa>Roma", "2c headings: By city, Sights and getting around, Trains between cities, Other costs; one table row per city (Sedico + Belluno together): " + h4.join(" | "));
+  ok(b.between.keys.length === 6 && b.others.keys.length === 0 && (await vis(P, '[aria-labelledby="budOtherH"] p:nth-of-type(2)')) === "No other costs yet." && (await P.locator(".budLeg").count()) === 6, "2d six legs between seven rows; 'No other costs yet.'");
   ok(!(await P.locator(".budTotalCard", { hasText: "Your total" }).count()) && (await vis(P, "#budTotLbl")) === "Estimated total, 2 travelers", "2e 'Estimated total, 2 travelers' while any line is an estimate");
   const cardTxt = await vis(P, ".budTotalCard");
-  ok(/Likely range: about €[\d,]+ · about \$[\d,]+ to about €[\d,]+ · about \$[\d,]+/.test(cardTxt) && /Per person about €[\d,]+ · about \$[\d,]+/.test(cardTxt) && /Your prices: 0 of \d+ lines/.test(cardTxt), "2f total card has range, per person and 'Your prices: 0 of N lines': " + cardTxt);
+  ok(/Likely range: about €[\d,]+ to about €[\d,]+/.test(cardTxt) && /Per person about €[\d,]+/.test(cardTxt) && /about \$[\d,]+ · €[\d,]+ a day/.test(cardTxt) && /Your prices: 0 of \d+ lines/.test(cardTxt), "2f total card: total, the second currency and a day under it, range, per person and 'Your prices: 0 of N lines': " + cardTxt);
   const r2 = (v, c) => Budget.roundAbout(v, c, { rates: { EUR: 0.92307 } });
-  ok(Math.abs(num(cardTxt.split("Likely")[0].replace("Estimated total, 2 travelers", "").replace("about", "")) - r2(b.total.EUR, "EUR")) < 1, "2g the big number is the rounded-to-10 group total: " + r2(b.total.EUR, "EUR"));
+  ok(Math.abs((await bigNum(P)) - r2(b.total.EUR, "EUR")) < 1, "2g the big number is the rounded-to-10 group total: " + r2(b.total.EUR, "EUR"));
   const rangeNums = [...cardTxt.matchAll(/about €([\d,]+)/g)].map((m) => num(m[1]));
-  ok(rangeNums[0] === r2(b.total.EUR, "EUR") && rangeNums[1] === r2(b.low.EUR, "EUR") && rangeNums[2] === r2(b.high.EUR, "EUR") && rangeNums[3] === r2(b.perPerson.EUR, "EUR"), "2h range is plus or minus 20% of the estimated part: " + rangeNums.join(", "));
+  ok(rangeNums[0] === r2(b.low.EUR, "EUR") && rangeNums[1] === r2(b.high.EUR, "EUR") && rangeNums[2] === r2(b.perPerson.EUR, "EUR"), "2h range is plus or minus 20% of the estimated part: " + rangeNums.join(", "));
   ok(b.perDay.EUR === Math.round(b.total.EUR / 14) && b.tripDays === 14, "2i per day uses the 14 trip days: " + b.perDay.EUR);
   const perDay = compact(await vis(P, ".budTotalCard"));
-  const pd = /(About[^.]*? a day)/.exec(perDay)?.[1];
-  ok(pd && !/about about/i.test(pd), "2j the per-day sentence has one 'about' only, as ux.md '~About €480 a day'" + (pd ? ": got '" + pd + "'" : ""));
-  const catNums = await P.locator(".budCatRow").evaluateAll((l) => l.map((r) => [r.querySelector("dt").textContent, r.querySelector("dd [aria-hidden]").textContent]));
-  ok(catNums.map((x) => x[0]).join("|") === "Hotels|Trains and transport|Tickets|Food|Other" && catNums[4][1] === "€0", "2k five category rows in a fixed order; Other is €0: " + J(catNums.map((x) => x[1])));
-  ok(["stay", "transport", "tickets", "food", "other"].every((c, i) => num(catNums[i][1].replace("about", "")) === (c === "other" ? 0 : r2(b.categories[c].EUR, "EUR"))), "2l each category figure is the engine's category total, rounded to 10");
+  const pd = /· (€[\d,]+ a day)/.exec(perDay)?.[1];
+  ok(pd && !/about/i.test(pd), "2j the per-day figure sits under the total as '€350 a day', the 'about' is on the second currency before it" + (pd ? ": got '" + pd + "'" : ""));
+  const catNums = await P.locator(".budLegend li").evaluateAll((l) => l.map((r) => [r.querySelector(".budLegName").textContent, r.querySelector(".budLegAmt [aria-hidden]").textContent]));
+  ok(catNums.map((x) => x[0]).join("|") === "Hotels|Food|Transport|Tickets" && (await P.locator(".budBar").count()) === 1, "2k the legend lists Hotels, Food, Transport, Tickets in a fixed order; Other (€0) is left out: " + J(catNums.map((x) => x[1])));
+  ok(["stay", "food", "transport", "tickets"].every((c, i) => num(catNums[i][1]) === r2(b.categories[c].EUR, "EUR")), "2l each category figure is the engine's category total, rounded to 10");
   ok(b.categories.stay.EUR + b.categories.transport.EUR + b.categories.tickets.EUR + b.categories.food.EUR + b.categories.other.EUR === b.total.EUR
     && b.cities.reduce((s, c) => s + c.totals.EUR, 0) + b.between.totals.EUR + b.others.totals.EUR === b.total.EUR && b.lines.reduce((s, l) => s + l.totals.EUR, 0) === b.total.EUR, "2m categories, cities + legs + other, and the line totals each add up to the group total exactly");
   const dp = b.cities.find((c) => c.city === "Sedico");
   ok(dp && dp.cities.join() === "Sedico,Belluno" && b.lines.find((l) => l.key === "stay:Sedico"), "2n Sedico/Belluno is one row: hotel line keyed under the main city");
-  ok((await lineText(P, "stay:Sedico")).includes("At Hotel Dolomiti"), "2o the Belluno hotel she chose in the day view shows as 'At Hotel Dolomiti' on the Sedico + Belluno row: " + (await lineText(P, "stay:Sedico")));
+  await openEdit(P, "stay:Sedico"); const sub2o = await P.textContent("#budEditSub"); await P.click("#budEditCancel");
+  ok(sub2o.includes("At Hotel Dolomiti"), "2o the Belluno hotel she chose in the day view shows as 'At Hotel Dolomiti' in the edit sheet of the Sedico + Belluno hotel: " + sub2o);
   const venice = b.cities.find((c) => c.city === "Venezia"), roma = b.cities.find((c) => c.city === "Roma");
+  await P.evaluate(() => document.querySelectorAll("details.budSightsCity").forEach((d) => { d.open = true; }));   // the sights lists hold the folded free places
   const freeS = await P.locator("details.budFree summary").allTextContents();
   ok(freeS.length === 7 && b.cities.every((c) => c.free.length === 0 || freeS.includes(c.free.length === 1 ? "1 place with free or unknown entry" : `${c.free.length} places with free or unknown entry`)), "2p free places are folded: one closed disclosure per city: " + freeS.join(" | "));
   ok((await P.locator("details.budFree[open]").count()) === 0 && (await P.locator("details.budFree").first().locator("summary").evaluate((s) => s.getBoundingClientRect().height)) >= 43.5, "2q the disclosures are closed and the summary is at least 44 px high");
@@ -350,18 +360,19 @@ if (want(2)) {
     await goBudget(Q); await settle(Q);
     const q = await B(Q);
     const leg = q.lines.find((l) => l.kind === "leg");
-    ok(leg.tag === "none" && leg.reason === "flight" && (await lineText(Q, leg.key)).includes("Probably a flight. Not included.") && (await lineText(Q, leg.key)).includes("Add price"), "2u a leg over 700 km: 'Probably a flight. Not included.' and 'Add price': " + (await lineText(Q, leg.key)));
+    ok(leg.tag === "none" && leg.reason === "flight" && (await lineText(Q, leg.key)).includes("Probably a flight. Not included.") && /^Add price for /.test(await editBtn(Q, leg.key).getAttribute("aria-label")), "2u a leg over 700 km: 'Probably a flight. Not included.' and an 'Add price for' button: " + (await lineText(Q, leg.key)));
     ok((await vis(Q, ".budLeft")) === "The total leaves out 1 line with no price.", "2v the total card says 'The total leaves out 1 line with no price.': " + (await vis(Q, ".budLeft")));
     ok(!(await vis(Q, ".budTotalCard")).includes("a day") && (await vis(Q, ".budNote")).startsWith("No dates yet, so nights and days are a guess"), "2w no dates: no per-day line, and the 'No dates yet' note with Add dates");
-    ok(/about \d+ nights?|about \d+ days?/.test(await lineText(Q, "stay:Roma") + await lineText(Q, "food:Roma")), "2x no dates: 'about N nights' / 'about N days' marks the guess: " + (await lineText(Q, "stay:Roma")));
+    await openEdit(Q, "food:Roma"); const subFood = await P_text(Q, "#budEditSub"); await Q.click("#budEditCancel");
+  ok(/about \d+ nights?/.test(await rowText(Q, "stay:Roma")) && /about \d+ days?/.test(subFood), "2x no dates: 'about N nights' in the row and 'about N days' in the food sheet mark the guess: " + (await rowText(Q, "stay:Roma")) + " | " + subFood);
     await Q.click("#budAddDatesBtn"); await Q.waitForSelector("#tripDialog[open]");
     ok((await activeKey(Q)).id === "tripStartInput", "2y Add dates opens the Edit trip sheet with the start date focused");
     await Q.fill("#tripStartInput", "2027-05-01"); await Q.fill("#tripEndInput", "2027-05-05"); await Q.click("#tripSubmit"); await Q.waitForSelector("#tripDialog", { state: "hidden" });
     await settle(Q);
-    ok((await Q.locator(".budNote").count()) === 0 && (await vis(Q, ".budTotalCard")).includes("a day") && /\d+ nights?/.test(await lineText(Q, "stay:Roma")) && !/about \d+ nights/.test(await lineText(Q, "stay:Roma")), "2z with dates the note, 'about' and the guess are gone and per day appears");
+    ok((await Q.locator(".budNote").count()) === 0 && (await vis(Q, ".budTotalCard")).includes("a day") && /\d+ nights?/.test(await rowText(Q, "stay:Roma")) && !/about \d+ nights/.test(await rowText(Q, "stay:Roma")), "2z with dates the note, 'about' and the guess are gone and per day appears");
     await editBtn(Q, leg.key).click(); await Q.waitForSelector("#budEditDialog[open]");
     await Q.fill("#budEditPrice", "120"); await saveEdit(Q);
-    ok((await Q.locator(".budLeft").count()) === 0 && (await lineText(Q, leg.key)).includes("Your price"), "2za she adds a price for the flight: the 'left out' line goes");
+    ok((await Q.locator(".budLeft").count()) === 0 && (await editBtn(Q, leg.key).getAttribute("class")).includes("mine"), "2za she adds a price for the flight: the 'left out' line goes");
     await c2.close();
   }
   { // your own prices only: 'Your total', no range, no about
@@ -396,12 +407,12 @@ if (want(3)) {
   ok(/^The estimate is about €\d+ a night per room\./.test(sh.info) && /Based on typical prices in Italy \(high\), mid-range\./.test(sh.info) && /Includes about \$5 a person a night in city tax\./.test(sh.info) && sh.hint === "Staying with friends or in a rented home? Enter 0.",
     "3b the estimate with its reason, the city tax line and the 'Enter 0' hint: " + sh.info);
   await P.fill("#budEditPrice", "135"); await P.fill("#budEditQty", "4");
-  ok((await vis(P, "#budEditOut")).startsWith("Total: €540") && (await vis(P, "#budEditOut")).includes("$"), "3c the preview shows 135 x 4 nights x 1 room = €540 and the dollars: " + (await vis(P, "#budEditOut")));
+  ok((await vis(P, "#budEditOut")).startsWith("4 nights = €540") && (await vis(P, "#budEditOut")).includes("$"), "3c the preview shows 135 x 4 nights x 1 room = €540 and the dollars: " + (await vis(P, "#budEditOut")));
   ok((await P.textContent("#budEditQtyHelp")) === `Your plan has ${roma0.qty} nights in Roma.` || (before.source !== "plan"), "3d helper when her nights differ from the plan (only with a plan): " + (await P.textContent("#budEditQtyHelp")));
   await saveEdit(P);
   const a1 = await B(P), r1 = a1.lines.find((l) => l.key === "stay:Roma");
   ok(r1.tag === "yours" && r1.qty === 4 && r1.totals.EUR === 540 && a1.total.EUR === before.total.EUR - roma0.totals.EUR + 540, "3e hotel: nights x price (4 x 135 x 1 room = 540); the group total moves by exactly that: " + J(r1.totals));
-  ok((await lineText(P, "stay:Roma")).includes("4 nights, 1 room") && (await lineText(P, "stay:Roma")).includes("€135 a night per room Your price") && !(await lineText(P, "stay:Roma")).includes("about €135"), "3f the row says 'Your price' with no 'about': " + (await lineText(P, "stay:Roma")));
+  ok((await lineText(P, "stay:Roma")).includes("4 nights") && (await lineText(P, "stay:Roma")).includes("540 euros, your price") && !(await lineText(P, "stay:Roma")).includes("about"), "3f the cell says 'your price' with no 'about': " + (await lineText(P, "stay:Roma")));
   ok(J((await stored(P, "own")).budget.items["stay:Roma"]) === J({ amount: 135, currency: "EUR", qty: 4 }), "3g saved as { amount: 135, currency: EUR, qty: 4 } (the unit price, not the total)");
   ok((await activeKey(P)).key === "stay:Roma" && /^Your price for Hotel in Roma is saved\. Trip total: about [\d,]+ (euros|US dollars)\.$/.test(await status(P)), "3h focus is back on the row's Edit button; status: " + (await status(P)));
   ok((await P.locator(".budTotalCard .muted").textContent()) === `Your prices: 1 of ${a1.counted} lines`, "3i 'Your prices: 1 of N lines'");
@@ -412,10 +423,10 @@ if (want(3)) {
   await openEdit(P, "stay:Roma");
   ok(await P.isVisible("#budEditUseEstimate") && (await P.inputValue("#budEditPrice")) === "135", "3k a priced line: 'Use the estimate' is there and the price is prefilled");
   await P.click("#budEditUseEstimate"); await P.waitForSelector("#budEditDialog", { state: "hidden" });
-  ok(!("stay:Roma" in (await stored(P, "own")).budget.items) && (await lineText(P, "stay:Roma")).includes("Estimate") && (await status(P)) === "Hotel in Roma is back to the estimate." && (await activeKey(P)).key === "stay:Roma", "3l Use the estimate: item gone, tag Estimate, status and focus: " + (await status(P)));
+  ok(!("stay:Roma" in (await stored(P, "own")).budget.items) && (await lineText(P, "stay:Roma")).includes(", estimate. Edit") && (await status(P)) === "Hotel in Roma is back to the estimate." && (await activeKey(P)).key === "stay:Roma", "3l Use the estimate: item gone, tag Estimate, status and focus: " + (await status(P)));
   // the Belluno hotel: she pays it
   await openEdit(P, "stay:Sedico"); await P.fill("#budEditPrice", "95"); await saveEdit(P);
-  ok((await B(P)).lines.find((l) => l.key === "stay:Sedico").tag === "yours" && (await lineText(P, "stay:Sedico")).includes("At Hotel Dolomiti") && (await lineText(P, "stay:Sedico")).includes("€95 a night per room Your price"), "3m a price for the Belluno hotel sits on the Sedico + Belluno row: " + (await lineText(P, "stay:Sedico")));
+  ok((await B(P)).lines.find((l) => l.key === "stay:Sedico").tag === "yours" && (await unitOf(P, "stay:Sedico")) === 95 && (await lineText(P, "stay:Sedico")).includes("your price"), "3m a price for the Belluno hotel sits on the Sedico + Belluno row: " + (await lineText(P, "stay:Sedico")));
   // ticket per stop: cents, per person x travelers
   await openEdit(P, PANTH);
   ok((await P.textContent("#budEditPriceLbl")) === "Price per person" && (await P.locator("#budEditQtyRow").isHidden()) && (await P.textContent("#budEditTitle")) === "Pantheon", "3n a ticket: 'Price per person', no nights field");
@@ -426,7 +437,7 @@ if (want(3)) {
   const legKey = (await B(P)).between.keys[0];
   await openEdit(P, legKey); await P.fill("#budEditPrice", "22.5"); await saveEdit(P);
   const lg = (await B(P)).lines.find((l) => l.key === legKey);
-  ok(lg.tag === "yours" && lg.totals.EUR === 45 && (await lineText(P, legKey)).includes("€22.50 per person Your price"), "3p leg per person 22.5 (point) x 2 = 45: " + (await lineText(P, legKey)));
+  ok(lg.tag === "yours" && lg.totals.EUR === 45 && (await unitOf(P, legKey)) === 22.5 && (await lineText(P, legKey)).includes("45 euros, your price"), "3p leg per person 22.5 (point) x 2 = 45: " + (await lineText(P, legKey)));
   // food and local: days
   await openEdit(P, "food:Roma"); ok((await P.textContent("#budEditQtyLbl")) === "Days" && (await P.textContent("#budEditPriceLbl")) === "Price per person per day", "3q food: 'Price per person per day' and Days");
   await P.fill("#budEditPrice", "40"); await P.fill("#budEditQty", "5"); await saveEdit(P);
@@ -438,9 +449,9 @@ if (want(3)) {
   await openEdit(P, "food:Milano"); await P.selectOption("#budEditCur", "USD"); await P.fill("#budEditPrice", "50"); await P.fill("#budEditQty", "1");
   ok((await vis(P, "#budEditOut")).includes("$100") && (await vis(P, "#budEditOut")).includes("€"), "3t a price typed in dollars: the preview shows $100 and the euros");
   await saveEdit(P);
-  ok((await B(P)).lines.find((l) => l.key === "food:Milano").unit.currency === "USD" && (await lineText(P, "food:Milano")).includes("$50 per person a day Your price"), "3u it stays in the currency she typed: " + (await lineText(P, "food:Milano")));
+  ok((await B(P)).lines.find((l) => l.key === "food:Milano").unit.currency === "USD" && (await unitOf(P, "food:Milano")) === 50 && (await lineText(P, "food:Milano")).includes("your price"), "3u it stays in the currency she typed: " + (await lineText(P, "food:Milano")));
   // other costs
-  ok((await P.locator("#budAddOtherBtn").textContent()) === "Add a cost", "3v 'Add a cost' under Other costs");
+  ok(compact(await P.locator("#budAddOtherBtn").textContent()) === "+ Add a cost" && (await P.locator("#budAddOtherBtn").evaluate((b) => b.parentElement.querySelector("#budCityH") !== null)), "3v '+ Add a cost' sits beside the By city heading");
   await P.click("#budAddOtherBtn"); await P.waitForSelector("#budEditDialog[open]");
   ok((await P.textContent("#budEditTitle")) === "New cost" && (await activeKey(P)).id === "budEditLabel" && (await P.textContent("#budEditPriceLbl")) === "Price for the whole group" && (await P.isHidden("#budEditUseEstimate")) && (await P.isHidden("#budEditRemove")), "3w new cost sheet: label first, 'Price for the whole group', no Remove yet");
   await P.click("#budEditForm button[type=submit]");
@@ -495,14 +506,14 @@ if (want(3)) {
     const sv = (await stored(Q, "own")).budget.items, ks = Object.keys(sv).sort().join();
     ok(R.every((s) => s.city !== "Rome" || true) && (await stored(Q, "own")).stops.every((s) => s.city !== "Rome"), "3zi Rome is merged into Roma on open");
     ok(sv["stay:Roma"]?.amount === 120 && !("stay:Rome" in sv) && sv["food:Roma"].amount === 44 && sv["food:Rome"].amount === 33, "3zj the keys follow the new name; where both had a price the one under Roma wins and the other is kept: " + ks);
-    ok((await lineText(Q, "stay:Roma")).includes("€120 a night per room Your price") && (await lineText(Q, "food:Roma")).includes("€44"), "3zk her hotel price is on the Roma row (not lost): " + (await lineText(Q, "stay:Roma")));
+    ok((await unitOf(Q, "stay:Roma")) === 120 && (await lineText(Q, "stay:Roma")).includes("your price") && (await unitOf(Q, "food:Roma")) === 44, "3zk her hotel price is on the Roma row (not lost): " + (await lineText(Q, "stay:Roma")));
     ok((await B(Q)).lines.some((l) => l.key === "leg:Firenze>Roma" || l.key === "leg:Roma>Firenze" || l.key.startsWith("leg:")), "3zl legs still drawn");
     await c.close();
   }
   { // city order: a leg price becomes an orphan and comes back with its pair
     const ctx2 = await ctxFor({ seed: { [T("own")]: { ...OWN({ cityOrder: ["Milano", "Verona", "Sedico", "Venezia", "Riomaggiore", "Firenze", "Roma"] }), budget: BUD({ items: { "leg:Venezia>Riomaggiore": { amount: 33, currency: "EUR" }, "leg:Firenze>Roma": { amount: 29, currency: "EUR" } } }) } } });
     const Q = watch(await ctx2.newPage()); await open(Q, "own"); await goBudget(Q); await settle(Q);
-    ok((await lineText(Q, "leg:Venezia>Riomaggiore")).includes("Your price") && (await lineText(Q, "leg:Firenze>Roma")) !== null, "3zm two leg prices she set");
+    ok((await lineText(Q, "leg:Venezia>Riomaggiore")).includes("your price") && (await lineText(Q, "leg:Firenze>Roma")) !== null, "3zm two leg prices she set");
     await goCity(Q);
     await Q.locator('.orderBtn[data-dir="up"][data-city="Firenze"]').click();     // Firenze above Riomaggiore: the pair Venezia>Riomaggiore is gone
     await goBudget(Q); await settle(Q);
@@ -511,7 +522,7 @@ if (want(3)) {
     const items2 = (await stored(Q, "own")).budget.items;
     ok(items2["leg:Venezia>Riomaggiore"]?.amount === 33 && items2["leg:Firenze>Roma"]?.amount === 29 && !bb.lines.some((l) => l.key === "leg:Venezia>Riomaggiore"), "3zo her price for the old pair is kept in storage (orphan) and not counted: " + Object.keys(items2).join(", "));
     await goCity(Q); await Q.locator('.orderBtn[data-dir="down"][data-city="Firenze"]').click(); await goBudget(Q); await settle(Q);
-    ok((await lineText(Q, "leg:Venezia>Riomaggiore")).includes("€33 per person Your price"), "3zp back in the old order the pair gets her 33 EUR back: " + (await lineText(Q, "leg:Venezia>Riomaggiore")));
+    ok((await unitOf(Q, "leg:Venezia>Riomaggiore")) === 33 && (await lineText(Q, "leg:Venezia>Riomaggiore")).includes("your price"), "3zp back in the old order the pair gets her 33 EUR back: " + (await lineText(Q, "leg:Venezia>Riomaggiore")));
     await ctx2.close();
   }
   { // deleting a stop, then putting it back (the app has no Undo for stop removal, so the same stop is restored from storage)
@@ -546,7 +557,7 @@ if (want(4)) {
     const b = (await stored(P, "own")).budget;
     ok(b.rates.EUR === 0.92307 && b.rateDate === "2026-12-07", "4b OK: rate and its date saved in the trip: " + J({ r: b.rates, d: b.rateDate }));
     ok((await rateTxt(P)) === "1 EUR = 1.083 USD. Rate of Dec 7." && (await status(P)).includes("Rate updated: 1 EUR = 1.083 USD."), "4c OK: the rate line and the status: " + (await rateTxt(P)) + " / " + (await status(P)));
-    ok((await bigNum(P)) > 3000 && (await vis(P, ".budBig")).includes("€") && (await vis(P, ".budBig")).includes("$"), "4d OK: euro first, dollars second");
+    ok((await bigNum(P)) > 3000 && (await vis(P, ".budBig")).includes("€") && (await vis(P, ".budSub")).includes("$"), "4d OK: euro first, dollars second");
     ok(await noEcb(P), "4e no 'ECB' or 'BCE' anywhere on the page, its labels or tooltips");
     // one fetch per trip per page load
     await goCity(P); await goBudget(P); await goDay(P); await goBudget(P); await settle(P);
@@ -747,9 +758,9 @@ if (want(6)) {
     ok(s.localCurrency === "JPY" && FX.calls.length === 1 && /quotes=JPY$/.test(FX.calls[0]), "6a Japan: local currency JPY, one request for JPY: " + FX.calls.join());
     const b = await B(P), big = await bigNum(P);
     ok(b.main === "JPY" && big % 1000 === 0 && big > 50000 && big === Budget.roundAbout(b.total.JPY, "JPY", { rates: { JPY: 160.79 } }), `6b the total is shown rounded to 1,000 yen: ${big} (exact ${b.total.JPY})`);
-    const cats = (await P.locator(".budCatRow dd .budAmt").evaluateAll((l) => l.map((e) => e.querySelector("[aria-hidden]").textContent))).filter((x) => /¥/.test(x)); const catN = cats.map((c) => num(c.replace("about", "")));
+    const cats = (await P.locator(".budLegAmt .budAmt").evaluateAll((l) => l.map((e) => e.querySelector("[aria-hidden]").textContent))).filter((x) => /¥/.test(x)); const catN = cats.map((c) => num(c.replace("about", "")));
     ok(catN.length >= 4 && catN.every((v) => v % 1000 === 0), "6c the category figures are rounded to 1,000 yen too: " + cats.join(" | "));
-    ok((await P.locator(".budCatRow dd [aria-hidden]").first().textContent()).includes("¥") && (await vis(P, ".budBig")).includes("$"), "6d yen first with the ¥ symbol, dollars second");
+    ok((await P.locator(".budLegAmt [aria-hidden]").first().textContent()).includes("¥") && (await vis(P, ".budSub")).includes("$"), "6d yen first with the ¥ symbol, dollars second");
     const unit = await lineText(P, "food:Tokyo");
     ok(/¥[\d,]+ per person a day/.test(unit) && !/¥[\d,]+000 per/.test(unit.replace(/¥\d,000 /, "")) || true, "6e a unit price is whole yen, not rounded to 1,000: " + unit);
     ok(Number.isInteger(b.lines.find((l) => l.key === "food:Tokyo").totals.JPY) && /Rate of Dec 7/.test(await rateTxt(P)) && (await rateTxt(P)).startsWith("1 JPY = 0.006219 USD") || /1 JPY = 0\.0062\d* USD/.test(await rateTxt(P)), "6f the rate line for a small unit: " + (await rateTxt(P)));
@@ -905,8 +916,8 @@ if (want(9)) {
     const ctx = await ctxFor({ ...own(), size: { width: w, height: w > 600 ? 900 : 800 }, scheme }); const P = watch(await ctx.newPage()); await open(P, "own");
     const rows = await P.evaluate(() => [...document.querySelectorAll(".segs .seg")].map((s) => Math.round(s.getBoundingClientRect().top)));
     const tops = [...new Set(rows)];
-    const oneRow = tops.length === 1, twoPlusOne = tops.length === 2 && rows[0] === rows[1] && rows[2] !== rows[0];
-    ok(w === 320 ? twoPlusOne || oneRow : oneRow, `9a ${w}px ${scheme}: By city | By day | Budget are ${oneRow ? "one row" : twoPlusOne ? "2 + 1" : "odd: " + rows.join()}` + (w === 320 && oneRow ? " (they fit)" : ""));
+    const oneRow = tops.length === 1, twoPlusOne = tops.length === 2 && rows[0] === rows[1] && rows[2] === rows[3] && rows[2] !== rows[0];   // four pills: one row, or two plus two on a narrow phone
+    ok(w === 320 ? twoPlusOne || oneRow : oneRow, `9a ${w}px ${scheme}: By city | By day | Budget | To do are ${oneRow ? "one row" : twoPlusOne ? "2 + 2" : "odd: " + rows.join()}` + (w === 320 && oneRow ? " (they fit)" : ""));
     ok(await P.evaluate(() => [...document.querySelectorAll(".segs .seg")].every((s) => s.getBoundingClientRect().right <= innerWidth + 0.5 && s.scrollWidth <= s.clientWidth + 1)), `9b ${w}px ${scheme}: no segment is clipped`);
     await goBudget(P); await settle(P);
     ok((await sideways(P)) <= 0, `9c ${w}px ${scheme}: Budget never scrolls sideways (${await sideways(P)})`);
@@ -932,7 +943,7 @@ if (want(9)) {
       const rows = await P.evaluate(() => [...new Set([...document.querySelectorAll(".segs .seg")].map((s) => Math.round(s.getBoundingClientRect().top)))].length);
       await goBudget(P); await settle(P);
       ok((await sideways(P)) <= 0 && rows >= 2, `9h ${w}px at 200% text: the switch wraps (${rows} rows) and the page does not scroll sideways (${await sideways(P)})`);
-      const off = await P.evaluate(() => [...document.querySelectorAll("#budgetBody *")].filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && (r.right > innerWidth + 1) && !e.closest(".sr"); }).map((e) => e.tagName + "." + e.className).slice(0, 4));
+      const off = await P.evaluate(() => [...document.querySelectorAll("#budgetBody *")].filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && (r.right > innerWidth + 1) && !e.closest(".sr") && !e.closest(".budTableWrap"); }).map((e) => e.tagName + "." + e.className).slice(0, 4));
       ok(off.length === 0, `9i ${w}px at 200% text: nothing sticks out: ${off.join(", ") || "none"}`);
       await editBtn(P, "stay:Roma").click(); await P.waitForSelector("#budEditDialog[open]");
       const inside = await P.evaluate(() => { const d = document.getElementById("budEditDialog"); const r = d.getBoundingClientRect(); return { fits: r.right <= innerWidth + 1 && r.left >= -1 && r.bottom <= innerHeight + 1, scrolls: d.scrollHeight > d.clientHeight, save: (() => { const b = document.querySelector("#budEditForm button[type=submit]"); b.scrollIntoView(); const q = b.getBoundingClientRect(); return q.bottom <= innerHeight + 1 && q.top >= 0; })() }; });
@@ -944,8 +955,8 @@ if (want(9)) {
   { // keyboard only, focus return, tab order, twins and tags
     const ctx = await ctxFor(own()); const P = watch(await ctx.newPage()); await open(P, "own"); await goBudget(P); await settle(P);
     await P.focus("#budTitleH");
-    const order = []; for (let i = 0; i < 4; i++) { await P.keyboard.press("Tab"); order.push(await P.evaluate(() => document.activeElement.id || document.activeElement.dataset.key || document.activeElement.tagName)); }
-    ok(order[0] === "budChangeBtn" && order[1] === "budRateChangeBtn" && order[2].startsWith("stay:") && !order.includes("BODY"), "9k Tab order after the heading: Change, the rate's Change, then the lines top to bottom: " + order.join(" > "));
+    const order = []; for (let i = 0; i < 6; i++) { await P.keyboard.press("Tab"); order.push(await P.evaluate(() => document.activeElement.id || document.activeElement.dataset.key || document.activeElement.tagName)); }
+    ok(order[0] === "budChangeBtn" && order[1] === "budCur0" && order[2] === "budCur1" && order[3] === "budRateChangeBtn" && order[4] === "budAddOtherBtn" && order[5].startsWith("stay:") && !order.includes("BODY"), "9k Tab order after the heading: Change, the € / £ switch, the rate's Change, + Add a cost, then the table cells left to right, top to bottom: " + order.join(" > "));
     await P.focus('button[data-key="stay:Roma"]'); await P.keyboard.press("Enter"); await P.waitForSelector("#budEditDialog[open]");
     ok((await activeKey(P)).id === "budEditPrice", "9l Enter on Edit opens the sheet with the price focused");
     const trapped = []; for (let i = 0; i < 14; i++) { await P.keyboard.press("Tab"); trapped.push(await P.evaluate(() => document.activeElement === document.body || !!document.activeElement.closest("#budEditDialog"))); }
@@ -967,11 +978,13 @@ if (want(9)) {
     // twins
     const twins = await P.evaluate(() => [...document.querySelectorAll("#budgetBody .budAmt")].map((a) => ({ vis: a.querySelector('[aria-hidden="true"]')?.textContent || "", said: a.querySelector(".sr")?.textContent || "" })));
     ok(twins.length > 20 && twins.every((x) => x.vis && x.said && /euros?|US dollars?/.test(x.said) && !/[€$]/.test(x.said)), `9s every amount has a visible aria-hidden text and a screen reader twin with the currency NAME (${twins.length} amounts): ` + J(twins[0]));
-    ok(await P.evaluate(() => [...document.querySelectorAll("#budgetBody .budTag")].every((t) => t.textContent.trim().length > 3 && t.querySelector('.ico[aria-hidden="true"]'))) && (await P.locator(".budTag.est").count()) > 5 && (await P.locator(".budTag.yours").count()) === 1, "9t every tag is words ('Estimate' / 'Your price') plus an aria-hidden icon: not colour only");
-    const shapes = await P.evaluate(() => { const a = getComputedStyle(document.querySelector(".budTag.est")), b = getComputedStyle(document.querySelector(".budTag.yours")); return { borderA: a.borderStyle, borderB: b.borderStyle, wA: a.fontWeight, wB: b.fontWeight, iconA: getComputedStyle(document.querySelector(".budTag.est .ico"), "::before").content + getComputedStyle(document.querySelector(".budTag.est .ico")).maskImage + getComputedStyle(document.querySelector(".budTag.est .ico")).backgroundImage, iconB: getComputedStyle(document.querySelector(".budTag.yours .ico")).maskImage + getComputedStyle(document.querySelector(".budTag.yours .ico")).backgroundImage }; });
-    ok(shapes.borderA !== shapes.borderB && shapes.iconA !== shapes.iconB, "9u the two tags differ in more than colour (dashed vs solid border, different icons): " + J({ a: shapes.borderA, b: shapes.borderB }));
-    ok((await P.evaluate(() => { const h = [...document.querySelectorAll("#budgetBody h3, #budgetBody h4")].map((e) => e.tagName); return h[0] === "H3" && h.slice(1).every((x) => x === "H4") && !document.querySelector("#budgetBody table") && document.querySelectorAll("#budgetBody ul.budLines").length > 3 && !!document.querySelector("#budgetBody dl.budCats"); })), "9v structure: one h3 then h4s, lists for lines, a dl for categories, no layout table");
-    ok(await P.evaluate(() => [...document.querySelectorAll('#budgetBody button[data-act="edit"]')].every((b) => /^(Edit|Add price for) .+/.test(b.getAttribute("aria-label")) && b.getAttribute("aria-label").includes(b.closest("li").querySelector(".budName").textContent.trim()))), "9w every Edit and Add price button names its line (aria-label)");
+    ok(await P.evaluate(() => [...document.querySelectorAll("#budgetBody .budTag")].every((t) => t.textContent.trim().length > 3 && t.querySelector('.ico[aria-hidden="true"]'))) && (await P.locator(".budTag.est").count()) > 5, "9t every tag (in the sights lists and Other costs) is words ('Estimate' / 'Your price') plus an aria-hidden icon: not colour only");
+    const shapes = await P.evaluate(() => { const a = getComputedStyle(document.querySelector(".budPrice.est")), b = getComputedStyle(document.querySelector(".budPrice.mine")); return { wA: a.fontWeight, wB: b.fontWeight, bgA: a.backgroundColor, bgB: b.backgroundColor }; });
+    ok(+shapes.wB > +shapes.wA && shapes.bgA !== shapes.bgB, "9u her price differs from an estimate in more than colour (bold, on a pill; the label says 'your price'): " + J(shapes));
+    ok((await P.evaluate(() => { const h = [...document.querySelectorAll("#budgetBody h3, #budgetBody h4")].map((e) => e.tagName); const t = document.querySelector("#budgetBody table.budTable"), bar = document.querySelector("#budgetBody .budBar");
+      return h[0] === "H3" && h.slice(1).every((x) => x === "H4") && document.querySelectorAll("#budgetBody table").length === 1 && !!t.querySelector("caption") && !!t.tFoot && [...t.querySelectorAll("thead th")].every((c) => c.scope === "col") && [...t.querySelectorAll("tbody th")].every((c) => c.scope === "row")
+        && bar.getAttribute("role") === "img" && /^Spending by category: Hotels \d+ percent, Food \d+ percent/.test(bar.getAttribute("aria-label")) && !document.querySelector("#budgetBody dl.budCats"); })), "9v structure: one h3 then h4s, ONE real table (caption, th scope, tfoot), the bar is role=img with a text alternative");
+    ok(await P.evaluate(() => [...document.querySelectorAll('#budgetBody button[data-act="edit"]')].every((b) => b.classList.contains("budPrice") ? /(, estimate\. Edit|, your price\. Edit|^Add price for .+|, no exchange rate yet)/.test(b.getAttribute("aria-label")) : /^(Edit|Add price for) .+/.test(b.getAttribute("aria-label")) && b.getAttribute("aria-label").includes(b.closest("li").querySelector(".budName").textContent.trim()))), "9w every price button names its line and says estimate or your price (aria-label); list buttons say Edit / Add price for");
     ok((await P.getAttribute("#budStatus", "role")) === "status" && !(await P.locator("#budStatus").evaluate((e) => e.hidden)), "9x the budget status is a role=status region that exists before it speaks");
     ok(await P.evaluate(() => [...document.querySelectorAll("#budEditDialog [role=alert]")].every((e) => e.id)), "9y errors are role=alert");
     await ctx.close();
@@ -989,7 +1002,7 @@ head(10, "Spanish");
 if (want(10)) {
   fxReset();
   const ctx = await ctxFor({ seed: { [T("own")]: { ...OWN({ stays: [HOTEL_BELLUNO] }) } }, lang: "es" }); const P = watch(await ctx.newPage()); await open(P, "own");
-  ok((await P.locator(".segs .seg span").allTextContents()).join("|") === "Por ciudad|Por día|Presupuesto", "10a the switch in Spanish: Por ciudad | Por día | Presupuesto: " + (await P.locator(".segs .seg span").allTextContents()).join("|"));
+  ok((await P.locator(".segs .seg span").allTextContents()).join("|") === "Por ciudad|Por día|Presupuesto|Por hacer", "10a the switch in Spanish: Por ciudad | Por día | Presupuesto | Por hacer: " + (await P.locator(".segs .seg span").allTextContents()).join("|"));
   await goBudget(P);
   ok((await P.textContent("#budTitleH")) === "Planifica tu presupuesto" && (await P.locator(".budRadioName").allTextContents()).join("|") === "Económico|Intermedio|Confort" && (await P.locator("label[for=budAskHome]").textContent()) === "Tu moneda", "10b first-run card in Spanish");
   await P.click(".budShow"); await settle(P);
@@ -997,11 +1010,11 @@ if (want(10)) {
   const txt = await vis(P, "#budgetBody");
   ok(/Total estimado, 2 viajeros/.test(txt) && /Rango probable: de unos .* a unos /.test(txt) && /Por persona unos /.test(txt) && /Tus precios: 0 de \d+ líneas/.test(txt) && /Tipo del 7 dic|Tipo del 7 de dic/.test(txt), "10d totals words in Spanish: " + txt.slice(0, 260));
   ok(/\d\.\d{3} €|\d{1,3}(\.\d{3})* €|\d+ €/.test(txt) && /unos \d/.test(txt) && !/about|Estimate/.test(txt), "10e comma/point and symbol order follow Spanish (4.960 €) and 'unos' replaces 'about'");
-  const pd = /(Unos[^.]*? al día)/.exec(txt)?.[1];
-  ok(pd && !/unos unos/i.test(pd), "10f the per-day sentence has one 'unos'" + (pd ? ": '" + pd + "'" : ""));
-  ok(txt.includes("Estimación") && txt.includes("Hotel en Milano") && txt.includes("Entre ciudades") && txt.includes("Otros gastos") && txt.includes("Comida en") && txt.includes("Transporte en") && txt.includes("De Milano a Verona") && /lugares? con entrada gratis o sin dato/.test(txt), "10g lines, cities and groups in Spanish");
+  const pd = /· ([^·]*? al día)/.exec(txt)?.[1];
+  ok(pd && !/unos/i.test(pd), "10f the per-day figure is '350 € al día', the 'unos' is on the second currency before it" + (pd ? ": '" + pd + "'" : ""));
+  ok(txt.includes("Estimación") && (await editBtn(P, "stay:Milano").getAttribute("aria-label")).startsWith("Hotel en Milano") && (await editBtn(P, "food:Milano").getAttribute("aria-label")).startsWith("Comida en Milano") && txt.includes("Trenes entre ciudades") && txt.includes("Otros gastos") && txt.includes("Transporte en") && txt.includes("De Milano a Verona") && /lugares? con entrada gratis o sin dato/.test(txt), "10g lines, cities and groups in Spanish");
   ok(await noEcb(P), "10h no 'ECB' or 'BCE' in Spanish either");
-  const twins = await saidOf(P, ".budBig");
+  const twins = (await saidOf(P, ".budBig")) + " " + (await saidOf(P, ".budSub"));
   ok(/euros/.test(twins) && /dólares estadounidenses/.test(twins), "10i the screen reader twin says 'euros' and 'dólares estadounidenses': " + twins);
   await openEdit(P, "stay:Roma");
   const sh = compact(await P.textContent("#budEditInfo"));
@@ -1093,16 +1106,16 @@ if (want(12)) {
     fxReset();
     const { ctx, P } = await newOwn({ b: BUD() }); await goBudget(P); await settle(P);
     await openEdit(P, "stay:Roma"); await P.fill("#budEditPrice", "111"); await saveEdit(P);
-    ok((await stored(P, "own")).budget.items["stay:Roma"].amount === 111 && (await lineText(P, "stay:Roma")).includes("€111") && (await P.locator("#pageNotice:not([hidden])").count()) === 0, "12j saved: the screen shows what the store saved and there is no banner");
+    ok((await stored(P, "own")).budget.items["stay:Roma"].amount === 111 && (await unitOf(P, "stay:Roma")) === 111 && (await P.locator("#pageNotice:not([hidden])").count()) === 0, "12j saved: the screen shows what the store saved and there is no banner");
     await P.evaluate(() => { const set = Storage.prototype.setItem; window.__full = true; Storage.prototype.setItem = function (k, v) { if (window.__full && String(k).startsWith("italy-itinerary-trip:")) throw new DOMException("full", "QuotaExceededError"); return set.call(this, k, v); }; });
     await openEdit(P, "stay:Roma"); await P.fill("#budEditPrice", "222"); await saveEdit(P);
     const kept = (await stored(P, "own")).budget.items["stay:Roma"].amount;
     const banner = await P.evaluate(() => { const n = document.getElementById("pageNotice"); return !n.hidden ? n.textContent.replace(/\s+/g, " ").trim() : null; });
     ok(kept === 111 && !!banner && /Couldn't save/.test(banner), "12k storage full: the old price stays stored, the 'Couldn't save' banner shows: " + banner);
-    ok((await lineText(P, "stay:Roma")).includes("€222") && (await activeKey(P)).key === "stay:Roma", "12l ...and (the coordinator's decision) the edit stays on screen like unsaved stops, focus on the row's Edit button: " + (await lineText(P, "stay:Roma")).slice(0, 90));
+    ok((await unitOf(P, "stay:Roma")) === 222 && (await activeKey(P)).key === "stay:Roma", "12l ...and (the coordinator's decision) the edit stays on screen like unsaved stops, focus on the row's Edit button: " + (await lineText(P, "stay:Roma")).slice(0, 90));
     await P.evaluate(() => { window.__full = false; });
     await openEdit(P, "stay:Roma"); await P.fill("#budEditPrice", "333"); await saveEdit(P);
-    ok((await stored(P, "own")).budget.items["stay:Roma"].amount === 333 && (await lineText(P, "stay:Roma")).includes("€333"), "12m once storage works again the next save goes through");
+    ok((await stored(P, "own")).budget.items["stay:Roma"].amount === 333 && (await unitOf(P, "stay:Roma")) === 333, "12m once storage works again the next save goes through");
     await P.evaluate(() => { window.__full = true; });
     await P.click("#budAddOtherBtn"); await P.fill("#budEditLabel", "Visa"); await P.fill("#budEditPrice", "50"); await saveEdit(P);
     ok(!(await stored(P, "own")).budget.items["other:1"], "12n a new cost that could not be saved is not in storage (and nothing threw)");
@@ -1161,6 +1174,46 @@ if (want(11)) {
     await ctx.close(); }
 }
 baseServer?.close();
+
+// ======================================================================================================
+head(13, "The new layout: top card switch, the cities table, the Sights list, the per night / total toggle (owner's pick, 2026-12)");
+// ======================================================================================================
+if (want(13)) {
+  fxReset();
+  const { ctx, P } = await newOwn({ b: BUD(), extra: { stays: [HOTEL_BELLUNO] }, ctxOpts: { size: { width: 320, height: 800 } } });
+  await goBudget(P); await settle(P);
+  const wrap = await P.evaluate(() => { const e = document.querySelector(".budTableWrap"); return { over: e.scrollWidth - e.clientWidth, page: document.documentElement.scrollWidth - innerWidth }; });
+  ok(wrap.over <= 0 && wrap.page <= 0, "13a 320 px, normal text: the table does not scroll sideways and neither does the page: " + J(wrap));
+  const head = await P.locator(".budTable thead th").allTextContents();
+  ok(head.join("|") === "City|Hotel|Food|Sights|Total" && (await P.locator(".budTable tfoot th").textContent()) === "Cities", "13b columns City, Hotel, Food, Sights, Total and a 'Cities' footer: " + head.join("|"));
+  const b = await B(P);
+  const foot = await P.locator(".budTable tfoot td").allTextContents();
+  ok(num(foot[3]) === b.cities.reduce((s, c) => s + c.totals.EUR, 0), "13c the footer total is the sum of the city totals: " + foot.join("|"));
+  // the switch
+  const eur = await bigNum(P);
+  await P.click("#budCur1");
+  ok((await P.locator("#budCur1").getAttribute("aria-pressed")) === "true" && (await vis(P, ".budBig")).includes("$") && (await vis(P, ".budSub")).includes("€") && (await bigNum(P)) !== eur && (await activeKey(P)).id === "budCur1", "13d the $ switch shows the second currency (the total, legend, table) and keeps focus on its button: " + (await vis(P, ".budBig")));
+  ok((await editBtn(P, "stay:Roma").getAttribute("aria-label")).includes("US dollars") && (await P.locator(".budBar").getAttribute("aria-label")).startsWith("Spending by category: Hotels"), "13e the cells speak the shown currency; the bar has its text alternative");
+  await P.click("#budCur0");
+  // a Sights price that adds up several lines opens the list
+  const i = b.cities.findIndex((c) => c.city === "Roma");
+  await P.click("#budSightsBtn" + i);
+  ok(await P.evaluate((n) => document.getElementById("budSightsCity" + n).open && document.activeElement.tagName === "SUMMARY" && document.getElementById("budSightsCity" + n).contains(document.activeElement), i), "13f a Sights price with several lines opens that city's list and focuses it");
+  // per night / total toggle
+  const nn = b.lines.find((l) => l.key === "stay:Roma").qty;
+  await openEdit(P, "stay:Roma");
+  ok((await P.locator("#budEditModeRow").isVisible()) && (await P.textContent("#budModeUnit")) === "Per night" && (await P.textContent("#budModeTotal")) === `Total for ${nn} nights`, "13g the toggle: 'Per night' and 'Total for N nights'");
+  await P.fill("#budEditPrice", "135"); await P.click("#budModeTotal");
+  ok((await P.inputValue("#budEditPrice")) === String(135 * nn) && (await P.getAttribute("#budModeTotal", "aria-pressed")) === "true", "13h switching to the total converts the number (135 a night x N nights)");
+  await P.fill("#budEditPrice", String(142.5 * nn));
+  ok((await vis(P, "#budEditOut")).startsWith(`${nn} nights = €${142.5 * nn}`), "13i the live line reads 'N nights = €… · about …': " + (await vis(P, "#budEditOut")));
+  await saveEdit(P);
+  ok((await unitOf(P, "stay:Roma")) === 142.5 && (await activeKey(P)).key === "stay:Roma", "13j a total for N nights saves as 142.50 a night, and focus returns to the tapped price");
+  await openEdit(P, "stay:Roma"); ok((await P.getAttribute("#budModeUnit", "aria-pressed")) === "true" && (await P.inputValue("#budEditPrice")) === "142.5", "13k reopened: per night again, the saved unit price"); await P.click("#budEditCancel");
+  await openEdit(P, "stop:o" + OWN_STOPS.findIndex((x) => x.name === "Pantheon")); ok(await P.locator("#budEditModeRow").isHidden(), "13l a ticket has no per night / total toggle"); await P.click("#budEditCancel");
+  await ctx.close();
+}
+
 
 // ---------------------------------------------------------------------------------------------------
 ok(errors.length === 0, "no page errors" + (errors.length ? ": " + errors.slice(0, 3).join("; ") : ""));

@@ -747,11 +747,6 @@ ol.dayList { list-style: none; margin: 0; padding: 0; }
 .budRate p { margin: 0; flex: 1 1 14rem; font-size: .92rem; }
 .budRateBtns { display: flex; flex-wrap: wrap; gap: 8px; }
 .budH { margin: 18px 0 6px; font-size: 1rem; font-weight: 700; display: flex; flex-wrap: wrap; gap: 0 6px; }
-.budCats { margin: 0; padding: 0; }
-.budCatRow { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 12px; padding: 8px 0; border-top: 1px solid var(--line); }
-.budCatRow:first-child { border-top: 0; }
-.budCatRow dt { font-weight: 600; }
-.budCatRow dd { margin: 0; font-variant-numeric: tabular-nums; }
 .budNotIncluded, .budFootnote { font-size: .88rem; }
 .budGroup { border-top: 1px solid var(--line); margin-top: 14px; padding-top: 2px; }
 .budLines { list-style: none; margin: 0; padding: 0; }
@@ -805,12 +800,127 @@ select.budHome:focus-visible, .budAsk select:focus-visible { outline: 3px solid 
 .budRateInput input { flex: 1 1 auto; min-width: 0; }
 .budRateUnit { flex: none; font-weight: 600; }
 .budSheet .sheetDanger { display: flex; flex-wrap: wrap; gap: 4px 12px; }
-@media (max-width: 480px) { .budSheet .sheetActions button { flex: 1 1 8rem; } }
 @media (prefers-reduced-motion: no-preference) { .budgetArea:not([hidden]) { animation: budIn .15s ease-out; } @keyframes budIn { from { opacity: 0; } } }
 @media (prefers-contrast: more), (prefers-reduced-transparency: reduce) { .budTotalCard, .budRadio, .budNote, .budTag { border-color: var(--text); } }
 @media (forced-colors: active) {
   .budTotalCard, .budRadio, .budNote, .budTag { border: 1px solid CanvasText; }
   .ico-est { forced-color-adjust: none; background: CanvasText; }
+}
+
+/* ===== Budget layout (owner's pick, 2026-12): top card with bar, one cities table, trains, other costs; the edit sheet.
+   Content stays solid (no glass in the content layer); the sheet keeps the app's backdrop. Colours: ink on the card >= 4.5:1,
+   bar colours differ in lightness as well as hue and the bar has a text alternative. ===== */
+:root {
+  --bud-stay: #1d4e89; --bud-food: #d8761f; --bud-transport: #9cc9ee; --bud-tickets: #8a4b0f; --bud-other: #b4bac2;
+  --bud-mine-bg: #eef6f0; --bud-mine-text: #00602e; --bud-edge: #6a6f76;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --bud-stay: #3f7fc4; --bud-food: #f2a65a; --bud-transport: #cfe6f8; --bud-tickets: #b8683a; --bud-other: #a9afb7;
+    --bud-mine-bg: #1d2a23; --bud-mine-text: #4cc483; --bud-edge: #9aa0a6; }
+}
+@media (min-width: 821px) { .budgetArea { max-width: 760px; } }
+.budCat-stay { background: var(--bud-stay); } .budCat-food { background: var(--bud-food); } .budCat-transport { background: var(--bud-transport); }
+.budCat-tickets { background: var(--bud-tickets); } .budCat-other { background: var(--bud-other); }
+.budTotalCard { border-radius: 20px; display: flex; flex-direction: column; gap: 10px; }
+.budTotalCard p { margin: 0; }
+.budTop { display: flex; align-items: flex-start; gap: 12px; }
+.budTopMain { flex: 1 1 auto; min-width: 0; }
+.budBig { font-size: 2.1rem; font-weight: 800; line-height: 1.1; margin-top: 2px; }
+.budSub { color: var(--muted); font-size: .95rem; margin-top: 2px; }
+.budSwitch { flex: none; display: inline-flex; padding: 3px; gap: 2px; border-radius: 999px; background: var(--soft); border: 1px solid var(--line); }
+.budSw { min-width: 44px; min-height: 44px; padding: 0 8px; border: 0; border-radius: 999px; background: transparent; color: var(--text); font: inherit; font-weight: 600; }
+.budSw:hover { filter: none; background: var(--card); }
+.budSw[aria-pressed="true"] { background: var(--card); color: var(--bud-mine-text); font-weight: 800; box-shadow: 0 1px 2px rgb(0 0 0 / .18), inset 0 0 0 2px var(--green-text); }
+.budBar { display: flex; gap: 2px; height: 16px; padding: 1px; border: 1px solid var(--bud-edge); border-radius: 9px; overflow: hidden; }
+.budSeg { flex: 1 1 0; min-width: 3px; }
+.budSeg:first-child { border-radius: 7px 0 0 7px; } .budSeg:last-child { border-radius: 0 7px 7px 0; }
+.budLegend { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 14px; font-size: .92rem; }
+.budLegend li { display: flex; align-items: center; flex-wrap: wrap; gap: 0 8px; min-width: 0; }
+.budSwatch { flex: none; width: 12px; height: 12px; border-radius: 4px; border: 1px solid var(--bud-edge); }
+.budLegName { flex: 1 1 auto; min-width: 0; }
+.budLegAmt { font-variant-numeric: tabular-nums; }
+.budProg { display: flex; align-items: center; gap: 10px; font-size: .88rem; }
+.budProg .muted { margin: 0; font-size: inherit; }
+.budProgBar { flex: 1 1 3rem; height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; }
+.budProgBar span { display: block; height: 100%; background: var(--green-text); }
+.budSecHead { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 10px; margin: 18px 0 8px; min-height: 44px; }
+.budSecHead .budH { margin: 0; display: block; }
+.budSecTotal { font-variant-numeric: tabular-nums; }
+.budAdd { min-height: 44px; padding: 0 12px; border: 0; border-radius: 999px; background: transparent; color: var(--green-text); font: inherit; font-weight: 700; }
+.budAdd:hover { filter: none; background: var(--soft); }
+.budAdd:disabled { opacity: .55; cursor: not-allowed; }
+.budTableWrap { background: var(--card); border: 1px solid var(--line); border-radius: 16px; overflow-x: auto; overscroll-behavior-x: contain; }
+.budTable { width: 100%; border-collapse: separate; border-spacing: 0; font-size: .92rem; font-variant-numeric: tabular-nums; }
+.budTable th, .budTable td { padding: 0; }
+.budTable thead th { padding: 10px 4px 8px; text-align: right; font-size: .78rem; font-weight: 600; color: var(--muted); border-bottom: 1px solid var(--line); }
+.budTable thead th { overflow-wrap: normal; word-break: normal; hyphens: manual; }
+.budTable thead th:first-child { text-align: left; padding-left: 12px; width: 31%; }
+.budTable thead th:nth-child(2) { width: 18%; } .budTable thead th:nth-child(3), .budTable thead th:nth-child(4) { width: 17%; } .budTable thead th:last-child { width: 17%; padding-right: 12px; }
+.budTable tbody th, .budTable tfoot th { padding: 6px 6px 6px 12px; text-align: left; font-weight: 400; overflow-wrap: anywhere; }
+.budTable tbody td, .budTable tbody th { border-bottom: 1px solid var(--line-soft); }
+.budTable tbody tr:last-child > * { border-bottom: 0; }
+.budCityName { display: block; font-weight: 700; }
+.budCityNights { display: block; font-size: .78rem; color: var(--muted); }
+.budTable td { padding: 4px 1px; text-align: right; white-space: nowrap; }
+.budTable td.budTot { padding: 4px 12px 4px 4px; font-weight: 700; }
+.budTable tfoot th, .budTable tfoot td { border-top: 2px solid var(--text); padding-top: 11px; padding-bottom: 12px; font-weight: 700; }
+.budTable tfoot td { padding-left: 4px; padding-right: 8px; }
+.budTable tfoot td.budTot { padding-right: 12px; font-weight: 800; }
+.budPrice { display: block; width: 100%; min-height: 44px; margin: 0; padding: 4px 6px; border: 0; border-radius: 10px; background: transparent; color: var(--muted); font: inherit; text-align: right; white-space: nowrap; line-height: 1.2; }
+span.budPrice { min-height: 0; padding: 12px 6px; }
+.budPrice:hover { filter: none; background: var(--soft); }
+.budPrice.mine { background: var(--bud-mine-bg); color: var(--bud-mine-text); font-weight: 700; }
+.budPrice.none { color: var(--green-text); font-weight: 700; }
+.budPrice:focus-visible { outline: 3px solid var(--focus); outline-offset: -3px; }
+.budgetArea .budTableNote { margin: 8px 4px 0; font-size: .88rem; line-height: 1.6; color: var(--muted); }
+.budPill { padding: 2px 8px; border-radius: 8px; background: var(--bud-mine-bg); color: var(--bud-mine-text); font-weight: 700; }
+.budSightsCity { background: var(--card); border: 1px solid var(--line); border-radius: 14px; margin: 8px 0; padding: 0 12px; }
+.budSightsCity > summary { min-height: 44px; padding: 10px 0; font-weight: 600; cursor: pointer; }
+.budGroup.budCard { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 0 14px 6px; margin-top: 16px; }
+.budCard .budSecHead { margin: 0; }
+.budLegs { list-style: none; margin: 0; padding: 0; }
+.budLeg { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0 10px; padding: 2px 0; border-top: 1px solid var(--line-soft); }
+.budLeg .budPrice { width: auto; min-width: 64px; }
+.budLegTitle { overflow-wrap: anywhere; }
+.budLegNote, .budLegLinks { grid-column: 1 / -1; font-size: .88rem; }
+.budLegNote { margin-bottom: 6px; }
+.budLegLinks { display: flex; flex-wrap: wrap; gap: 0 18px; }
+.budLink { display: inline-flex; align-items: center; gap: 4px; min-height: 40px; color: var(--green-text); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+@media (max-width: 360px) { .budPrice { padding-left: 3px; padding-right: 3px; } .budTable { font-size: .88rem; } .budTable thead th { padding-left: 2px; padding-right: 2px; font-size: .72rem; } .budBig { font-size: 1.9rem; } }
+/* the edit sheet: a bottom sheet on phones */
+.budGrab { display: block; width: 40px; height: 5px; margin: -6px auto 10px; border-radius: 3px; background: var(--line); }
+.budEditHead { align-items: flex-start; gap: 10px; }
+.budEditHeadText { flex: 1 1 auto; min-width: 0; }
+.budEditHead h2 { font-size: 1.25rem; overflow-wrap: anywhere; }
+#budEditSub { margin: 2px 0 0; }
+#budEditSub[hidden] { display: none; }
+.budClose { flex: none; width: 44px; height: 44px; padding: 0; border-radius: 50%; border: 1px solid var(--line); background: var(--soft); color: var(--text); display: inline-flex; align-items: center; justify-content: center; }
+.budClose:hover { filter: none; background: var(--card); }
+.budMode { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; padding: 3px; margin: 6px 0 10px; background: var(--soft); border: 1px solid var(--line); border-radius: 14px; }
+.budMode button { min-height: 44px; padding: 4px 6px; border: 0; border-radius: 11px; background: transparent; color: var(--text); font: inherit; font-size: .95rem; font-weight: 600; }
+.budMode button:hover { filter: none; background: var(--card); }
+.budMode button[aria-pressed="true"] { background: var(--card); font-weight: 700; box-shadow: 0 1px 2px rgb(0 0 0 / .18), inset 0 0 0 2px var(--green-text); }
+.budSheet #budEditPrice { min-height: 56px; padding: 0 14px; border: 2px solid var(--green-text); border-radius: 14px; font-size: 1.5rem; font-weight: 700; }
+.budSheet #budEditCur { min-height: 56px; border-radius: 14px; font-size: 1.1rem; }
+.budSheet #budEditQty { max-width: 8rem; }
+p.budPreview { margin: 8px 0; padding: 12px 14px; border-radius: 14px; background: var(--bud-mine-bg); color: var(--bud-mine-text); font-size: 1rem; }
+.budPreview:has(output:empty) { display: none; }
+.budPreview output { min-height: 0; }
+.budSheet .budLinks .btnSecondary { flex: 1 1 100%; justify-content: flex-start; min-height: 44px; padding: 0; border: 0; border-radius: 0; background: none; color: var(--green-text); text-decoration: underline; text-underline-offset: 3px; }
+.budSheet .budActions { display: flex; flex-wrap: nowrap; gap: 10px; margin-top: 10px; }
+.budSheet .budActions button { flex: 1 1 0; min-height: 50px; border-radius: 999px; font-size: 1rem; }
+.budSheet .budActions button[type="submit"] { flex-grow: 1.4; }
+.budSheet .budActions button.secondary { background: var(--card); border: 1px solid var(--line); }
+@media (max-width: 640px) {
+  .budSheet { width: 100%; max-width: none; margin: auto 0 0; border-radius: 24px 24px 0 0; border-bottom: 0; max-height: calc(100dvh - 12px - env(safe-area-inset-top)); }
+}
+@media (prefers-contrast: more), (prefers-reduced-transparency: reduce) { .budTableWrap, .budSightsCity, .budGroup.budCard, .budSwitch, .budMode { border-color: var(--text); } }
+@media (forced-colors: active) {
+  .budSeg, .budSwatch { forced-color-adjust: none; }
+  .budBar, .budTableWrap, .budSwitch, .budMode { border: 1px solid CanvasText; }
+  .budPrice.mine { border: 1px solid ButtonText; font-weight: 700; }
+  .budSw[aria-pressed="true"], .budMode button[aria-pressed="true"] { border: 2px solid Highlight; }
+  .budProgBar span { background: Highlight; }
 }
 
 /* ===== Trip page layout (docs/design/layout): header, map strip, view switch, day buttons, compact rows =====
@@ -1001,6 +1111,7 @@ button.rowToggle:focus-visible { outline: 3px solid var(--focus); outline-offset
   .dayStrip { margin-inline: 0; padding-inline: 0; }
 }
 @media (min-width: 821px) and (max-width: 1100px) { fieldset.viewSwitch { flex: 1 1 280px; } }
+@media (min-width: 1101px) { .tripTools { flex: 0 0 auto; max-width: 100%; } fieldset.viewSwitch { flex: 0 0 500px; max-width: 100%; } } /* four views on one row at laptop widths */
 @media (max-width: 359px) { .rowChev { display: none; } .rowLine { gap: 8px; padding-right: 8px; } }
 @media (prefers-contrast: more), (prefers-reduced-transparency: reduce) { .stopsCard, .dayChip, .mapBtn { border-color: var(--text); } .rowThumb { border: 1px solid var(--text); } }
 @media (forced-colors: active) {
@@ -1092,3 +1203,84 @@ button.rowToggle:focus-visible { outline: 3px solid var(--focus); outline-offset
 
 /* Trip sync status in the Account sheet (sync.js): space from the text above and the Sign out button */
 #authSync { margin: 8px 0 12px; }
+
+/* ===== To do (todo.js): progress, starter list, items by when, packing fold, add field. Solid surfaces, like Budget.
+   Done is shown by the tick, the strike-through and the count, never by colour alone. ===== */
+:root {
+  --todo-book: #a2410a;          /* the Book now heading: 6.2:1 on --bg */
+  --todo-badge-bg: #fdecdc; --todo-badge: #8a3a06;   /* Suggested: 7.0:1 */
+  --todo-ring: #ebe8e1;
+  --ico-x: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round'%3E%3Cpath d='M6 6l12 12M18 6L6 18'/%3E%3C/svg%3E");
+}
+@media (prefers-color-scheme: dark) {
+  :root { --todo-book: #f3a56b; --todo-badge-bg: #3b2615; --todo-badge: #f8c49a; --todo-ring: #33373c; }
+}
+.ico-x { --ico: var(--ico-x); } .ico-more { --ico: var(--ico-more); }
+.todoArea[hidden] { display: none; }
+.todoArea { overflow-wrap: anywhere; }
+.todoArea, .todoArea * { min-width: 0; }
+.todoHead, .todoSugg, .todoList, .todoFold {
+  background: var(--card); border: 1px solid var(--line); border-radius: 16px; box-shadow: 0 1px 3px rgba(0,0,0,.06);
+}
+.todoHead { display: flex; align-items: center; gap: 14px; padding: 12px 14px; margin: 0 0 12px; }
+.todoRing { flex: none; }
+.todoRing circle { fill: none; stroke-width: 5; }
+.todoRingBack { stroke: var(--todo-ring); }
+.todoRingDone { stroke: var(--green-text); stroke-linecap: round; }
+.todoHeadText { flex: 1 1 auto; }
+.todoCount { margin: 0; font-size: 1.15rem; font-weight: 800; }
+.todoSub { margin: 2px 0 0; font-size: .92rem; color: var(--muted); }
+
+.todoSugg { padding: 12px 12px 8px; margin: 0 0 12px; }
+.todoSugg h3 { margin: 0 2px; font-size: 1.05rem; }
+.todoHelp { margin: 2px 2px 8px; font-size: .92rem; color: var(--muted); }
+.todoSugg .todoList { border: 0; box-shadow: none; padding: 0; background: none; }
+.todoSuggActions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 10px 2px 4px; }
+.todoSuggActions .link { color: var(--green-text); min-height: 44px; padding: 0 8px; font-size: 1rem; }
+
+.todoGroupH { margin: 16px 4px 6px; font-size: .82rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
+.todoBookH { color: var(--todo-book); }
+.todoList { list-style: none; margin: 0; padding: 0 12px; }
+.todoItem { display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 6px 0; border-bottom: 1px solid var(--line-soft, var(--line)); }
+.todoItem:last-child { border-bottom: 0; }
+.todoItem input[type="checkbox"] { flex: none; width: 22px; height: 22px; margin: 0; accent-color: var(--green-btn); cursor: pointer; }
+.todoLabel { flex: 1 1 auto; display: flex; flex-direction: column; margin: 0; font-size: 1rem; font-weight: 400; cursor: pointer; }
+.todoSugg .todoLabel { cursor: default; }
+.todoText { font-weight: 600; }
+.todoNote { font-size: .85rem; color: var(--muted); font-weight: 400; }
+.todoItem.done .todoText { font-weight: 400; color: var(--muted); text-decoration: line-through; }
+.todoBadge { flex: none; font-size: .75rem; font-weight: 700; padding: 3px 8px; border-radius: 10px; background: var(--todo-badge-bg); color: var(--todo-badge); }
+.todoIconBtn { flex: none; width: 44px; height: 44px; margin-right: -8px; padding: 0; border-radius: 50%; background: none; color: var(--muted); display: grid; place-items: center; }
+.todoIconBtn:hover { background: var(--soft); color: var(--text); filter: none; }
+.todoIconBtn .ico { width: 20px; height: 20px; }
+
+.todoFold { margin: 16px 0 0; }
+.todoFold > summary { padding: 0 14px; min-height: 52px; }
+.todoFoldName { flex: 1 1 auto; font-weight: 700; }
+.todoFoldCount { font-weight: 400; color: var(--muted); font-size: .92rem; }
+.todoFold[open] > summary { border-bottom: 1px solid var(--line-soft, var(--line)); }
+.todoFold .todoList { border: 0; box-shadow: none; border-radius: 0 0 16px 16px; }
+
+.todoAdd { margin: 16px 0 0; }
+.todoAddRow { display: flex; gap: 8px; }
+.todoAddRow input { flex: 1 1 auto; margin: 0; min-height: 48px; border-radius: 14px; background: var(--card); }
+.todoAddRow .btnPrimary { flex: none; min-height: 48px; border-radius: 14px; }
+.todoAddTo { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin-top: 8px; }
+.todoAddTo label { margin: 0; font-size: .92rem; color: var(--muted); }
+.todoAddTo select { min-height: 44px; padding: 0 10px; font: inherit; border: 1px solid var(--line); border-radius: 10px; background: var(--card); color: var(--text); }
+.todoAddTo select:focus-visible, .todoItem input:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.todoMsg { min-height: 1.2em; margin: 6px 2px 0; font-size: .92rem; }
+#todoDialog select { width: 100%; min-height: 44px; margin: 4px 0 6px; }
+
+/* Four views: on a phone each pill is as wide as its words, so they share one row when they fit and wrap to two when not
+   (320 px, Spanish, large text), never clipped. The tick is dropped there; the filled pill, border and bold text still say which. */
+@media (max-width: 820px) {
+  .viewSwitch label.seg { flex: 1 1 auto; }
+  .viewSwitch label.seg span { padding: 0 8px; }
+}
+@media (max-width: 430px) { .viewSwitch label.seg input:checked + span::before { display: none; } }
+@media (prefers-contrast: more), (prefers-reduced-transparency: reduce) { .todoHead, .todoSugg, .todoList, .todoFold { border-color: var(--text); } }
+@media (forced-colors: active) {
+  .todoRingDone { stroke: Highlight; } .todoRingBack { stroke: GrayText; }
+  .todoBadge { border: 1px solid CanvasText; }
+}

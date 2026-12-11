@@ -12,11 +12,11 @@
 //   Store.saveStops(trip, stops, patch?) -> { ok } | { ok:false, reason }   (patch as updateTrip, in the same write:
 //                                     one city name per city renames stops, days and stays together)
 //   Store.updateTrip(trip, patch)  -> { ok } | { ok:false, reason }   (only name, startDate, endDate, days, stays, dismissed,
-//                                     startCity, endCity, cityOrder, budget, interests, hiddenIdeas; each checked: a bad value
+//                                     startCity, endCity, cityOrder, budget, interests, hiddenIdeas, todos, todoHidden; each checked: a bad value
 //                                     is ignored, null clears it)
 // Stops may carry the Phase 1 fields day, time, keepDay, must, placeId, source, located, country, area, osmHours
 // (phase1-contract.md), cityWas (decisions.md 2026-12-07), ticket (budget.js) and wikidata (Ideas). Trips may carry startCity,
-// endCity, cityOrder, budget (cleanBudget below), interests and hiddenIdeas (Ideas, docs/design/ideas/).
+// endCity, cityOrder, budget (cleanBudget below), interests and hiddenIdeas (Ideas, docs/design/ideas/), todos and todoHidden (To do, todo.js).
 // Each is checked on load and save; a bad value drops that field, never the stop.
 //   Store.deleteTrip(id)           -> boolean
 //   Store.restoreTrip(trip)        -> { ok } | { ok:false, reason }
@@ -65,7 +65,7 @@ const Store = (() => {
   const VERSION = 1;                 // trip format version this code understands (data-model.md 4.3)
   const ID = /^[a-z0-9-]{1,40}$/;    // trip ids; also the key suffix and the ?trip= value
   const PATCHABLE = ["name", "startDate", "endDate", "days", "stays", "dismissed", "startCity", "endCity", "cityOrder", "budget",
-    "interests", "hiddenIdeas"];
+    "interests", "hiddenIdeas", "todos", "todoHidden"];
 
   // ---- small helpers ----
 
@@ -177,6 +177,32 @@ const Store = (() => {
     return out.reverse();
   }
 
+  // todos (the To do tab, todo.js; decisions.md 2026-12-10 "To do list"): [{ id, text, group, done, created, from? }], oldest first.
+  // text: 1-200 characters, control characters made spaces; group one of TODO_GROUPS; done true or false; created ms; from: the
+  // suggestion it came from ("gen:insurance", "book:colosseum"). Bad items and repeated ids left out, unknown fields dropped, the
+  // first 200 kept: at most about 150 KB even in three-byte characters, so a trip stays inside the account's 512 KB next to the
+  // other lists at their caps (12-todo-store.mjs measures it). Only the first part of a huge list is read.
+  const TODO_GROUPS = Object.freeze(["book", "month", "week", "packing", "mine"]);
+  const TODO_MAX = 200, TODO_TEXT = 200, TODO_ID = /^[a-z0-9]{1,24}$/, TODO_FROM = /^(?:gen|book):[a-z0-9-]{1,30}$/;
+  const todoText = (v) => (typeof v === "string" ? v.slice(0, TODO_TEXT * 4).replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]/g, " ").trim().slice(0, TODO_TEXT).replace(/[\uD800-\uDBFF]$/, "").trim() : "");
+  function cleanTodos(list) {
+    const src = Array.isArray(list) ? list : [], seen = new Set(), out = [];
+    for (let i = 0; i < src.length && out.length < TODO_MAX && i < TODO_MAX * 10; i++) {
+      const x = src[i];
+      if (!x || typeof x !== "object" || Array.isArray(x) || typeof x.id !== "string" || !TODO_ID.test(x.id) || seen.has(x.id)) continue;
+      const text = todoText(x.text);
+      if (!text) continue;
+      seen.add(x.id);
+      const item = { id: x.id, text, group: TODO_GROUPS.includes(x.group) ? x.group : "mine", done: x.done === true,
+        created: Number.isSafeInteger(x.created) && x.created >= 0 ? x.created : 0 };
+      if (typeof x.from === "string" && TODO_FROM.test(x.from)) item.from = x.from;
+      out.push(item);
+    }
+    return out;
+  }
+  // todoHidden: suggestions she removed, so they never come back (like hiddenIdeas). Ids as todo.from; each once, the newest 100.
+  const cleanTodoHidden = (list) => [...new Set((Array.isArray(list) ? list : []).slice(-1000).filter((x) => typeof x === "string" && TODO_FROM.test(x)))].slice(-100);
+
   // budget (docs/design/budget/ux.md section 11, budget.js): { travelers 1-20, rooms 1..travelers, style, homeCurrency,
   // localCurrency (code or null), rates { CODE: unitsPerUSD }, rateDate, rateManual { CODE: true }, items { key: item } }.
   // Each bad entry is fixed or left out by itself, never the whole budget: travelers 2, rooms ceil(travelers / 2),
@@ -240,6 +266,7 @@ const Store = (() => {
     if ("budget" in out) { out.budget = cleanBudget(out.budget); if (!out.budget) delete out.budget; }
     if ("interests" in out) { if (Array.isArray(out.interests)) out.interests = cleanInterests(out.interests); else delete out.interests; }
     if ("hiddenIdeas" in out) { out.hiddenIdeas = cleanHiddenIdeas(out.hiddenIdeas); if (!out.hiddenIdeas.length) delete out.hiddenIdeas; }
+    for (const [k, clean] of [["todos", cleanTodos], ["todoHidden", cleanTodoHidden]]) if (k in out) { out[k] = clean(out[k]); if (!out[k].length) delete out[k]; }
     // restored: when Undo brought the trip back (ms). Only sync reads it (decisions.md 2026-12-10).
     if ("restored" in out && !(Number.isSafeInteger(out.restored) && out.restored >= 0)) delete out.restored;
     return out;
@@ -331,6 +358,7 @@ const Store = (() => {
   // ("never asked", the question shows again); anything else is ignored.
   // hiddenIdeas: the whole list, newest last (bad ids and repeats left out, the newest 500 kept), or null (or a list with
   // none left) to clear; anything else is ignored. Hide: [...(trip.hiddenIdeas || []), id]; bring back: filter it out.
+  // todos, todoHidden: the whole list (cleaned as on load; todos keeps the first 200), or null (or a list with none left) to clear.
   function updateTrip(trip, patch) {
     return putTrip(trip, cleanPatch(patch));
   }
@@ -366,6 +394,11 @@ const Store = (() => {
       if (p.hiddenIdeas === null) p.hiddenIdeas = undefined;
       else if (Array.isArray(p.hiddenIdeas)) { const list = cleanHiddenIdeas(p.hiddenIdeas); p.hiddenIdeas = list.length ? list : undefined; }
       else delete p.hiddenIdeas;
+    }
+    for (const [k, clean] of [["todos", cleanTodos], ["todoHidden", cleanTodoHidden]]) if (k in p) {
+      if (p[k] === null) p[k] = undefined;
+      else if (Array.isArray(p[k])) { const list = clean(p[k]); p[k] = list.length ? list : undefined; }
+      else delete p[k];
     }
     if ("budget" in p) {
       if (p.budget === null) p.budget = undefined;
@@ -584,7 +617,7 @@ const Store = (() => {
     try { localStorage.setItem(KEYS.voiceName, String(name || "")); return true; } catch { return false; }
   }
 
-  return { KEYS, newId, INTERESTS,
+  return { KEYS, newId, INTERESTS, TODO_GROUPS, TODO_MAX, TODO_TEXT,
     migrate, listTrips, loadTrip, createTrip, saveStops, updateTrip, deleteTrip, restoreTrip,
     loadTripsNotice, saveTripsNotice, onTripsChanged,
     onLocalTripChange, syncStates, tripState, syncStamp, exportTrip, applyRemote, removeRemote, reIdTrip, clearDeletedMarks,

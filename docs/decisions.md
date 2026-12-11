@@ -678,3 +678,27 @@ See `docs/personalization.md` for all of the user's preferences.
   confirmed, so the app says so in plain words and opens **Sign in** (`authLinkOtherBrowser`).
 - **Tests:** `knowledge/qa-engineer/examples/04-sign-in-stub.mjs` section 3b (sign-up to signed in, links in another browser),
   `knowledge/supabase-auth-engineer/examples/05-trips-rls.mjs` (limits).
+
+## 2026-12-10: To do list per trip (a fourth view, saved with the trip)
+
+- **Decision (the owner approved the TodoA design, 2026-12-10):** a fourth view, **To do** ("Por hacer"), after By city, By day and
+  Budget. A checklist per trip: progress ("7 of 18 done", "84 days to go" with a start date), groups by when (Book now, A month
+  before, A week before, My tasks, a folding Packing list), add, tick, edit and delete (an edit sheet, with Undo). No map.
+- **Saved fields (store.js, still trip format v: 1):** `trip.todos` = `[{ id, text, group, done, created, from? }]`, oldest first;
+  text 1-200 characters (control characters become spaces); group `book | month | week | packing | mine`; at most **200** items
+  (the brief said about 300; 200 keeps the worst case, 200 items of 200 three-byte characters, near 150 KB, so a trip stays inside
+  the account's 512 KB next to every other list at its cap). Unknown item fields are dropped. `trip.todoHidden` = suggestion ids
+  she removed (`gen:bank`, `book:colosseum`), newest 100. Both are absent when empty, cleaned on load, on `updateTrip` and on
+  `applyRemote`, so they sync through sync.js with no sync change. Old code keeps both untouched (it keeps unknown trip fields and
+  writes only the fields it changes), so no version bump; tested against `git show HEAD:store.js`.
+- **Suggestions are not saved until she chooses:** the starter list shows until **Add to my list** or **No thanks**; a removed
+  or deleted suggestion goes into `todoHidden` and never comes back. A hidden-id list replaces a "seeded" flag: one rule covers
+  No thanks, single removals, deleting a kept suggestion, and a sight added later (offered on its own).
+- **Book ahead only from sourced data:** `Ideas.BOOK_AHEAD` (travel.md section 4, dated 2026-12-09, notes in i18n
+  `ideasBookNote_*`). A stop matches by its Wikidata id, its exact English name, or, for the four sights also in
+  `Budget.TABLE.sights` (Colosseum, Vatican Museums, Uffizi, Tower of Pisa), by that table's name-and-distance rule. Sights with
+  a price but no booking source (Last Supper, Pantheon, Louvre, ...) get nothing. Items are marked **Suggested**.
+- **Code:** `todo.js` (loaded before app.js), one hook in `renderView`; words in i18n.js (`todo*`); CSS in its own section.
+  Two tabs editing the same list at once: the later save wins for the whole list (as for hidden ideas).
+- **Tests:** `knowledge/software-architect/examples/12-todo-store.mjs` (cleaning, old code, size, sync records, suggestion rules)
+  and `13-todo-browser.mjs` (the tab in Chromium at 390 px). **Owner:** `software-architect` (Vittorio).

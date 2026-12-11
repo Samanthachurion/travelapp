@@ -31,10 +31,10 @@ stops and cities, and the cities. On a phone the cards are stacked; on a laptop 
 ## The trip page layout
 
 - **Phone:** the trip's name, its dates ("Mar 3 to Mar 16 · 14 days · 59 places") and **Edit trip** at the top; a short map
-  strip (180 px) with numbered pins and a dashed route; then **By city | By day | Budget**. The strip sits between the header and
+  strip (180 px) with numbered pins and a dashed route; then **By city | By day | Budget | To do**. The strip sits between the header and
   the list and never covers the list. **Hide map** folds it away and **Show map** brings it back; the choice is remembered on this
   device. The round button at its bottom right (**Expand map**) opens the map full screen; **Close map** or **Esc** returns.
-  Budget has no map.
+  Budget and To do have no map.
 - **Laptop (wider than 820 px):** the map is fixed on the left (40% of the width, 420 to 560 px) and stays in view while the page
   scrolls; the list is on the right. A small label says **Showing {city}**; as you scroll By city (or By day) the map zooms to the
   city (or day) at the top of the list. **Whole trip** fits every pin; tapping a stop row makes its pin bigger. **Expand map** is
@@ -118,6 +118,24 @@ Open a trip and choose **Budget** next to **By city** and **By day**. It needs n
   the currency codes are sent) when you open Budget, at most once per page load. The rate and its date are saved in the trip, so
   **the budget works offline with the last rate**. **Change** lets you type your own rate; **Use the latest rate** goes back.
   With no rate at all the amounts show in US dollars.
+
+## To do
+
+Open a trip and choose **To do** (the fourth view). It is a checklist for this trip, saved with it.
+
+- **At the top:** how much is done ("7 of 18 done"), and "84 days to go" when the trip has a start date.
+- **Groups by when:** Book now, A month before, A week before, My tasks, and a **Packing list** that folds open ("4 of 9").
+  Tick a box when it's done (the item is struck through). **Add something to do** puts a new item in **My tasks**, or in the
+  group you pick under the field. The **⋯** button on an item edits its words or group, or deletes it (with Undo).
+- **A starter list** the first time: travel insurance, telling your bank, offline maps, passport dates and packing basics.
+  Remove anything you don't need, then **Add to my list** (or **No thanks**). Nothing is saved until you choose, and a
+  suggestion you removed or deleted never comes back.
+- **Book ahead, only where the app knows.** For a few well-known sights with a checked, dated note (the Colosseum, Vatican
+  Museums, Uffizi, Tower of Pisa, Galleria Borghese, Brunelleschi's Dome, Galleria dell'Accademia), a "Book tickets" item marked
+  **Suggested** is offered, with that note. Other places get nothing: no suggestion never means "no booking needed". Always
+  check the official site.
+- Up to 200 items per trip, 200 characters each. Works offline and with no Google key; nothing is sent anywhere. Signed in, the
+  list syncs with the trip. English and Spanish ("Por hacer").
 
 ## Import a Google Maps list
 

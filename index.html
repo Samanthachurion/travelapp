@@ -105,6 +105,7 @@
             <label class="seg"><input type="radio" name="planView" value="city" checked><span data-i18n="viewByCity">By city</span></label>
             <label class="seg"><input type="radio" name="planView" value="day"><span data-i18n="viewByDay">By day</span></label>
             <label class="seg"><input type="radio" name="planView" value="budget"><span data-i18n="viewBudget">Budget</span></label>
+            <label class="seg"><input type="radio" name="planView" value="todo"><span data-i18n="viewTodo">To do</span></label>
           </div>
         </fieldset>
         <div id="viewSwitchNote" class="viewSwitchNote" hidden>
@@ -135,6 +136,11 @@
         <section id="budgetArea" class="budgetArea" aria-labelledby="budTitleH" hidden>
           <p id="budStatus" class="sr" role="status"></p>
           <div id="budgetBody"></div>
+        </section>
+        <!-- To do (todo.js): progress, starter list, the items by when, and the add field -->
+        <section id="todoArea" class="todoArea" aria-labelledby="todoTitleH" hidden>
+          <h2 id="todoTitleH" class="sr" data-i18n="todoTitle">To do</h2>
+          <div id="todoBody"></div>
         </section>
         <div id="dayArea" hidden>
           <div id="dayStaleNote" class="notice" role="status" hidden>
@@ -346,7 +352,11 @@
 
   <!-- Budget: set your own price for one line, or add a cost -->
   <dialog id="budEditDialog" class="sheet budSheet" aria-labelledby="budEditTitle">
-    <div class="sheetHead"><h2 id="budEditTitle"></h2></div>
+    <span class="budGrab" aria-hidden="true"></span>
+    <div class="sheetHead budEditHead">
+      <div class="budEditHeadText"><h2 id="budEditTitle"></h2><p id="budEditSub" class="muted"></p></div>
+      <button type="button" id="budEditCancel" class="budClose" aria-label="Close" data-i18n="budClose" data-i18n-attr="aria-label"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    </div>
     <form id="budEditForm" class="tripForm" novalidate>
       <div id="budEditInfo" class="budInfo"></div>
       <div id="budEditLabelRow" hidden>
@@ -354,6 +364,10 @@
         <input id="budEditLabel" type="text" maxlength="40" autocomplete="off" enterkeyhint="next" aria-describedby="budEditLabelErr"
                placeholder="e.g. Flights" data-i18n="budOtherPlaceholder" data-i18n-attr="placeholder" />
         <p id="budEditLabelErr" class="fieldErr" role="alert" hidden></p>
+      </div>
+      <div id="budEditModeRow" class="budMode" role="group" aria-label="Price is" data-i18n="budModeGroup" data-i18n-attr="aria-label" hidden>
+        <button type="button" id="budModeUnit" aria-pressed="true"></button>
+        <button type="button" id="budModeTotal" aria-pressed="false"></button>
       </div>
       <div class="budPair">
         <div class="budPairCell">
@@ -376,12 +390,11 @@
       <p class="budPreview"><output id="budEditOut" for="budEditPrice budEditCur budEditQty"></output></p>
       <p id="budEditNoRate" class="muted" hidden></p>
       <p id="budEditLinks" class="budLinks"></p>
-      <div class="sheetActions">
-        <button type="button" id="budEditCancel" class="secondary" data-i18n="tripCancel">Cancel</button>
+      <div class="sheetActions budActions">
+        <button type="button" id="budEditUseEstimate" class="secondary" data-i18n="budUseEstimate" hidden>Use estimate</button>
         <button type="submit" data-i18n="tripSave">Save</button>
       </div>
       <div id="budEditUndoRow" class="sheetDanger" hidden>
-        <button type="button" id="budEditUseEstimate" class="link" data-i18n="budUseEstimate">Use the estimate</button>
         <button type="button" id="budEditRemove" class="danger" data-i18n="budRemoveCost" hidden>Remove this cost</button>
       </div>
     </form>
@@ -410,6 +423,25 @@
     </form>
   </dialog>
 
+  <!-- To do: edit or delete one item -->
+  <dialog id="todoDialog" class="sheet" aria-labelledby="todoEditTitle">
+    <div class="sheetHead"><h2 id="todoEditTitle" data-i18n="todoEditTitle">Edit item</h2></div>
+    <form id="todoEditForm" class="tripForm" novalidate>
+      <label for="todoEditText" data-i18n="todoEditText">What to do</label>
+      <input id="todoEditText" type="text" maxlength="200" autocomplete="off" enterkeyhint="done" aria-describedby="todoEditErr" />
+      <p id="todoEditErr" class="fieldErr" role="alert" hidden></p>
+      <label for="todoEditGroup" data-i18n="todoEditGroup">When</label>
+      <select id="todoEditGroup"></select>
+      <div class="sheetActions">
+        <button type="button" id="todoEditCancel" class="secondary" data-i18n="tripCancel">Cancel</button>
+        <button type="submit" data-i18n="tripSave">Save</button>
+      </div>
+      <div class="sheetDanger">
+        <button type="button" id="todoDelete" class="danger" data-i18n="todoDelete">Delete item</button>
+      </div>
+    </form>
+  </dialog>
+
   <!-- Undo after deleting an empty trip -->
   <div id="tripToast" class="toast" hidden>
     <p id="tripToastText"></p>
@@ -429,6 +461,7 @@
   <script src="photos.js"></script>
   <script src="ideas.js"></script>
   <script src="hours.js"></script>
+  <script src="todo.js"></script>
   <!-- auth.js and sync.js before app.js: sync uses Store and the sign-in client, and app.js redraws when sync changes trips -->
   <script src="auth.js"></script>
   <script src="sync.js"></script>
