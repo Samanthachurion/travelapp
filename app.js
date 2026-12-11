@@ -174,6 +174,7 @@ function renderView() {
   $("todoArea").hidden = !byTodo;
   if (!byTodo) $("todoBody").innerHTML = "";
   $("mapWrap").hidden = noMap;                                      // no map in Budget (owner, 2026-12-09) or To do
+  $("add").hidden = noMap; $("importBox").hidden = noMap;           // nor Add a stop / Import a list (owner, 2026-12-11)
   document.querySelector(".layout")?.classList.toggle("noMap", noMap);
   if (byDay) { $("groups").innerHTML = ""; $("budgetBody").innerHTML = ""; return renderDays(groups); }     // the other views are emptied so ids stay unique
   $("hotelHolder").append($("hotelBox"));
@@ -580,7 +581,7 @@ function lightMarker(m) {
   set(litMarker, 17, 3);
   litMarker?.setZIndex?.((google.maps.Marker.MAX_ZINDEX || 1e6) + 1);
 }
-$("addPlaceBtn").addEventListener("click", () => { $("add").scrollIntoView({ block: "center" }); $("name").focus({ preventScroll: true }); });
+$("addPlaceBtn").addEventListener("click", () => { if (view === "budget" || view === "todo") { view = "city"; render(); syncPhotosNote(); } $("add").scrollIntoView({ block: "center" }); $("name").focus({ preventScroll: true }); });
 
 // The Google Maps script loads once, the first time a trip is opened (never on the trips list).
 let mapsStarted = false;
@@ -2977,7 +2978,7 @@ $("dayBody").addEventListener("click", (e) => {
   else if (act === "walk") walkInstead(b.dataset.a, b.dataset.b);
   else if (act === "check") checkHours();
   else if (act === "replan") startReplan();
-  else if (act === "addstop") { $("add").scrollIntoView({ block: "center" }); $("name").focus(); }
+  else if (act === "addstop") { if (view === "budget" || view === "todo") { view = "city"; render(); } $("add").scrollIntoView({ block: "center" }); $("name").focus(); }
 });
 
 function startReplan() { replanning = true; setup = null; render(); $("planDaysBtn")?.focus(); }
@@ -3742,7 +3743,7 @@ $("budgetBody").addEventListener("click", (e) => {
   else if (id === "budRateRetryBtn") fetchRates(true);
   else if (id === "budAddOtherBtn") openBudEdit(null, e.target.closest("button"));
   else if (id === "budAddDatesBtn") { openTripDialog("edit", trip.id); dlgOpener = "budAddDatesBtn"; $("tripStartInput").focus(); }
-  else if (id === "budAddPlaceBtn") { $("name").scrollIntoView({ block: "center" }); $("name").focus(); }
+  else if (id === "budAddPlaceBtn") $("addPlaceBtn").click();   // the Add a stop card lives in By city: the header button switches there and focuses the name
 });
 $("budgetBody").addEventListener("change", askChange);
 $("budgetBody").addEventListener("toggle", (e) => {                        // the sights and free-entry lists keep their state through a redraw

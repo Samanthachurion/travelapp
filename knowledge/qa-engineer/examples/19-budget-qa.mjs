@@ -790,7 +790,7 @@ if (want(6)) {
     fxReset();
     const ctx = await ctxFor({ seed: { [T("empty")]: rec("empty", [], {}) } }); const P = watch(await ctx.newPage()); await open(P, "empty"); await goBudget(P);
     ok((await P.textContent("#budTitleH")) === "Nothing to budget yet" && (await vis(P, "#budgetBody")).includes("Add some places and the app will estimate what the trip may cost.") && (await P.locator("#budAddPlaceBtn").textContent()) === "Add a place" && !(await P.locator(".budAsk").count()), "6n empty trip: 'Nothing to budget yet' and 'Add a place', no questions");
-    await P.click("#budAddPlaceBtn"); ok((await activeKey(P)).id === "name", "6o 'Add a place' puts focus in Place name");
+    await P.click("#budAddPlaceBtn"); ok((await activeKey(P)).id === "name" && await P.isVisible("#add") && await P.isChecked('input[name="planView"][value="city"]'), "6o 'Add a place' (2026-12-11: Budget has no Add a stop card) goes back to By city and puts focus in Place name");
     await P.waitForTimeout(200); ok(FX.calls.length === 0 && !("budget" in (await stored(P, "empty"))), "6p no request and nothing saved");
     ok((await P.locator('input[name="planView"][value="budget"]').isEnabled()), "6q the Budget segment is enabled with no places and no dates");
     await ctx.close(); }
@@ -1164,6 +1164,8 @@ if (want(11)) {
     await goBudget(P); ok(await P.isHidden("#viewSwitchNote"), "11g ...and not on the Budget view (it needs no dates)");
     // adding a stop from the Budget view
     await P.click("#budAskForm .budShow"); await settle(P);
+    ok(await P.isHidden("#add") && await P.isHidden("#importBox"), "11h1 Budget hides the Add a stop and Import cards (owner, 2026-12-11)");
+    await P.click("#addPlaceBtn"); ok(await P.isVisible("#add") && (await activeKey(P)).id === "name", "11h2 the header 'Add a place' goes back to By city with the cursor in Place name");
     await P.fill("#name", "Colosseum"); await P.press("#name", "Escape"); await P.fill("#address", "Colosseum, Roma"); await P.click("#addBtn").catch(() => {});
     ok(true, "11h adding a stop while on Budget does not throw"); await ctx.close(); }
   { // the map: hidden on Budget, back afterwards

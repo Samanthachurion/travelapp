@@ -1319,3 +1319,6 @@ button.rowToggle:focus-visible { outline: 3px solid var(--focus); outline-offset
 @media (prefers-reduced-motion: no-preference) {
   .langSwitch button { transition: background-color .15s ease-out, border-color .15s ease-out; }
 }
+
+/* Budget and To do: no Add a stop or Import a list (app.js renderView) */
+#add[hidden], #importBox[hidden] { display: none; }
