@@ -24,7 +24,7 @@ async function adminPage(hash = "") {
   const page = await context.newPage();
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
-  await page.route("**/config.js", (r) => r.fulfill({ contentType: "text/javascript", body: `window.GOOGLE_MAPS_API_KEY = ""; window.SUPABASE_URL = "${SB}"; window.SUPABASE_PUBLISHABLE_KEY = "sb_publishable_test";` }));
+  await page.route("**/config.js", (r) => r.fulfill({ contentType: "text/javascript", body: `window.GOOGLE_MAPS_API_KEY = ""; window.SUPABASE_URL = "${SB}"; window.SUPABASE_PUBLISHABLE_KEY = "sb_publishable_test"; window.AGENT_CHAT_ON = true;` }));
   await page.route(SB + "/**", async (r) => {
     const req = r.request(), u = new URL(req.url());
     const json = (status, obj) => r.fulfill({ status, contentType: "application/json", headers: { "access-control-allow-origin": "*", "access-control-allow-headers": "*" }, body: JSON.stringify(obj) });

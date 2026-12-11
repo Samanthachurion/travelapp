@@ -10,3 +10,7 @@ window.GOOGLE_MAPS_API_KEY = "AIzaSyDQNk9tu_jG8QHImLSs3GAsPsjN1hGIM78";
 // Setup steps: docs/setup-supabase-auth.md
 window.SUPABASE_URL = "https://pwlxdrfeavcdtpvilsbj.supabase.co";
 window.SUPABASE_PUBLISHABLE_KEY = "sb_publishable_Ob1xqTI0MMaT9vKAHBbQbA_R8DzUgi0";
+
+// The Agent Console chat (agents.html). Off: everyone, the owner too, sees only the team list, with no "Get your team
+// ready" checklist and no calls to /api/. Turn on (true) only after GITHUB_TOKEN and ANTHROPIC_API_KEY are set in Netlify.
+window.AGENT_CHAT_ON = false;

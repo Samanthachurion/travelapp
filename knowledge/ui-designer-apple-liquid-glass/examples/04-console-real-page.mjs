@@ -14,7 +14,7 @@ const ADMIN = { id: "11111111-1111-1111-1111-111111111111", email: "ana@example.
 const exp = Math.floor(Date.now() / 1000) + 3600;
 const SESSION = { access_token: `${b64({ alg: "HS256", typ: "JWT" })}.${b64({ sub: ADMIN.id, email: ADMIN.email, role: "authenticated", exp })}.sig`, token_type: "bearer", expires_in: 3600, expires_at: exp, refresh_token: "r-admin", user: ADMIN };
 const stubs = await startStubs({ tokens: { [SESSION.access_token]: { ...ADMIN, role: "super_admin" } } });
-const config = `window.GOOGLE_MAPS_API_KEY = ""; window.SUPABASE_URL = ${JSON.stringify(SB)}; window.SUPABASE_PUBLISHABLE_KEY = "sb_publishable_test";`;
+const config = `window.GOOGLE_MAPS_API_KEY = ""; window.SUPABASE_URL = ${JSON.stringify(SB)}; window.SUPABASE_PUBLISHABLE_KEY = "sb_publishable_test"; window.AGENT_CHAT_ON = true;`;
 const { server, url } = await serveConsole({ env: stubs.env });
 const browser = await playwright().chromium.launch();
 

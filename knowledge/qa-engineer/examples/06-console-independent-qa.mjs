@@ -49,7 +49,7 @@ const GOOD_ENV = { ...stubs.env };
 const setEnv = (o) => Object.assign(process.env, o);
 const resetEnv = () => { setEnv(GOOD_ENV); };
 const DEAD = "http://127.0.0.1:9"; // nothing listens here
-const config = (on) => `window.GOOGLE_MAPS_API_KEY = ""; window.SUPABASE_URL = ${JSON.stringify(on ? SB : "")}; window.SUPABASE_PUBLISHABLE_KEY = ${JSON.stringify(on ? "sb_publishable_test" : "")};`;
+const config = (on) => `window.GOOGLE_MAPS_API_KEY = ""; window.SUPABASE_URL = ${JSON.stringify(on ? SB : "")}; window.SUPABASE_PUBLISHABLE_KEY = ${JSON.stringify(on ? "sb_publishable_test" : "")}; window.AGENT_CHAT_ON = true;`;
 const { server, url } = await serveConsole({ env: stubs.env });
 const browser = await playwright().chromium.launch();
 
