@@ -6,7 +6,7 @@
 //  3 "Show tips again" (footer) brings every tip back and says so; the saved list is cleared
 //  4 Spanish (phone language es-MX): titles, body and buttons in Spanish
 //  5 320 px: no sideways scroll in any view, English and Spanish; the card fits; buttons and the link are 44 px high
-//  6 no tip on My trips once there is a trip; no tip on a trip opened read-only is not tested here (no such trip in this test)
+//  6 with trips, My trips shows the "Your trips" tip above the list (owner, 2026-12-11); Got it focuses New trip; no tip on a trip opened read-only is not tested here (no such trip in this test)
 //  7 no page errors; every tip's "How it works" link points to how-it-works.html
 import { serve, playwright, ok, done } from "../../_tools/app.mjs";
 import { mkdirSync } from "node:fs";
@@ -166,10 +166,17 @@ for (const [loc, T] of [["en-US", EN], ["es-MX", ES]]) {
   await t.ctx.close();
 }
 
-// ---------- 6. a trip exists: no My trips tip ----------
+// ---------- 6. a trip exists: the "Your trips" tip, above the list ----------
 {
   const { ctx, page } = await open({ seed: withTrip });
-  ok(await page.locator("#tipTrips").isHidden(), "6 with a trip on the list, My trips shows no tip");
+  ok(await page.locator("#tipTrips").isVisible(), "6 with a trip on the list, My trips shows a tip");
+  ok((await page.locator("#tipTrips .tipTitle").textContent()) === "Your trips", "6 its title is Your trips");
+  ok(await page.evaluate(() => document.getElementById("tipTrips").nextElementSibling?.id === "tripList"), "6 it sits above the trip list");
+  await page.locator("#tipTrips [data-tip-ok]").click();
+  ok(await page.locator("#tipTrips").isHidden(), "6 Got it hides it");
+  ok(await page.evaluate(() => document.activeElement?.id === "newTripBtn"), "6 focus goes to New trip");
+  await page.reload();
+  ok(await page.locator("#tipTrips").isHidden(), "6 it stays hidden after a reload");
   await ctx.close();
 }
 
