@@ -42,7 +42,7 @@ async function newPage({ configured = true, as = null, libFails = false } = {}) 
     if (stored) localStorage.setItem("sb-testproj-auth-token", stored);
   }, as ? JSON.stringify(session(as)) : null);
   await page.route("**/config.js", (r) => r.fulfill({ contentType: "text/javascript",
-    body: `window.GOOGLE_MAPS_API_KEY = ""; window.SUPABASE_URL = ${JSON.stringify(configured ? SB : "")}; window.SUPABASE_PUBLISHABLE_KEY = ${JSON.stringify(configured ? "sb_publishable_test" : "")};` }));
+    body: `window.GOOGLE_MAPS_API_KEY = ""; window.SUPABASE_URL = ${JSON.stringify(configured ? SB : "")}; window.SUPABASE_PUBLISHABLE_KEY = ${JSON.stringify(configured ? "sb_publishable_test" : "")}; window.AGENT_CHAT_ON = true;` }));
   if (libFails) await page.route("**/vendor/supabase-js/**", (r) => r.fulfill({ status: 404, body: "" }));
   await page.route(SB + "/**", async (r) => {
     const req = r.request(), u = new URL(req.url());
