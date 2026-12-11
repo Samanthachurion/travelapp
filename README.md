@@ -163,6 +163,21 @@ Open a trip and choose **To do** (the fourth view). It is a checklist for this t
 - Up to 200 items per trip, 200 characters each. Works offline and with no Google key; nothing is sent anywhere. Signed in, the
   list syncs with the trip. English and Spanish ("Por hacer").
 
+## Tickets and tours (booking links)
+
+- **Where:** open a stop's row (By city or By day) and, for museums, monuments, churches and other sights, you see a quiet
+  **Tickets and tours ↗** link. It also shows in Budget, in the price sheet of a ticket line. Restaurants, cafes, hotels,
+  stations and parks (free) don't get one.
+- **What it does:** it opens a GetYourGuide search for "place name + city" in a new tab. Nothing opens by itself, and nothing
+  in the app waits for it.
+- **Honest about it:** a line next to every link says "Booking links go to GetYourGuide. If you book, we may earn a commission
+  at no extra cost to you." It is in English and Spanish (**Entradas y tours**).
+- **Privacy:** the app adds no tracking and no script, and loads nothing from GetYourGuide. Only when you tap the link does
+  GetYourGuide see you, as any website does. Their attribution is a cookie in your browser for 31 days.
+- **Owner:** put your free GetYourGuide partner ID in `config.js` (`window.GYG_PARTNER_ID`). Steps: `docs/pitch/affiliate-setup.md`.
+  Without a valid ID the links still work and earn nothing.
+- Test: `knowledge/ux-designer-apple-hig/examples/05-booking-links.mjs`.
+
 ## Import a Google Maps list
 
 1. Open your saved list in Google Maps and scroll to the bottom so every place loads.

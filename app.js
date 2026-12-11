@@ -2269,6 +2269,31 @@ function timeColHtml(s, o) {
   return `<span class="rowTime"><b><time datetime="${hhmm(min)}">${clock24(min)}</time></b>${walk}</span>`;
 }
 
+// ---- Booking links: GetYourGuide affiliate (docs/decisions.md 2026-12-11) ----
+// A search link, opened by the traveler in a new tab. Nothing is fetched, nothing is tracked here. The partner ID is public (config.js);
+// without a valid one the link is built with no partner_id: it works and earns nothing.
+const GYG_ID_RE = /^[A-Z0-9]{4,20}$/i;
+function gygUrl(query) {
+  const u = new URL("https://www.getyourguide.com/s/");
+  u.searchParams.set("q", query);
+  const id = typeof window !== "undefined" && typeof window.GYG_PARTNER_ID === "string" ? window.GYG_PARTNER_ID.trim() : "";
+  if (GYG_ID_RE.test(id)) u.searchParams.set("partner_id", id);
+  return u.href;
+}
+// Not a thing you book a ticket or tour for: food, lodging, transport, errands (by name; the stop has no category of its own)
+const NOT_BOOKABLE = /restaurant|ristorante|trattoria|osteria|pizzeria|caf[eé]|\bbar\b|gelat|bakery|panader[ií]a|pasticceri|hotel|hostel|\bb&b\b|airbnb|station|stazione|estaci[oó]n|airport|aeroporto|aeropuerto|supermarket|supermercato|pharmacy|farmacia/i;
+// Museums, monuments and churches: yes. Parks, squares, gates, fountains (free): no. Type unknown: yes unless the name says food or lodging.
+function gygWanted(s) {
+  const ty = guessType(s);
+  return ty ? ty !== "park" : !NOT_BOOKABLE.test(s.name || "");
+}
+function gygQuery(s) {
+  const name = String(s.name || "").trim(), city = String(s.city || "").trim();
+  return (city && !name.toLowerCase().includes(city.toLowerCase()) ? `${name} ${city}` : name).slice(0, 120);
+}
+const gygLinkHtml = (s) => gygWanted(s)
+  ? `<p class="gygRow"><a class="gygLink" href="${esc(gygUrl(gygQuery(s)))}" target="_blank" rel="sponsored noopener noreferrer" aria-label="${esc(t("gygLinkNamed", { name: s.name }))}">${esc(t("gygLink"))} <span aria-hidden="true">↗</span></a></p><p class="gygNote">${esc(t("gygNote"))}</p>` : "";
+
 function rowHtml(s, o) {
   const ro = !!trip.readOnly, fixed = TIME_RE.test(s.time) && !o.unp, open = openRows.has(s.id), id = esc(s.id);
   const btns = ro || !o.day ? "" : `<div class="stopActions">${mustButton(s)}${rowBtn("move", s, t("stopMove"), t("stopMoveNamed", { name: s.name }), ' aria-haspopup="dialog"')}${
@@ -2284,7 +2309,7 @@ function rowHtml(s, o) {
     <div class="rowMore" id="more-${id}"${open ? "" : " hidden"}>
       ${s.formatted ? `<div class="stopAddr">${esc(s.formatted)}</div>` : ""}
       ${s.note ? `<div class="stopNote">${esc(s.note)}</div>` : ""}
-      ${btns}${unpBtns}${delButton(s)}${creditHtml(s)}
+      ${gygLinkHtml(s)}${btns}${unpBtns}${delButton(s)}${creditHtml(s)}
     </div>
   </li>`;
 }
@@ -3926,7 +3951,8 @@ function budLinksHtml(l, cls = "btnSecondary") {
   if (l.kind === "stop") {
     const sight = l.sight ? Budget.TABLE.sights.find((s) => s.id === l.sight) : null, s = stopById(l.stopId);
     const href = sight && /^https:\/\//.test(sight.url) ? sight.url : s ? placeLink(s) : "#";
-    return href === "#" ? "" : a(href, t("budCheckTickets"), t("budCheckTicketsNamed", { name: l.name }));
+    return (href === "#" ? "" : a(href, t("budCheckTickets"), t("budCheckTicketsNamed", { name: l.name }))) +
+      (s && gygWanted(s) && cls === "btnSecondary" ? `<a class="${cls} gygLink" href="${esc(gygUrl(gygQuery(s)))}" target="_blank" rel="sponsored noopener noreferrer" aria-label="${esc(t("gygLinkNamed", { name: s.name }))}">${esc(t("gygLink"))} <span aria-hidden="true">↗</span></a><p class="gygNote">${esc(t("gygNote"))}</p>` : "");
   }
   return "";
 }
