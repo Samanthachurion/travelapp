@@ -1347,4 +1347,5 @@ button.rowToggle:focus-visible { outline: 3px solid var(--focus); outline-offset
    (auth.js adds .ownerDevice); otherwise "Owner sign in" sits in the footer. agents.html keeps its own "Owner sign in" button. */
 body:not(.page) .top .accountBtn:not(.signedIn):not(.ownerDevice) { display: none; }
 #ownerSignInBtn[hidden] { display: none; }
+#ownerSignInBtn { min-height: 44px; }
 .footOwner { margin: 4px 0 0; }
