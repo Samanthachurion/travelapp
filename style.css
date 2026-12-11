@@ -1354,3 +1354,4 @@ body:not(.page) .top .accountBtn:not(.signedIn):not(.ownerDevice) { display: non
 #installBtn[hidden] { display: none; }
 .foot .footInstall { margin: 8px 0 0; }
 #installBtn { min-height: 44px; }
+.foot #installMsg { margin: 4px 0; }

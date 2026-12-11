@@ -4129,7 +4129,9 @@ route();
       if (!prompt) { msg.textContent = t("installIos"); return; }
       prompt.prompt();
       await prompt.userChoice.catch(() => {});
+      const had = document.activeElement === btn;
       prompt = null; btn.hidden = true;          // a prompt works once; the browser fires beforeinstallprompt again if it may ask again
+      if (had) $("showTipsBtn").focus();          // keyboard users keep their place in the footer
     });
     window.addEventListener("appinstalled", () => { prompt = null; btn.hidden = true; msg.textContent = t("installDone"); });
   }
