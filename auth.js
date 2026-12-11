@@ -124,8 +124,9 @@
       btn.classList.toggle("signedIn", !!u);
       // Only the owner signs in (sign-ups are off): visitors don't see a Sign in button. Once she has signed in on a device it
       // stays there, signed out too; elsewhere she uses "Owner sign in" in the footer (decisions.md 2026-12-11).
-      if (u) window.Store?.saveOwnerDevice?.();
-      btn.classList.toggle("ownerDevice", !!u || !!window.Store?.loadOwnerDevice?.());
+      const store = typeof Store !== "undefined" ? Store : null;      // a classic-script const, not a window property
+      if (u) store?.saveOwnerDevice?.();
+      btn.classList.toggle("ownerDevice", !!u || !!store?.loadOwnerDevice?.());
       const foot = $("ownerSignInBtn");
       if (foot) foot.hidden = !!u || btn.classList.contains("ownerDevice");
     }
