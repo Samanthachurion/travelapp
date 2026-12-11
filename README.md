@@ -216,6 +216,9 @@ To set it up (Supabase project, the `profiles` table, Google sign-in, and making
 
 The site is a Progressive Web App, so it can be installed like an app with no store and no cost.
 
+The easiest way: tap **Install app** at the bottom of My trips. It shows only when your browser can install the app
+and it isn't installed yet, and goes away once it is. On iPhone it tells you to tap Share, then Add to Home Screen.
+
 - **Windows (Edge or Chrome):** open https://tripsg.netlify.app, then click the **Install** icon at the right end of the
   address bar, or open the menu (the three dots) > **Apps** > **Install this site as an app** (in Chrome: **Cast, save and
   share** > **Install page as app**). It gets its own window, and a Start menu and taskbar icon.

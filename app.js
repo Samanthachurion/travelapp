@@ -4114,6 +4114,27 @@ const mig = Store.migrate({ nameFor });
 flags.unreadable = !mig.ok && mig.reason === "unreadable";
 route();
 
+// ---- Install app (footer): shown only when the browser can install it and it isn't installed (decisions.md 2026-12-11) ----
+// Edge and Chrome fire beforeinstallprompt only while the app is NOT installed, so the button never shows once it is.
+// iPhone Safari has no install prompt: the button shows how to add it, and it's hidden when opened from the home screen.
+{
+  const btn = $("installBtn"), msg = $("installMsg");
+  const installed = () => matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+  const ios = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  let prompt = null;
+  if (btn && !installed()) {
+    if (ios) btn.hidden = false;
+    window.addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); prompt = e; btn.hidden = false; });
+    btn.addEventListener("click", async () => {
+      if (!prompt) { msg.textContent = t("installIos"); return; }
+      prompt.prompt();
+      await prompt.userChoice.catch(() => {});
+      prompt = null; btn.hidden = true;          // a prompt works once; the browser fires beforeinstallprompt again if it may ask again
+    });
+    window.addEventListener("appinstalled", () => { prompt = null; btn.hidden = true; msg.textContent = t("installDone"); });
+  }
+}
+
 // ---- offline: service worker (sw.js keeps the app shell; only on https or localhost) ----
 if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost" || location.hostname === "127.0.0.1")) {
   window.addEventListener("load", () => navigator.serviceWorker.register("/sw.js", { scope: "/" }).catch(() => {}));

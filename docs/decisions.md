@@ -824,3 +824,13 @@ See `docs/personalization.md` for all of the user's preferences.
 - `window.AGENT_CHAT_ON = false` in config.js. With it off, console.js keeps everyone, a signed-in super_admin too, on the
   visitor view (names and descriptions) and makes no `/api/` calls. Set it to `true` after adding both keys to turn the
   console back on. The Netlify Functions still check the token and role on every request either way.
+
+## 2026-12-11: An "Install app" button at the bottom of the main page
+
+- The owner asked for an install button that goes away once the app is installed. It sits in the footer of index.html.
+- Edge and Chrome: it shows only after the browser fires `beforeinstallprompt` (they don't while the app is installed),
+  opens the browser's own install prompt, and hides after the answer and on `appinstalled`.
+- iPhone and iPad Safari have no install prompt: the button shows and tells her to tap Share, then Add to Home Screen.
+  It is hidden when the page runs as the installed app (`display-mode: standalone` or `navigator.standalone`).
+- Firefox on a computer can't install web apps, so nothing shows there.
+- Test: `knowledge/mobile-pwa/examples/06-install-button.mjs`.
