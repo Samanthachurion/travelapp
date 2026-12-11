@@ -834,3 +834,24 @@ See `docs/personalization.md` for all of the user's preferences.
   It is hidden when the page runs as the installed app (`display-mode: standalone` or `navigator.standalone`).
 - Firefox on a computer can't install web apps, so nothing shows there.
 - Test: `knowledge/mobile-pwa/examples/06-install-button.mjs`.
+
+## 2026-12-11: First revenue feature: GetYourGuide affiliate booking links
+
+- **Decision (owner):** the app earns through GetYourGuide's free affiliate program. Facts checked December 2026 at
+  partner.getyourguide.support: deep links carry `partner_id`; attribution is a first-party cookie for 31 days; commission is at
+  least 8%. The search link is `https://www.getyourguide.com/s/?q=<query>&partner_id=<id>` (built with `URL` and `URLSearchParams`;
+  the owner verifies the search page format on the live site).
+- **Where:** a small **Tickets and tours ↗** link in a stop's expanded row (By city and By day) and in the Budget price sheet of a
+  ticket line. Shown for museums, monuments and churches, and for stops with no known type unless the name says food, lodging or
+  transport; never for parks and squares (free) or for restaurants, cafes, hotels, stations. Query: "<name> <city>" (the city is left
+  out when the name already holds it). No per-city link for now: quiet is the rule. Never an ad, never blocks a flow, never opens by itself.
+- **Partner ID:** `window.GYG_PARTNER_ID` in `config.js`. It is a public value (it is in every link), not a secret. Used only when it
+  matches `/^[A-Z0-9]{4,20}$/i`; otherwise the link is built without `partner_id` (it works and earns nothing).
+- **Disclosure (FTC and EU):** one plain line with every link: "Booking links go to GetYourGuide. If you book, we may earn a
+  commission at no extra cost to you." (English, and Spanish with "tú", `gygNote` in `i18n.js`). Links use `rel="sponsored noopener noreferrer"`
+  and `target="_blank"`, and their accessible name says they open GetYourGuide in a new tab.
+- **No tracking on our side:** no script, no new host fetched, no click counting, no analytics. The CSP needs no change (navigation only).
+  Works signed out, offline (a link) and on read-only trips.
+- **Not built:** Pro and payments. This is the only revenue feature so far.
+- **Known limit:** a stop's type may be guessed later from a Wikipedia description; a row already drawn keeps its link until the next redraw.
+- Setup for the owner: `docs/pitch/affiliate-setup.md`. Test: `knowledge/ux-designer-apple-hig/examples/05-booking-links.mjs`.

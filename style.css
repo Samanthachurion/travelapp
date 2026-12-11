@@ -1355,3 +1355,9 @@ body:not(.page) .top .accountBtn:not(.signedIn):not(.ownerDevice) { display: non
 .foot .footInstall { margin: 8px 0 0; }
 #installBtn { min-height: 44px; }
 .foot #installMsg { margin: 4px 0; }
+
+/* Booking links (GetYourGuide): a quiet text link and one plain line, never a banner */
+.gygRow { margin: 4px 0 0; }
+.gygLink { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; color: var(--green-text); font-size: .92rem; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; overflow-wrap: anywhere; }
+.gygNote { margin: 0 0 4px; color: var(--muted); font-size: .8rem; line-height: 1.35; }
+.budLinks .gygNote { flex: 1 1 100%; margin: 0; }

@@ -805,7 +805,7 @@ if (want(7)) {
   const list = [mk("Duomo", "Milano", 45.4642, 9.19, { ticket: "museum" }), mk("Pantheon", "Roma", 41.8986, 12.4769), mk("Museo Rossi", "Zürich", 47.3769, 8.5417, { ticket: "museum", country: "CH", placeId: "PLACE_x_0123456789", source: "google" }), mk("Statue", "New York", 40.7, -74.0, { country: "US", ticket: "monument" }), mk("Art Museum", "New York", 40.78, -73.96, { country: "US", ticket: "museum" }), mk("Plain", "Zürich", 47.38, 8.55, { country: "CH", ticket: "museum" })];
   const { ctx, P } = await newOwn({ b: BUD({ homeCurrency: "EUR", localCurrency: null }), extra: { startCity: undefined, endCity: undefined, cityOrder: undefined }, list });
   await goBudget(P); await settle(P);
-  const linkOf = async (key) => { await openEdit(P, key); const l = await P.locator("#budEditLinks a").evaluateAll((a) => a.map((x) => ({ href: x.getAttribute("href"), target: x.target, rel: x.rel, text: x.textContent.replace(/\s+/g, " ").trim(), label: x.getAttribute("aria-label") }))); await P.click("#budEditCancel"); return l; };
+  const linkOf = async (key) => { await openEdit(P, key); const l = await P.locator("#budEditLinks a:not(.gygLink)").evaluateAll((a) => a.map((x) => ({ href: x.getAttribute("href"), target: x.target, rel: x.rel, text: x.textContent.replace(/\s+/g, " ").trim(), label: x.getAttribute("aria-label") }))); await P.click("#budEditCancel"); return l; };
   let L = await linkOf("stay:Zürich");
   ok(L.length === 1 && L[0].href === "https://www.google.com/maps/search/?api=1&query=hotels%20in%20Z%C3%BCrich" && decodeURIComponent(new URL(L[0].href).searchParams.get("query")) === "hotels in Zürich", "7a hotel link, Zürich: Google Maps search 'hotels in Zürich', encoded: " + L[0]?.href);
   ok(L[0].target === "_blank" && /noopener/.test(L[0].rel) && /noreferrer/.test(L[0].rel) && L[0].text === "Check hotel prices ↗" && L[0].label === "Check hotel prices in Zürich (opens in a new tab)", "7b target _blank, rel noopener noreferrer, text and accessible name: " + J(L[0]));
@@ -972,7 +972,7 @@ if (want(9)) {
     await P.focus("#budRateChangeBtn"); await P.keyboard.press("Enter"); await P.waitForSelector("#budRateDialog[open]"); await P.keyboard.press("Escape");
     ok((await activeKey(P)).id === "budRateChangeBtn", "9q the rate sheet returns focus to its Change button");
     // the switch with arrow keys
-    await P.focus('input[name="planView"][value="budget"]'); await P.keyboard.press("ArrowLeft");
+    await P.focus('input[name="planView"][value="budget"]'); await P.keyboard.press("ArrowLeft"); await P.waitForFunction(() => document.querySelector('input[name="planView"]:checked').value === "day", null, { timeout: 3000 }).catch(() => {});
     ok((await P.evaluate(() => document.querySelector('input[name="planView"]:checked').value)) === "day", "9r the switch works with arrow keys (Budget < ArrowLeft > By day)");
     await P.keyboard.press("ArrowRight"); await P.waitForSelector("#budgetBody #budTitleH");
     // twins
