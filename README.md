@@ -193,8 +193,9 @@ Without a key, addresses are still found (using OpenStreetMap) and listed, but t
 
 The app works fully without an account, and your trip is always saved in your browser. Sign-in is only for the
 site owner, so she sees the same trips on every device. There is no way to create an account in the app, and
-sign-ups are off in Supabase; the owner's account was made by hand. Once sign-in is set up, a **Sign in** button
-appears at the top right:
+sign-ups are off in Supabase; the owner's account was made by hand. Visitors don't see a Sign in button. On a new
+device the owner taps **Owner sign in** at the bottom of the page; after that, a **Sign in** / **Account** button stays
+at the top right on that device:
 
 - **Sign in** with email and password. (**Continue with Google** appears once Google sign-in is set up.)
 - **Forgot password?** sends a link to choose a new password. Open it in the same browser.
@@ -210,6 +211,22 @@ that device. A device whose trips were synced with one account never sends them 
 To set it up (Supabase project, the `profiles` table, Google sign-in, and making yourself `super_admin`), follow
 [docs/setup-supabase-auth.md](docs/setup-supabase-auth.md). Use only the Supabase **project URL** and
 **publishable key** in `config.js`, never the secret key. Security rules: [docs/security.md](docs/security.md).
+
+## Install it as an app (free)
+
+The site is a Progressive Web App, so it can be installed like an app with no store and no cost.
+
+- **Windows (Edge or Chrome):** open https://tripsg.netlify.app, then click the **Install** icon at the right end of the
+  address bar, or open the menu (the three dots) > **Apps** > **Install this site as an app** (in Chrome: **Cast, save and
+  share** > **Install page as app**). It gets its own window, and a Start menu and taskbar icon.
+- **Android (Chrome):** menu > **Install app** (or **Add to Home screen**).
+- **iPhone and iPad:** Share > **Add to Home Screen** (installed apps keep their saved trips longer on iOS).
+- **Mac:** Chrome or Edge as on Windows; Safari 17+: File > **Add to Dock**.
+
+Once you have opened the site once, the app and your saved trips open with no connection. The map, searches and import
+need a connection. Google Maps, Photon, Nominatim, Wikipedia and sign-in answers are never stored by the app's service
+worker (`sw.js`). Files: `manifest.webmanifest`, `sw.js`, `icons/` (made by
+`knowledge/mobile-pwa/examples/04-make-icons.py`). When a release changes a shell file, bump `CACHE` in `sw.js`.
 
 ## Pages
 
