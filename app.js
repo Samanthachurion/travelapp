@@ -253,30 +253,33 @@ function say(text) {
 }
 
 // ---------- Tips: one small card per place, until "Got it" (decisions.md 2026-12-11 "First-use tips") ----------
-// The ids are in Store.TIPS. "trips" shows on My trips while there are no trips; "city", "day", "budget" and "todo" show on the trip page for
+// The ids are in Store.TIPS. "trips" shows on My trips (under Create your first trip with no trips, above the list once there are some); "city", "day", "budget" and "todo" show on the trip page for
 // the view on screen. "Got it" is saved on this device only (Store.saveTipSeen); "Show tips again" in the footer clears it.
-function tipHtml(id) {
+function tipHtml(id, text = id) {                    // text: which words to show ("tripsHave" is the My trips tip once trips exist)
   return `<span class="ico ico-tip" aria-hidden="true"></span>
     <div class="tipText">
-      <p class="tipTitle" id="tipH_${esc(id)}">${esc(t("tipTitle_" + id))}</p>
-      <p class="tipBody">${esc(t("tipBody_" + id))}</p>
+      <p class="tipTitle" id="tipH_${esc(id)}">${esc(t("tipTitle_" + text))}</p>
+      <p class="tipBody">${esc(t("tipBody_" + text))}</p>
       <div class="tipActions">
         <button type="button" class="btnSecondary" data-tip-ok="${esc(id)}">${esc(t("tripsGotIt"))}</button>
         <a class="tipMore" href="how-it-works.html">${esc(t("navHowItWorks"))}</a>
       </div>
     </div>`;
 }
-function setTip(el, id) {
+function setTip(el, id, text = id) {
   const on = !!id && !Store.loadTipsSeen().includes(id);
-  const now = on ? id : "";
+  const now = on ? text : "";
   if ((el.dataset.tip || "") === now) return;          // already showing this one: leave it (and its focus) alone
   el.dataset.tip = now;
   el.hidden = !on;
-  el.innerHTML = on ? tipHtml(id) : "";
+  el.innerHTML = on ? tipHtml(id, text) : "";
   if (on) el.setAttribute("aria-labelledby", "tipH_" + id); else el.removeAttribute("aria-labelledby");
 }
 function renderTips(trips = Store.listTrips()) {
-  setTip($("tipTrips"), current === "tripsView" && !trips.length ? "trips" : "");
+  const el = $("tipTrips"), have = trips.length > 0;
+  const after = have ? $("tripList").previousElementSibling : $("tripsEmpty");   // with trips, above the list so it isn't lost under a long one
+  if (el.previousElementSibling !== after && el !== after) after.after(el);      // move only when needed (moving drops focus)
+  setTip(el, current === "tripsView" ? "trips" : "", have ? "tripsHave" : "trips");
   setTip($("tipTrip"), trip && !trip.readOnly ? { city: "city", day: "day", budget: "budget", todo: "todo" }[view] : "");
 }
 document.addEventListener("click", (e) => {
@@ -284,7 +287,7 @@ document.addEventListener("click", (e) => {
   if (!ok) return;
   Store.saveTipSeen(ok.dataset.tipOk);
   renderTips();
-  (ok.dataset.tipOk === "trips" ? $("createFirstBtn") : $("yourTripTitle")).focus();     // the card is gone: land on the next thing
+  (ok.dataset.tipOk === "trips" ? (Store.listTrips().length ? $("newTripBtn") : $("createFirstBtn")) : $("yourTripTitle")).focus();     // the card is gone: land on the next thing
   say(t("tipHiddenSay"));
 });
 $("showTipsBtn").addEventListener("click", () => {

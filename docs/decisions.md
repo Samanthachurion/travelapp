@@ -737,15 +737,15 @@ See `docs/personalization.md` for all of the user's preferences.
 ## 2026-12-11: First-use tips: one small dismissible card per place, no tour
 
 - **Decision (the owner asked for short instructions for newcomers who won't open "How it works"):** a small card, shown only until
-  **Got it**, in five places: **My trips** (while there are no trips; below the Create your first trip card, so the main action stays
-  first), and on the trip page one per view: **By city**, **By day**, **Budget**, **To do**. Each has a title, one to three short
+  **Got it**, in five places: **My trips** (with no trips, "Start a trip" below the Create your first trip card, so the main action stays
+  first; once there are trips, "Your trips" above the list, so a long list doesn't hide it: owner, 2026-12-11), and on the trip page one per view: **By city**, **By day**, **Budget**, **To do**. Each has a title, one to three short
   sentences naming the buttons as they read in the app, **Got it** and a **How it works** link. Never a modal, never a step-by-step tour.
 - **Saved:** `Store.loadTipsSeen()` / `saveTipSeen(id)` / `resetTips()`, key `italy-itinerary-tips`, a JSON list of dismissed ids
   (`trips`, `city`, `day`, `budget`, `todo`; anything else is ignored). A device setting, outside the trip keys, so never synced.
   Dismissing one tip leaves the others; a trip that someone opens read-only gets none.
 - **Bringing them back:** **Show tips again** in the footer clears the list and says "Tips are back." beside the button (a status line).
 - **Accessibility and layout:** real button and link, 44 px high; the card is an `aside` named by its title; after **Got it** focus goes
-  to Create your first trip (My trips) or the **Your trip** heading (trip page) and a status line says where the tips come back.
+  to Create your first trip or New trip (My trips) or the **Your trip** heading (trip page) and a status line says where the tips come back.
   Solid `--soft` card like the notices (content layer, not glass), light and dark. At 320 px the icon is hidden to give the words
   its width; no card is taller than about 330 px there (the test checks it).
 - **Not added:** a "sign-in is only for the owner" hint (the sign-in sheet already says it, and a fifth line is clutter).

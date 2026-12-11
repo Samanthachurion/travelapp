@@ -25,6 +25,8 @@ const STRINGS = {
     tripsGotIt: "Got it",
     // First-use tips (app.js "Tips"). One per place; "Got it" hides it on this device. Body texts are plain HTML-free sentences.
     tipTitle_trips: "Start a trip",
+    tipTitle_tripsHave: "Your trips",
+    tipBody_tripsHave: "Each trip holds its own places, days and budget. Tap a trip to open it, or New trip to start another. Add places by typing a name or pasting a Google Maps list.",
     tipBody_trips: "A trip holds your places, days and budget. Tap Create your first trip, then add places by typing a name or pasting a Google Maps list.",
     tipTitle_city: "Add places, we sort them",
     tipBody_city: "Tap Add a place, type a name and pick a suggestion, or paste a Google Maps list. We group stops by city, each next stop the closest. Under each city, Ideas suggest more: tap Add, or Not for me.",
@@ -1077,6 +1079,8 @@ const STRINGS = {
     tripsGotIt: "Entendido",
     // Consejos de primer uso (app.js "Tips")
     tipTitle_trips: "Empieza un viaje",
+    tipTitle_tripsHave: "Tus viajes",
+    tipBody_tripsHave: "Cada viaje reúne sus propios lugares, días y presupuesto. Toca un viaje para abrirlo, o «Nuevo viaje» para empezar otro. Añade lugares escribiendo un nombre o pegando una lista de Google Maps.",
     tipBody_trips: "Un viaje reúne tus lugares, días y presupuesto. Toca «Crea tu primer viaje» y añade lugares escribiendo un nombre o pegando una lista de Google Maps.",
     tipTitle_city: "Añade lugares, nosotros los ordenamos",
     tipBody_city: "Toca «Añadir un lugar», escribe un nombre y elige una sugerencia, o pega una lista de Google Maps. Agrupamos por ciudad y ordenamos de la más cercana a la siguiente. En las Ideas de cada ciudad, toca «Añadir» o «No me interesa».",

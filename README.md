@@ -47,8 +47,8 @@ The app speaks English and Spanish (Latin American, "tú").
 
 ## Tips for newcomers
 
-A small card with a title and a few plain sentences tells a first-time visitor what to do, in five places: **My trips** (while you
-have no trips) and, on the trip page, **By city**, **By day**, **Budget** and **To do**. Tap **Got it** and that card goes away on this
+A small card with a title and a few plain sentences tells a first-time visitor what to do, in five places: **My trips** ("Start a
+trip" with no trips, "Your trips" above the list once you have some) and, on the trip page, **By city**, **By day**, **Budget** and **To do**. Tap **Got it** and that card goes away on this
 device for good; the others stay until you dismiss them. **How it works** on each card opens the full page. To see them again, use
 **Show tips again** at the bottom of the page. Tips are in English and Spanish, never block the page, and are not synced to your
 account. Words are in `i18n.js` (keys `tipTitle_*` and `tipBody_*`); test:
