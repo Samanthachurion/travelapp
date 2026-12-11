@@ -69,6 +69,9 @@ Second, revenue. I see three streams.
 
 One: affiliate commissions. When a traveler plans a day, that's exactly the moment they book a tour or a museum
 ticket. Programs like GetYourGuide pay at least 8 percent per booking. On a 150 dollar activity, that's 12 dollars.
+This one is already built: museums and sights in the app have a Tickets and tours link. I haven't switched on my
+partner account yet, because it needs tax and payout details, and as a student I'll set that up once the business is
+registered. Until then the links help travelers but don't earn.
 
 Two: a Pro plan. My competitors charge for their premium versions: Wanderlog Pro starts at 39.99 dollars a year and
 TripIt Pro is 49 dollars a year. I would offer Pro for 19.99 a year, with things like sharing a trip with the group,
@@ -98,7 +101,8 @@ and how many book through the app. Those tell me if the business works."
 "So: the problem is real, I lived it. The app solves it today, it's live and free to try. It costs almost nothing to
 run, and it has three ways to make money: commissions, a Pro plan and business clients.
 
-My next step is to add the booking links and a Pro plan, and test the real numbers with the first 1,000 users.
+My next steps are to activate the partner account for the booking links, build the Pro plan, and test the real numbers
+with the first 1,000 users.
 
 Thank you. I'm happy to take questions."
 

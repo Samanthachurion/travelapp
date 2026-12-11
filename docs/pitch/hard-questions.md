@@ -35,7 +35,7 @@ Rule for every answer: say fact, estimate or assumption out loud, then the next 
 **If pushed:** "I'd build the feature people click on most in the fake-door test, not the one I like most."
 
 ### 6. Which stream comes first, and why?
-**Say:** "Affiliate first, because it needs no payments or public sign-up. A traveler who just planned a day is close to booking. The catch: I haven't been approved by any program yet, so it's a hypothesis. Pro second, business clients last, because they have a long sales cycle."
+**Say:** "Affiliate first, because it needs no payments or public sign-up, and it's already built: museums and sights have a Tickets and tours link to GetYourGuide. A traveler who just planned a day is close to booking. The catch: my partner account isn't active yet, because it needs tax and payout details, and as a student I'll do that once the business is registered. Pro second, business clients last, because they have a long sales cycle."
 **If pushed:** "Business clients need a real buyer and a price test. I haven't talked to a study-abroad office yet."
 
 ### 7. Does a free app with affiliate links stay trustworthy?
@@ -55,7 +55,7 @@ Rule for every answer: say fact, estimate or assumption out loud, then the next 
 **If pushed:** "Click is not booking, and a booking is not always a paid commission. I'd track all three steps."
 
 ### 10. What happens to the affiliate income if the cookie window is short, or the booking is made on another device? **[Don't know yet]**
-**Say:** "I don't know yet. I haven't read the cookie length, the payout terms or how they attribute bookings. People often plan on a laptop and book later on a phone, so some bookings may not be credited. I'd read each program's terms first and then compare my clicks with their reports."
+**Say:** "Partly. GetYourGuide says its cookie lasts 31 days and works on their website, but bookings made in their own phone app aren't credited. People often plan on a laptop and book later on a phone, so some bookings will be lost. I don't know how many yet. Once my partner account is active, I'd compare clicks with their booking reports."
 **If pushed:** "My 20% figure should count only credited bookings. If credit is lost, I should lower the number, not hide it."
 
 ### 11. What is your customer acquisition cost, and your lifetime value? **[Don't know yet]**
@@ -149,6 +149,8 @@ Say these before the professor finds them.
 10. **Privacy work is ahead.** Any analytics or affiliate tracking is a new data flow and needs review, especially for EU users.
 
 ## Wording to use if asked
+
+- Why the affiliate account isn't active: "It needs tax and payout details. As a student I'll set that up once the business is registered. The links are built and work for travelers today; they start earning when the account is active."
 
 - The script, the slides and the Word file now agree: 57 places (Rome, Florence, Venice, Verona, Pisa, Padua and 3 others), the Uffizi closed on Mondays, and map costs of about $630 a month, $7,560 a year.
 - The script says "10,000 free calls per month for each of its basic services". The exact wording is "10,000 free billable events a month per Essentials SKU". Use that if asked.
