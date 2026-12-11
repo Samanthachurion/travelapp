@@ -29,7 +29,7 @@ const ANA = user("11111111-1111-1111-1111-111111111111", "ana@example.com");
 const GOO = user("33333333-3333-3333-3333-333333333333", "gio@example.com", "google");
 
 async function newPage({ key = "sb_publishable_test", configured = true, google = false } = {}) {
-  const context = await browser.newContext();
+  const context = await browser.newContext({ serviceWorkers: "block" });   // sw.js would fetch config.js itself, past the stubs below
   const page = await context.newPage();
   const log = { calls: [], errors: [], console: [], unknown: [] };
   page.on("pageerror", (e) => log.errors.push(e.message));
@@ -67,6 +67,10 @@ async function newPage({ key = "sb_publishable_test", configured = true, google 
   });
   return { context, page, log };
 }
+// Owner-only Sign in (decisions.md 2026-12-11): on index.html a fresh device has no header Sign in; the footer "Owner sign in"
+// opens the sheet. agents.html keeps its header button. These helpers use whichever one is showing.
+const ready = (page) => page.waitForSelector("#accountBtn:visible, #ownerSignInBtn:visible");
+const openSheet = async (page) => { await ready(page); await page.click((await page.isVisible("#accountBtn")) ? "#accountBtn" : "#ownerSignInBtn"); };
 const msg = (page) => page.textContent("#authMsg");
 const waitMsg = (page, text) => page.waitForFunction((t) => document.querySelector("#authMsg").textContent.includes(t), text, { timeout: 10000 });
 
@@ -75,7 +79,7 @@ const waitMsg = (page, text) => page.waitForFunction((t) => document.querySelect
   const { context, page, log } = await newPage({ configured: false });
   await page.goto(url + "/");
   await page.waitForTimeout(300);
-  ok(await page.isHidden("#accountBtn"), "not set up: no Sign in button");
+  ok(await page.isHidden("#accountBtn") && await page.isHidden("#ownerSignInBtn"), "not set up: neither the header Sign in nor the footer Owner sign in shows");
   ok(!(await page.evaluate(() => [...document.scripts].some((s) => s.src.includes("supabase")))), "not set up: supabase-js is not loaded");
   ok(log.calls.length === 0 && log.errors.length === 0, "not set up: no Supabase calls, no page errors");
   await context.close();
@@ -85,12 +89,12 @@ const waitMsg = (page, text) => page.waitForFunction((t) => document.querySelect
 {
   const { context, page, log } = await newPage({ key: "sb_secret_DO_NOT_USE" });
   await page.goto(url + "/"); await page.waitForTimeout(300);
-  ok(await page.isHidden("#accountBtn") && log.calls.length === 0, "secret key: sign-in stays off and nothing is sent");
+  ok(await page.isHidden("#accountBtn") && await page.isHidden("#ownerSignInBtn") && log.calls.length === 0, "secret key: neither sign-in button shows and nothing is sent");
   ok(log.console.some((l) => l.startsWith("error") && /SECRET key/.test(l)), "secret key: console says to remove and rotate it");
   await context.close();
   const legacy = `x.${b64({ role: "service_role" })}.y`;
   const p2 = await newPage({ key: legacy }); await p2.page.goto(url + "/"); await p2.page.waitForTimeout(300);
-  ok(await p2.page.isHidden("#accountBtn"), "legacy service_role key: refused too");
+  ok(await p2.page.isHidden("#accountBtn") && await p2.page.isHidden("#ownerSignInBtn"), "legacy service_role key: refused too (neither button)");
   await p2.context.close();
 }
 
@@ -98,9 +102,11 @@ const waitMsg = (page, text) => page.waitForFunction((t) => document.querySelect
 {
   const { context, page, log } = await newPage();
   await page.goto(url + "/");
-  await page.waitForSelector("#accountBtn:not([hidden])");
-  ok((await page.textContent("#accountBtn")) === "Sign in", "set up: header shows Sign in");
-  await page.click("#accountBtn");
+  await ready(page);
+  ok(await page.isHidden("#accountBtn"), "set up, fresh device: a visitor sees no Sign in in the header");
+  ok(await page.isVisible("#ownerSignInBtn") && (await page.textContent("#ownerSignInBtn")).trim() === "Owner sign in", "set up, fresh device: the footer has \"Owner sign in\"");
+  ok(await page.evaluate(() => !localStorage.getItem("italy-itinerary-owner-device")), "fresh device: the owner-device flag is not set");
+  await page.click("#ownerSignInBtn");
   ok(await page.isVisible("#authDialog") && (await page.textContent("#authTitle")) === "Sign in", "Sign in sheet opens");
   ok(await page.evaluate(() => document.activeElement.id) === "authEmail", "focus starts in the email field");
   ok(await page.isHidden("#googleBtn") && await page.isHidden("#authDialog .or"), "Google not turned on in config.js: no Continue with Google button");
@@ -121,7 +127,8 @@ const waitMsg = (page, text) => page.waitForFunction((t) => document.querySelect
   await page.waitForFunction(() => !document.querySelector("#authBadge").hidden);
   ok((await page.textContent("#authName")) === "<img src=x onerror=window.__pwned=1>", "hostile display name shows as text");
   ok((await page.$$("#authDialog img")).length === 0 && !(await page.evaluate(() => window.__pwned)), "no markup injected from the profile");
-  ok((await page.textContent("#accountBtn")) === "Account", "header button now says Account");
+  ok((await page.textContent("#accountBtn")) === "Account" && await page.isVisible("#accountBtn") && await page.isHidden("#ownerSignInBtn"), "header button now says Account and is shown; the footer button is gone");
+  ok(await page.evaluate(() => localStorage.getItem("italy-itinerary-owner-device") === "1"), "signing in marks this device as the owner's");
   ok(await page.evaluate(() => Object.keys(localStorage).some((k) => k.startsWith("sb-testproj-auth-token"))), "session is kept in this browser");
 
   await page.reload(); await page.waitForFunction(() => document.querySelector("#accountBtn").textContent === "Account");
@@ -132,6 +139,10 @@ const waitMsg = (page, text) => page.waitForFunction((t) => document.querySelect
   await page.click("#signOutBtn");
   await waitMsg(page, "signed out");
   ok((await page.textContent("#accountBtn")) === "Sign in" && log.calls.some((c) => c.startsWith("POST /auth/v1/logout")), "sign out clears the session");
+  ok(await page.isVisible("#accountBtn") && await page.isHidden("#ownerSignInBtn"), "after sign-out the header Sign in stays on this device and the footer button stays hidden");
+  await page.reload(); await ready(page);
+  ok(await page.isVisible("#accountBtn") && await page.isHidden("#ownerSignInBtn") && (await page.textContent("#accountBtn")) === "Sign in", "owner device after a reload (signed out): header Sign in, no footer button");
+  await page.click("#accountBtn");
 
   await page.click("[data-go=forgot]");
   ok((await page.textContent("#authTitle")) === "Reset your password" && await page.isHidden("#authPassword"), "forgot password view has only the email field");
@@ -160,8 +171,7 @@ const waitMsg = (page, text) => page.waitForFunction((t) => document.querySelect
     const { context, page, log } = await newPage();
     if (lang === "es") await page.addInitScript(() => localStorage.setItem("italy-itinerary-lang", "es"));
     await page.goto(url + pageName);
-    await page.waitForSelector("#accountBtn:not([hidden])");
-    await page.click("#accountBtn");
+    await openSheet(page);
     const where = `${pageName} (${lang})`;
     ok(await page.evaluate(() => !document.querySelector("[data-go=signUp], [data-view~=signUp], [data-i18n=authCreateLink]")),
       `${where}: no sign-up control or sign-up view in the sheet`);
@@ -208,8 +218,7 @@ const waitMsg = (page, text) => page.waitForFunction((t) => document.querySelect
 {
   const { context, page, log } = await newPage({ google: true });
   await page.goto(url + "/");
-  await page.waitForSelector("#accountBtn:not([hidden])");
-  await page.click("#accountBtn");
+  await openSheet(page);
   await Promise.all([page.waitForURL(/code=GOOGLE-CODE/), page.click("#googleBtn")]);
   const auth = log.calls.find((c) => c.includes("/auth/v1/authorize"));
   ok(/provider=google/.test(auth) && /code_challenge=/.test(auth) && /redirect_to=/.test(auth), "Google: goes to Supabase authorize with provider=google and PKCE");
@@ -229,15 +238,18 @@ const waitMsg = (page, text) => page.waitForFunction((t) => document.querySelect
   await p2.context.close();
 }
 
-// 5. Phone layout: the sheet fits and the trip form still works signed out.
+// 5. Phone and desktop layout: the sheet fits, the trip form still works signed out, and the owner-only buttons are 44 px targets.
 {
   const { context, page } = await newPage();
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(url + "/");
-  await page.waitForSelector("#accountBtn:not([hidden])");
-  const b = await page.locator("#accountBtn").boundingBox();
-  ok(b.height >= 44 && b.x + b.width <= 390, "phone: Sign in button is a 44pt target inside the screen");
-  await page.click("#accountBtn");
+  await ready(page);
+  ok(await page.isHidden("#accountBtn"), "phone: no header Sign in on a fresh device");
+  await page.locator("#ownerSignInBtn").scrollIntoViewIfNeeded();
+  const b = await page.locator("#ownerSignInBtn").boundingBox();
+  ok(b.height >= 44 && b.x >= 0 && b.x + b.width <= 390, `phone: footer Owner sign in is a 44pt target inside the screen (${Math.round(b.width)}x${Math.round(b.height)})`);
+  ok(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), "phone: no sideways scroll");
+  await page.click("#ownerSignInBtn");
   const s = await page.locator("#authDialog").boundingBox();
   ok(s.x >= 0 && s.x + s.width <= 390, "phone: sheet fits the screen width");
   await page.waitForTimeout(400); // let the open animation finish
@@ -246,10 +258,48 @@ const waitMsg = (page, text) => page.waitForFunction((t) => document.querySelect
   ok(await page.evaluate(() => document.querySelector("#authDialog").open), "tapping blank space inside the sheet keeps it open");
   await page.mouse.click(195, 830); // backdrop below the sheet
   ok(!(await page.evaluate(() => document.querySelector("#authDialog").open)), "tapping outside the sheet closes it");
-  await page.click("#accountBtn");
+  await page.click("#ownerSignInBtn");
   await page.keyboard.press("Escape");
   ok(!(await page.evaluate(() => document.querySelector("#authDialog").open)), "Escape closes the sheet");
+  // sign in on the phone: the header shows Account, 44 px, inside the screen
+  await page.click("#ownerSignInBtn");
+  await page.fill("#authEmail", "ana@example.com"); await page.fill("#authPassword", "right-password-1"); await page.click("#authSubmit");
+  await waitMsg(page, "You're signed in."); await page.click("#authClose");
+  await page.evaluate(() => scrollTo(0, 0));
+  const h = await page.locator("#accountBtn").boundingBox();
+  ok(h.height >= 44 && h.x + h.width <= 390 && await page.isHidden("#ownerSignInBtn"), `phone: signed in, header Account is a 44pt target inside the screen (${Math.round(h.width)}x${Math.round(h.height)})`);
   await context.close();
+}
+{
+  // desktop 1280 px, English and Spanish label
+  for (const lang of ["en", "es"]) {
+    const { context, page } = await newPage();
+    await page.setViewportSize({ width: 1280, height: 900 });
+    if (lang === "es") await page.addInitScript(() => localStorage.setItem("italy-itinerary-lang", "es"));
+    await page.goto(url + "/"); await ready(page);
+    const label = (await page.textContent("#ownerSignInBtn")).trim();
+    ok(await page.isHidden("#accountBtn") && label === (lang === "es" ? "Acceso de la dueña" : "Owner sign in"), `1280 ${lang}: no header Sign in; footer says "${label}"`);
+    await page.locator("#ownerSignInBtn").scrollIntoViewIfNeeded();
+    const d = await page.locator("#ownerSignInBtn").boundingBox();
+    ok(d.height >= 44, `1280 ${lang}: footer button is at least 44 px high (${Math.round(d.height)})`);
+    await page.click("#ownerSignInBtn");
+    ok(await page.evaluate(() => document.querySelector("#authDialog").open), `1280 ${lang}: the footer button opens the sign-in sheet`);
+    await page.screenshot({ path: `/tmp/qa-sign-in-1280-${lang}.png` });
+    await context.close();
+  }
+  // a device that signed in before (flag seeded): header Sign in shows, footer button does not
+  const { context, page } = await newPage();
+  await page.addInitScript(() => localStorage.setItem("italy-itinerary-owner-device", "1"));
+  await page.goto(url + "/"); await ready(page);
+  const h = await page.locator("#accountBtn").boundingBox();
+  ok(await page.isVisible("#accountBtn") && await page.isHidden("#ownerSignInBtn") && h.height >= 44, "owner device (flag seeded): header Sign in shows at 44 px, footer button hidden");
+  await context.close();
+  // the flag alone does not show anything when sign-in is not set up
+  const off = await newPage({ configured: false });
+  await off.page.addInitScript(() => localStorage.setItem("italy-itinerary-owner-device", "1"));
+  await off.page.goto(url + "/"); await off.page.waitForTimeout(300);
+  ok(await off.page.isHidden("#accountBtn") && await off.page.isHidden("#ownerSignInBtn"), "not set up, even with the owner-device flag: neither button shows");
+  await off.context.close();
 }
 
 await browser.close(); server.close(); done();

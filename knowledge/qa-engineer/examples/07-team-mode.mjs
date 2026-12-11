@@ -63,7 +63,7 @@ const speechScript = ({ synth = true, recog = true, voices = true } = {}) => `((
 
 // A page with the Supabase stand-in and an optional saved session ("admin", "user" or none), speech, language, touch.
 async function newPage({ configured = true, session = null, viewport = null, touch = false, scheme = "light", speech = null, lang = "en" } = {}) {
-  const context = await browser.newContext({ colorScheme: scheme, ...(viewport ? { viewport } : {}), ...(touch ? { isMobile: true, hasTouch: true } : {}) });
+  const context = await browser.newContext({ serviceWorkers: "block", colorScheme: scheme, ...(viewport ? { viewport } : {}), ...(touch ? { isMobile: true, hasTouch: true } : {}) });
   const page = await context.newPage();
   const log = { errors: [], api: [], consoleErrors: [] };
   page.on("pageerror", (e) => log.errors.push(e.message));

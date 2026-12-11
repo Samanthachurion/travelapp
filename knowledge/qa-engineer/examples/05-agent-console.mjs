@@ -33,7 +33,7 @@ const { server, url } = await serveConsole({ env: stubs.env });
 const browser = await playwright().chromium.launch();
 
 async function newPage({ configured = true, viewport } = {}) {
-  const context = await browser.newContext(viewport ? { viewport, isMobile: true, hasTouch: true } : {});
+  const context = await browser.newContext({ serviceWorkers: "block", ...(viewport ? { viewport, isMobile: true, hasTouch: true } : {}) });
   const page = await context.newPage();
   const log = { errors: [], api: [] };
   page.on("pageerror", (e) => log.errors.push(e.message));
@@ -58,8 +58,8 @@ async function newPage({ configured = true, viewport } = {}) {
   return { context, page, log };
 }
 async function signIn(page, email) {
-  await page.waitForSelector("#accountBtn:not([hidden])");
-  await page.click("#accountBtn");
+  await page.waitForSelector("#accountBtn:visible, #ownerSignInBtn:visible");   // index.html: footer "Owner sign in" on a fresh device
+  await page.click((await page.isVisible("#accountBtn")) ? "#accountBtn" : "#ownerSignInBtn");
   await page.fill("#authEmail", email); await page.fill("#authPassword", "right-password-1");
   await page.click("#authSubmit");
   await page.waitForFunction(() => document.querySelector("#authMsg").textContent.includes("signed in"));

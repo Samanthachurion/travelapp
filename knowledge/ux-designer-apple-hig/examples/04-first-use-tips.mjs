@@ -7,6 +7,7 @@
 //  4 Spanish (phone language es-MX): titles, body and buttons in Spanish
 //  5 320 px: no sideways scroll in any view, English and Spanish; the card fits; buttons and the link are 44 px high
 //  6 with trips, My trips shows the "Your trips" tip above the list (owner, 2026-12-11); Got it focuses New trip; no tip on a trip opened read-only is not tested here (no such trip in this test)
+//  6b delete the last trip (empty trip: no alert) and Undo: the My trips tip follows the list, English and Spanish (renderList ends with renderTips)
 //  7 no page errors; every tip's "How it works" link points to how-it-works.html
 import { serve, playwright, ok, done } from "../../_tools/app.mjs";
 import { mkdirSync } from "node:fs";
@@ -177,6 +178,22 @@ for (const [loc, T] of [["en-US", EN], ["es-MX", ES]]) {
   ok(await page.evaluate(() => document.activeElement?.id === "newTripBtn"), "6 focus goes to New trip");
   await page.reload();
   ok(await page.locator("#tipTrips").isHidden(), "6 it stays hidden after a reload");
+  await ctx.close();
+}
+
+// ---------- 6b. delete the last trip, then Undo: the tip follows the list (English and Spanish) ----------
+for (const [locale, have, none, label] of [["en-US", "Your trips", EN.trips, "en"], ["es-MX", "Tus viajes", ES.trips, "es"]]) {
+  const { ctx, page } = await open({ seed: { "italy-itinerary-trip:t1": { ...TRIP, stops: [] } }, locale });
+  const title = () => page.locator("#tipTrips:not([hidden]) .tipTitle").first().textContent().catch(() => null);
+  ok((await title()) === have, `6b ${label}: with one trip the tip says "${have}" (${await title()})`);
+  await page.click('.tripEdit[data-trip="t1"]'); await page.click("#tripDeleteBtn");
+  await page.waitForSelector("#tripsEmpty:not([hidden])");
+  ok((await title()) === none && await page.locator("#tipTrips").isVisible(), `6b ${label}: last trip deleted, the tip now says "${none}" (${await title()})`);
+  ok(await page.evaluate(() => document.getElementById("tipTrips").previousElementSibling?.id === "tripsEmpty"), `6b ${label}: and sits below the empty-state card`);
+  await page.click("#tripToastUndo");
+  await page.waitForSelector("#tripList .tripCard");
+  ok((await title()) === have && await page.locator("#tripsEmpty").isHidden(), `6b ${label}: Undo brings the trip back and the tip says "${have}" again (${await title()})`);
+  ok(await page.evaluate(() => document.getElementById("tipTrips").nextElementSibling?.id === "tripList"), `6b ${label}: it is above the list again`);
   await ctx.close();
 }
 
