@@ -1320,5 +1320,25 @@ button.rowToggle:focus-visible { outline: 3px solid var(--focus); outline-offset
   .langSwitch button { transition: background-color .15s ease-out, border-color .15s ease-out; }
 }
 
+/* First-use tips (app.js "Tips"): a plain card in the content, not glass; solid so text keeps its contrast. */
+:root { --ico-tip: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z'/%3E%3C/svg%3E"); }
+.ico-tip { --ico: var(--ico-tip); color: var(--green-text); width: 22px; height: 22px; margin-top: 2px; }
+.tip { display: flex; gap: 12px; align-items: flex-start; margin: 0 0 14px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 16px; background: var(--soft); }
+.tip[hidden] { display: none; }
+.tripsPage > .tip { margin: 16px 0 0; }
+.tipText { min-width: 0; flex: 1; }
+.tipText p { margin: 0 0 6px; overflow-wrap: anywhere; }
+.tipTitle { font-weight: 700; }
+.tipBody { color: var(--text); font-size: .95rem; }
+.tipActions { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin-top: 8px; }
+.tipMore { display: inline-flex; align-items: center; min-height: 44px; padding: 0 4px; color: var(--green-text); text-decoration: underline; text-underline-offset: 3px; }
+.tipMore:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; border-radius: 6px; }
+#yourTripTitle:focus { outline: none; }
+.foot .footLinks button.tipsAgain { display: inline-block; min-height: 44px; padding: 11px 6px; margin: 0; background: none; border: 0; font: inherit; color: inherit; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.foot .footLinks button.tipsAgain:hover { color: var(--text); }
+.foot .tipsMsg { min-height: 0; margin: 0; }
+@media (max-width: 360px) { .tip { padding: 10px 12px; } .tip > .ico-tip { display: none; } }   /* the icon gives its width to the words */
+@media (forced-colors: active) { .tip { border-color: CanvasText; } }
+
 /* Budget and To do: no Add a stop or Import a list (app.js renderView) */
 #add[hidden], #importBox[hidden] { display: none; }

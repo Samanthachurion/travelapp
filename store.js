@@ -57,6 +57,7 @@ const Store = (() => {
     micOk: "italy-itinerary-mic-ok",         // "1" once the dictation privacy sheet was accepted
     mapFolded: "italy-itinerary-map-folded", // "1" when she folded the phone map strip away (per device, not per trip)
     lang: "italy-itinerary-lang",            // "en" or "es": the language she chose (per device, never synced)
+    tips: "italy-itinerary-tips",            // JSON list of the first-use tips she tapped "Got it" on, e.g. ["trips","city"] (per device, never synced)
     // Sync (sync.js). Not under tripPrefix, so neither shows up as a trip.
     deletedTrips: "italy-itinerary-trips-deleted", // { tripId: ms } trips deleted on this device, newest 1,000
     syncOwner: "italy-itinerary-sync-owner",       // the account this device's trips belong to, set as its first sync starts
@@ -620,6 +621,22 @@ const Store = (() => {
     try { localStorage.setItem(KEYS.lang, code); return true; } catch { return false; }
   }
 
+  // First-use tips (app.js "Tips"): the ids she dismissed. Only known ids are kept, so a hand-edited value can't add anything odd.
+  const TIPS = Object.freeze(["trips", "city", "day", "budget", "todo"]);
+  function loadTipsSeen() {
+    try {
+      const v = JSON.parse(localStorage.getItem(KEYS.tips) || "[]");
+      return Array.isArray(v) ? TIPS.filter((id) => v.includes(id)) : [];
+    } catch { return []; }
+  }
+  function saveTipSeen(id) {
+    if (!TIPS.includes(id)) return false;
+    try { localStorage.setItem(KEYS.tips, JSON.stringify(TIPS.filter((x) => x === id || loadTipsSeen().includes(x)))); return true; } catch { return false; }
+  }
+  function resetTips() {
+    try { localStorage.removeItem(KEYS.tips); return true; } catch { return false; }
+  }
+
   function loadVoiceName() {
     try { return localStorage.getItem(KEYS.voiceName) || ""; } catch { return ""; }
   }
@@ -634,5 +651,5 @@ const Store = (() => {
     onLocalTripChange, syncStates, tripState, syncStamp, exportTrip, applyRemote, removeRemote, reIdTrip, clearDeletedMarks,
     loadSyncOwner, saveSyncOwner, loadSyncDone, saveSyncDone,
     loadGoogleKey, saveGoogleKey,
-    loadMapFolded, saveMapFolded, loadLang, saveLang, LANGS, loadVoiceOn, saveVoiceOn, loadVoiceName, saveVoiceName, loadMicOk, saveMicOk };
+    loadMapFolded, saveMapFolded, loadTipsSeen, saveTipSeen, resetTips, TIPS, loadLang, saveLang, LANGS, loadVoiceOn, saveVoiceOn, loadVoiceName, saveVoiceName, loadMicOk, saveMicOk };
 })();

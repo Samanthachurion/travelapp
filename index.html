@@ -77,6 +77,8 @@
       <p data-i18n="tripsEmpty">Make a trip for each plan: your own getaway, a client visit, a team retreat.</p>
       <button type="button" id="createFirstBtn" class="btnPrimary" data-i18n="tripsCreateFirst">Create your first trip</button>
     </section>
+    <!-- First-use tip (app.js "Tips"): only while there are no trips, until "Got it" -->
+    <aside id="tipTrips" class="tip" hidden></aside>
   </main>
 
   <main id="tripNotFound" class="tripState" hidden>
@@ -129,9 +131,11 @@
     <section class="panel">
       <div class="planArea">
         <div class="row">
-          <h2 id="yourTripTitle" data-i18n="yourTripTitle">Your trip</h2>
+          <h2 id="yourTripTitle" tabindex="-1" data-i18n="yourTripTitle">Your trip</h2>
           <button id="clear" class="link" type="button" data-i18n="clearAll">Clear all</button>
         </div>
+        <!-- First-use tip for the view on screen (app.js "Tips"), until "Got it" -->
+        <aside id="tipTrip" class="tip" hidden></aside>
         <div id="groups"></div>
         <section id="budgetArea" class="budgetArea" aria-labelledby="budTitleH" hidden>
           <p id="budStatus" class="sr" role="status"></p>
@@ -450,7 +454,8 @@
 
   <footer class="foot">
     <p data-i18n="footerDisclaimer">General information, not legal or travel-booking advice. Always check opening hours and tickets on official sites.</p>
-    <p class="footLinks"><a href="resources.html" data-i18n="navResources">Resources</a> · <a href="how-it-works.html" data-i18n="navHowItWorks">How it works</a> · <a href="agents.html" data-i18n="footerAgents">Agent team</a> · <a href="https://github.com/Samanthachurion/travelapp" target="_blank" rel="noopener noreferrer" aria-label="Source code on GitHub (opens in a new tab)" data-i18n="footerSourceLabel" data-i18n-attr="aria-label"><span data-i18n="footerSource">Source code on GitHub</span> ↗</a></p>
+    <p class="footLinks"><a href="resources.html" data-i18n="navResources">Resources</a> · <a href="how-it-works.html" data-i18n="navHowItWorks">How it works</a> · <button type="button" id="showTipsBtn" class="tipsAgain" data-i18n="tipsShowAgain">Show tips again</button> · <a href="agents.html" data-i18n="footerAgents">Agent team</a> · <a href="https://github.com/Samanthachurion/travelapp" target="_blank" rel="noopener noreferrer" aria-label="Source code on GitHub (opens in a new tab)" data-i18n="footerSourceLabel" data-i18n-attr="aria-label"><span data-i18n="footerSource">Source code on GitHub</span> ↗</a></p>
+    <p id="tipsMsg" class="tipsMsg" role="status"></p>
     <div data-lang-switch="foot"></div>
   </footer>
 

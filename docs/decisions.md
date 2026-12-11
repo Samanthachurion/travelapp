@@ -734,6 +734,27 @@ See `docs/personalization.md` for all of the user's preferences.
 - **Test:** `knowledge/qa-engineer/examples/23-language-switch.mjs` (every key has Spanish, no hard-coded English in `index.html`,
   the pick, the switch, persistence, trip and view kept, dates and numbers, no sideways scroll at 320 px).
 
+## 2026-12-11: First-use tips: one small dismissible card per place, no tour
+
+- **Decision (the owner asked for short instructions for newcomers who won't open "How it works"):** a small card, shown only until
+  **Got it**, in five places: **My trips** (while there are no trips; below the Create your first trip card, so the main action stays
+  first), and on the trip page one per view: **By city**, **By day**, **Budget**, **To do**. Each has a title, one to three short
+  sentences naming the buttons as they read in the app, **Got it** and a **How it works** link. Never a modal, never a step-by-step tour.
+- **Saved:** `Store.loadTipsSeen()` / `saveTipSeen(id)` / `resetTips()`, key `italy-itinerary-tips`, a JSON list of dismissed ids
+  (`trips`, `city`, `day`, `budget`, `todo`; anything else is ignored). A device setting, outside the trip keys, so never synced.
+  Dismissing one tip leaves the others; a trip that someone opens read-only gets none.
+- **Bringing them back:** **Show tips again** in the footer clears the list and says "Tips are back." beside the button (a status line).
+- **Accessibility and layout:** real button and link, 44 px high; the card is an `aside` named by its title; after **Got it** focus goes
+  to Create your first trip (My trips) or the **Your trip** heading (trip page) and a status line says where the tips come back.
+  Solid `--soft` card like the notices (content layer, not glass), light and dark. At 320 px the icon is hidden to give the words
+  its width; no card is taller than about 330 px there (the test checks it).
+- **Not added:** a "sign-in is only for the owner" hint (the sign-in sheet already says it, and a fifth line is clutter).
+- **Words:** `tipTitle_<id>`, `tipBody_<id>`, `tipsShowAgain`, `tipsBackSay`, `tipHiddenSay` in `i18n.js`; "Got it" and "How it works" reuse
+  `tripsGotIt` and `navHowItWorks`. Spanish in "tú", button names in «».
+- **Test:** `knowledge/ux-designer-apple-hig/examples/04-first-use-tips.mjs` (first visit in every view, Got it and reload, Show tips again,
+  English and Spanish, 320 px, no page errors; `SHOTS=folder` saves 390 px light and dark screenshots).
+- **Owner:** `ux-designer-apple-hig` (Wren).
+
 ## 2026-12-11: No create-account option; sign-in is for the owner only
 
 - **Decision (the owner, 2026-12-11):** "I want that to work for me only, so I can enter from different devices." The sign-in

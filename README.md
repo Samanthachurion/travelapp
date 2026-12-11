@@ -45,6 +45,15 @@ The app speaks English and Spanish (Latin American, "tú").
   switch are translated; a note says so and the text is marked `lang="en"` for screen readers). The words of the app live in
   `i18n.js` (one English and one Spanish line per key); `knowledge/qa-engineer/examples/23-language-switch.mjs` fails if a key has no Spanish.
 
+## Tips for newcomers
+
+A small card with a title and a few plain sentences tells a first-time visitor what to do, in five places: **My trips** (while you
+have no trips) and, on the trip page, **By city**, **By day**, **Budget** and **To do**. Tap **Got it** and that card goes away on this
+device for good; the others stay until you dismiss them. **How it works** on each card opens the full page. To see them again, use
+**Show tips again** at the bottom of the page. Tips are in English and Spanish, never block the page, and are not synced to your
+account. Words are in `i18n.js` (keys `tipTitle_*` and `tipBody_*`); test:
+`knowledge/ux-designer-apple-hig/examples/04-first-use-tips.mjs`.
+
 ## The trip page layout
 
 - **Phone:** the trip's name, its dates ("Mar 3 to Mar 16 · 14 days · 59 places") and **Edit trip** at the top; a short map
