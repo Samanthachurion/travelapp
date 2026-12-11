@@ -54,7 +54,7 @@ const { server, url } = await serveConsole({ env: stubs.env });
 const browser = await playwright().chromium.launch();
 
 async function newPage({ configured = true, viewport, colorScheme, session } = {}) {
-  const context = await browser.newContext({ ...(viewport ? { viewport, isMobile: true, hasTouch: true } : {}), ...(colorScheme ? { colorScheme } : {}) });
+  const context = await browser.newContext({ serviceWorkers: "block", ...(viewport ? { viewport, isMobile: true, hasTouch: true } : {}), ...(colorScheme ? { colorScheme } : {}) });
   const page = await context.newPage();
   const log = { errors: [], console: [], api: [] };
   page.on("pageerror", (e) => log.errors.push(e.message));
@@ -872,7 +872,7 @@ const measure = (page, sels) => page.evaluate((sels) => {
   const places = { colosseo: ["Roma", 41.8902, 12.4922], trevi: ["Roma", 41.9009, 12.4833], duomo: ["Firenze", 43.7731, 11.256], rialto: ["Venezia", 45.438, 12.3358],
     pisa: ["Pisa", 43.723, 10.3966], torino: ["Torino", 45.0703, 7.6869], napoli: ["Napoli", 40.8518, 14.2681], bologna: ["Bologna", 44.4949, 11.3426], milano: ["Milano", 45.4642, 9.19], bari: ["Bari", 41.1171, 16.8719] };
   for (const scheme of ["light", "dark"]) {
-    const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, colorScheme: scheme });
+    const context = await browser.newContext({ serviceWorkers: "block", viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, colorScheme: scheme });
     const page = await context.newPage(); const errors = []; page.on("pageerror", (e) => errors.push(e.message));
     await page.route("**/config.js", (r) => r.fulfill({ contentType: "text/javascript", body: config(false) }));
     await page.route("**photon.komoot.io/**", (r) => r.fulfill({ json: { features: [] } }));

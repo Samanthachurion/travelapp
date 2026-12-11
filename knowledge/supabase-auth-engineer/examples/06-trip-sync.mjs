@@ -109,7 +109,7 @@ function upsertRow(user, row) {
 }
 
 async function device(name) {
-  const context = await browser.newContext();
+  const context = await browser.newContext({ serviceWorkers: "block" });
   const page = await context.newPage();
   const log = { errors: [], unknown: [] };
   page.on("pageerror", (e) => log.errors.push(name + ": " + e.message));
@@ -150,11 +150,12 @@ async function device(name) {
     return json(404, { message: "not stubbed" });
   });
   await page.goto(url + "/");
-  await page.waitForSelector("#accountBtn:not([hidden])");
+  await page.waitForSelector("#accountBtn:visible, #ownerSignInBtn:visible");
   return { context, page, log };
 }
 async function signIn(page, email) {
-  if (!(await page.evaluate(() => document.querySelector("#authDialog").open))) await page.click("#accountBtn");
+  // owner-only Sign in: a fresh device has only the footer "Owner sign in"; a device that signed in before has the header button
+  if (!(await page.evaluate(() => document.querySelector("#authDialog").open))) await page.click((await page.isVisible("#accountBtn")) ? "#accountBtn" : "#ownerSignInBtn");
   await page.fill("#authEmail", email); await page.fill("#authPassword", "right-password-1");
   await page.click("#authSubmit");
   await page.waitForFunction(() => document.querySelector("#authMsg").textContent.includes("signed in"));
@@ -175,7 +176,7 @@ await lap.page.evaluate(() => {
 });
 const romeId = await lap.page.evaluate(() => window.__rome);
 ok(calls.filter((c) => c.includes("/rest/v1/trips")).length === 0, "signed out: no trip leaves the device");
-await lap.page.reload(); await lap.page.waitForSelector("#accountBtn:not([hidden])");
+await lap.page.reload(); await lap.page.waitForSelector("#accountBtn:visible, #ownerSignInBtn:visible");
 ok(await lap.page.isHidden("#googleBtn"), "email and password only: no Continue with Google button unless config turns it on");
 await signIn(lap.page, "ana@example.com");
 await waitSynced(lap.page);
@@ -189,7 +190,7 @@ await phone.page.evaluate(() => {
   const t = Date.now() - 5000;
   localStorage.setItem("italy-itinerary-trip:first", JSON.stringify({ v: 1, id: "first", name: "Phone first", created: t, updated: t, stops: [] }));
 });
-await phone.page.reload(); await phone.page.waitForSelector("#accountBtn:not([hidden])");
+await phone.page.reload(); await phone.page.waitForSelector("#accountBtn:visible, #ownerSignInBtn:visible");
 await signIn(phone.page, "ana@example.com");
 await waitSynced(phone.page);
 ok(same(await names(phone.page), ["Laptop first", "Phone first", "Rome <b>bold</b>"]), "phone first sign-in: its own trips plus the laptop's, both 'first' trips kept");
@@ -258,7 +259,7 @@ table.set(ANA.id + "|evil", { user_id: ANA.id, id: "evil", updated: evilAt, dele
   data: { v: 1, id: "evil", name: "<img src=x onerror=window.__pwned=1>", created: 1, updated: evilAt, stops: [{ name: "<svg onload=window.__pwned=2>", city: "Roma", lat: 41.9, lng: 12.5 }, { name: "x", city: 5, lat: 1, lng: 1 }, "junk"], startDate: "nope" } });
 table.set(ANA.id + "|stale-time", { user_id: ANA.id, id: "stale-time", updated: Date.now(), deleted: false, data: { v: 1, id: "stale-time", name: "Time mismatch", created: 1, updated: 5, stops: [] } });
 table.set(ANA.id + "|wrong-id", { user_id: ANA.id, id: "wrong-id", updated: Date.now(), deleted: false, data: { v: 1, id: "other", name: "Mismatch", stops: [] } });
-await lap.page.goto(url + "/"); await lap.page.waitForSelector("#accountBtn:not([hidden])");
+await lap.page.goto(url + "/"); await lap.page.waitForSelector("#accountBtn:visible, #ownerSignInBtn:visible");
 await lap.page.waitForFunction(() => Store.loadTrip("evil"), null, { timeout: 10000 });
 const evil = await lap.page.evaluate(() => Store.loadTrip("evil"));
 ok(evil.stops.length === 1 && !("startDate" in evil), "hostile trip: bad stops and date dropped on the way in");
