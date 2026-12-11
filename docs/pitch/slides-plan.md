@@ -6,7 +6,7 @@ Status labels used on slides: **Built** (in README.md) and **Not built** (planne
 
 | # | Slide title | Script section | Clock |
 |---|---|---|---|
-| 1 | Problem: 59 saved places, no plan | 1. The problem | 0:00-1:00 |
+| 1 | Problem: 57 saved places, no plan | 1. The problem | 0:00-1:00 |
 | 2 | Who has this problem | 2. Who has this problem | 1:00-1:30 |
 | 3 | Paste a list, get a plan | 3. Live demo (part 1) | 1:30-2:20 |
 | 4 | Real days, closed-day warnings, budget | 3. Live demo (part 2) | 2:20-3:05 |
@@ -19,18 +19,18 @@ Status labels used on slides: **Built** (in README.md) and **Not built** (planne
 
 ---
 
-## Slide 1. Problem: 59 saved places, no plan
+## Slide 1. Problem: 57 saved places, no plan
 **Script:** 1. The problem (0:00-1:00)
 
 On-slide lines:
-- 59 places saved in Google Maps
-- Rome, Florence, Pisa, Verona, Venice, Cinque Terre
+- 57 places saved in Google Maps
+- Rome 30, Florence 9, Venice 5, Verona 5, Pisa 3, Padua 2
 - No grouping, no order, no day plan
 - Closed museum found at the door
 
-Visual: screenshot of her own Google Maps list (map full of pins), with a spreadsheet, a notes app and a chat bubble "Is the museum open Monday?" around it. Label under the pins: "59 places (her own Italy list)".
+Visual: screenshot of her own Google Maps list (map full of pins), with a spreadsheet, a notes app and a chat bubble "Is the museum open Monday?" around it. Label under the pins: "57 places (her own Italy list)".
 
-Notes: the 59 is a fact from her own trip. Do not add a market size; the script has none.
+Notes: the 57 is a fact from her own trip. Do not add a market size; the script has none.
 
 ## Slide 2. Who has this problem
 **Script:** 2. Who has this problem (1:00-1:30)
@@ -54,7 +54,7 @@ On-slide lines:
 - Grouped by city
 - Next stop is the closest one left
 
-Visual: screenshot of the **By city** view with the map (her 59-place list after import). Second small screenshot: Ideas under a city (Louvre, Notre-Dame in Paris).
+Visual: screenshot of the **By city** view with the map (her 57-place list after import). Second small screenshot: Ideas under a city (Louvre, Notre-Dame in Paris).
 
 Demo fallback: screenshots of these two views, in case Wi-Fi fails.
 
@@ -64,7 +64,7 @@ Demo fallback: screenshots of these two views, in case Wi-Fi fails.
 On-slide lines:
 - Add dates, **Plan my days**
 - **Check opening hours**
-- Met Museum closed Wednesday: moved to Tuesday
+- Uffizi closed Monday: moved to another day
 - **Budget** in local currency, **To do** list
 
 Visual: screenshot of **By day** with the closed-day warning visible; small screenshot of **Budget** and **To do**.
