@@ -4113,3 +4113,8 @@ $("budRateLatestBtn").addEventListener("click", () => {
 const mig = Store.migrate({ nameFor });
 flags.unreadable = !mig.ok && mig.reason === "unreadable";
 route();
+
+// ---- offline: service worker (sw.js keeps the app shell; only on https or localhost) ----
+if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost" || location.hostname === "127.0.0.1")) {
+  window.addEventListener("load", () => navigator.serviceWorker.register("/sw.js", { scope: "/" }).catch(() => {}));
+}

@@ -803,3 +803,16 @@ See `docs/personalization.md` for all of the user's preferences.
 
 - When the day planner moves a stop because it is closed that day, the row says so ("Closed on Wednesday. Moved to …") with no
   button to put it back. Keeping a place on a day it's closed makes no sense (owner). Move still lets her pick any day by hand.
+
+## 2026-12-11: Installable app = a PWA (free, no store)
+
+- **Decision:** The owner wants the app installable on Windows and phones for free. We ship a Progressive Web App:
+  `manifest.webmanifest`, `sw.js`, `icons/`. Edge and Chrome offer **Install**; phones use their own install menu.
+- **Offline:** `sw.js` keeps the app shell (HTML, CSS, JS, icons), network first for HTML and JS so a deploy shows at once,
+  stale-while-revalidate for the rest. Saved trips live in `localStorage`, so they open offline. It never caches or even
+  answers requests to Google Maps/Places, Photon, Nominatim, Wikipedia/Wikidata, Supabase or `/api/` (Google's terms, freshness).
+- **Release rule:** bump `CACHE` in `sw.js` when a shell file is added or renamed (new files must be listed in `SHELL`).
+- **No store listing now.** Later options: Microsoft Store via PWABuilder (free route; confirm current fees first)
+  or Google Play via a Trusted Web Activity. Not planned.
+- **Not done:** `display_override` with `window-controls-overlay` (would need header changes), an in-app Install button.
+- **Owner:** `mobile-pwa` (Nico); `netlify-engineer` for the headers; `security` to review.
