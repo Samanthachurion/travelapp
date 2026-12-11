@@ -1342,3 +1342,9 @@ button.rowToggle:focus-visible { outline: 3px solid var(--focus); outline-offset
 
 /* Budget and To do: no Add a stop or Import a list (app.js renderView) */
 #add[hidden], #importBox[hidden] { display: none; }
+
+/* Only the owner signs in: no header Sign in for visitors. It shows when signed in, or on a device where she signed in before
+   (auth.js adds .ownerDevice); otherwise "Owner sign in" sits in the footer. agents.html keeps its own "Owner sign in" button. */
+body:not(.page) .top .accountBtn:not(.signedIn):not(.ownerDevice) { display: none; }
+#ownerSignInBtn[hidden] { display: none; }
+.footOwner { margin: 4px 0 0; }

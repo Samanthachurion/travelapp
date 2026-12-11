@@ -426,11 +426,11 @@ const notDone = (page) => page.waitForFunction(() => document.querySelector("#ho
   ok(colo.day !== "2027-03-08", "3m the Colosseum (closed Mondays) was moved off Monday: " + colo.day);
   await page.click(`#dayStrip [data-day="${colo.day}"]`);
   const crow = (await rowOf(page, "r1").textContent()).replace(/\s+/g, " ");
-  ok(/Closed on Monday\. Moved to/.test(crow) && (await rowOf(page, "r1").locator('[data-act="keep"]').count()) === 1, "3n 'Closed on Monday. Moved to …' with a Keep on Monday button: " + crow.slice(0, 120));
+  ok(/Closed on Monday\. Moved to/.test(crow) && (await rowOf(page, "r1").locator('[data-act="keep"]').count()) === 0, "3n 'Closed on Monday. Moved to …' and no Keep on Monday button: " + crow.slice(0, 120));
   ok(/1 stop moved because it's closed\./.test(await txt(page, "#dayBody")), "3o the day says '1 stop moved because it's closed.'");
-  await rowOf(page, "r1").locator('[data-act="keep"]').click();
+  await page.evaluate(() => keepOnDay("r1", "2027-03-08"));   // as Move to Monday by hand would
   const kept = (await trip(page, "t1")).stops.find((s) => s.id === "r1");
-  ok(kept.day === "2027-03-08" && kept.keepDay === true, "3p Keep on Monday: back on Monday with keepDay");
+  ok(kept.day === "2027-03-08" && kept.keepDay === true, "3p pinned back on Monday with keepDay");
   // Hours unknown for the Vatican (no hours): row says so and a re-check does not touch it again
   const vday = (await trip(page, "t1")).stops.find((s) => s.id === "r6").day;
   await page.click(`#dayStrip [data-day="${vday}"]`);
