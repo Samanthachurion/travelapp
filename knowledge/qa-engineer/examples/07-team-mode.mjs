@@ -8,6 +8,9 @@
 // 4 keyboard (Enter, Shift+Enter, touch, IME) | 5 voice (read aloud, picker, dictation, unsupported browsers) |
 // 6 phones 390 and 320, light and dark, every page | 7 headers (example 04 of the netlify-engineer) | 8 Spanish.
 // A line that starts with "KNOWN BUG" documents a defect that is still open: it is reported, not counted as a failure.
+// Update 2026-12-11 (Enzo): visitors (not set up, signed out, plain user) now see only the agents' names and descriptions,
+// with no checklist and no composer. The checklist and locked-composer checks moved to the owner with the Claude key
+// missing (`ownerNotReady`), the only person who still sees them.
 import os from "node:os";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
@@ -98,6 +101,19 @@ async function readyConsole(opts = {}) {
   await r.page.waitForFunction((n) => document.querySelectorAll(".agentRow").length === n && document.querySelector("#setupChecklist").hidden && !document.querySelector("#msgInput").readOnly, TEAM_SIZE, { timeout: 15000 });
   return r;
 }
+// The owner, signed in, with ANTHROPIC_API_KEY missing on the server: the checklist (step 4 Next) and a locked box.
+async function ownerNotReady(opts = {}) {
+  const saved = process.env.ANTHROPIC_API_KEY; delete process.env.ANTHROPIC_API_KEY;
+  const r = await newPage({ session: "admin", ...opts });
+  await r.page.goto(url + "/agents.html" + (opts.hash || "")); await settled(r.page);
+  await r.page.waitForSelector("#setupSteps .step[data-step='4'].todo", { state: "attached", timeout: 15000 });
+  const close = r.context.close.bind(r.context);
+  r.context.close = async () => { process.env.ANTHROPIC_API_KEY = saved; await close(); };
+  return r;
+}
+// What a visitor sees: names and descriptions, nothing of the console.
+const VISITOR_HIDDEN = ["#setupChecklist", "#setupCompact", "#setupBanner", "#chat", "#composer", "#msgInput", "#sendBtn", "#micBtn", "#voiceBar", "#readAloud", "#lockedNote", "#continueSetupBtn", "#teamAsk", ".skipLink"];
+const visitorShown = (page) => page.evaluate((sels) => sels.filter((sel) => [...document.querySelectorAll(sel)].some((e) => e.getClientRects().length)), VISITOR_HIDDEN);
 const claudeLog = () => stubs.log.claude.map((c) => ({ who: (c.body.system?.[0]?.text.match(/You are \S+ \(`([^`]+)`\)/) || [])[1] || "", tools: (c.body.tools || []).map((t) => t.name), body: c.body, toolChoice: c.body.tool_choice?.type }));
 const ask = async (page, text) => { await page.fill("#msgInput", text); await page.click("#sendBtn"); };
 const lastBubble = (page) => page.$$eval("#log .bubble.agent", (b) => (b.length ? b[b.length - 1].firstChild.textContent : ""));
@@ -158,14 +174,29 @@ await section("1", async () => {
 // ================= 2. Signed out, not set up, plain user: the preview and the checklist =================
 await section("2", async () => {
   const groupsWanted = [["Coordination", 2], ["Trips & places", 2], ["Design", 2], ["Engineering", 4], ["Safety & release", 3]];
-  const teamShown = async (page, label) => {
+  const teamShown = async (page, label, visitor = true) => {
     const rows = await page.locator(".agentRow").count();
     const groups = await page.$$eval(".agentGroup", (g) => g.map((x) => [x.querySelector("h3").textContent, x.querySelectorAll(".agentRow").length]));
     ok(rows === 13 && rows === TEAM_SIZE, `${label}: the team shows ${rows} agents (the .claude/agents folder has ${TEAM_SIZE})`);
     ok(JSON.stringify(groups) === JSON.stringify(groupsWanted), `${label}: 5 groups in the fixed order with 2, 2, 2, 4, 3 agents (${JSON.stringify(groups)})`);
-    ok(await page.locator("#teamAsk").isVisible() && /Ask the whole team/.test(await page.locator("#teamAsk").textContent()), `${label}: "Ask the whole team" is pinned above the groups`);
-    const row = await page.$eval(".agentRow[data-agent='orchestrator']", (r) => ({ name: r.querySelector(".agentName").textContent, model: r.querySelector(".chip").textContent, role: r.querySelector(".agentRole").textContent, persona: r.querySelector(".agentPersona").textContent }));
-    ok(row.name === "Giulia" && row.model === "opus" && row.role === "Runs the team and routes the work" && /Calm, decisive/.test(row.persona), `${label}: a row has name, model, role and personality`);
+    if (!visitor) {
+      ok(await page.locator("#teamAsk").isVisible() && /Ask the whole team/.test(await page.locator("#teamAsk").textContent()), `${label}: "Ask the whole team" is pinned above the groups`);
+      const row = await page.$eval(".agentRow[data-agent='orchestrator']", (r) => ({ name: r.querySelector(".agentName").textContent, model: r.querySelector(".chip").textContent, role: r.querySelector(".agentRole").textContent, persona: r.querySelector(".agentPersona").textContent }));
+      ok(row.name === "Giulia" && row.model === "opus" && row.role === "Runs the team and routes the work" && /Calm, decisive/.test(row.persona), `${label}: a row has name, model, role and personality`);
+      return;
+    }
+    const rowsInfo = await page.$$eval("#agentList .agentRow", (rs) => rs.map((r) => ({ tag: r.tagName, link: r.hasAttribute("href"), name: r.querySelector(".agentName")?.textContent, role: r.querySelector(".agentRole")?.textContent, persona: r.querySelector(".agentPersona")?.textContent || "", pill: !!r.querySelector(".chip"),
+      cut: (() => { const p = r.querySelector(".agentPersona"); return !!p && p.scrollWidth > p.clientWidth + 1; })() })));
+    const g = rowsInfo.find((r) => r.name === "Giulia");
+    ok(g && g.role === "Runs the team and routes the work" && /Calm, decisive/.test(g.persona), `${label}: a row has the name, role and personality (the description)`);
+    ok(rowsInfo.every((r) => r.tag === "DIV" && !r.link && !r.pill && r.name && r.role), `${label}: plain rows: no links, no model pill`);
+    ok(rowsInfo.every((r) => !r.cut), `${label}: the descriptions are shown in full (not cut off with …)`);
+    const shown = await visitorShown(page);
+    ok(shown.length === 0, `${label}: no checklist, setup card, banner, message box, Send, mic, read aloud, Ask the whole team or skip link${shown.length ? " (shown: " + shown.join(", ") + ")" : ""}`);
+    ok(!/Get your team ready|Continue setup|of 5 done|ANTHROPIC|GITHUB_|Read answers aloud/.test(await page.evaluate(() => document.body.innerText)), `${label}: no setup steps, server-key names or chat words on the page`);
+    ok(/Meet the team/.test(await page.textContent("#consoleIntro")) && /experts, each with their own job/.test(await page.textContent("#teamTagline")), `${label}: the intro and tagline are worded for visitors`);
+    await page.click("#agentList .agentRow >> nth=3");
+    ok(await page.isHidden("#chat") && !(await page.evaluate(() => document.querySelector("#consoleBody").classList.contains("chatting"))), `${label}: tapping an agent opens nothing`);
   };
   const marks = (page) => page.$$eval("#setupSteps .step", (s) => s.map((x) => `${x.dataset.step}:${x.className.replace("step ", "")}:${x.querySelector(".stepMark").textContent}`));
   const lockedExplains = async (page, log, label, nextText) => {
@@ -181,7 +212,7 @@ await section("2", async () => {
     const st = await page.textContent("#chatStatus");
     const focused = await page.evaluate(() => { const a = document.activeElement; return a?.closest(".step")?.dataset.step || a?.id || a?.tagName; });
     ok(st.includes(nextText) && log.api.length === before, `${label}: pressing the locked Send says "${st}", and sends nothing`);
-    ok(String(focused) === String(nextText === "Turn on sign-in" ? 1 : nextText === "Sign in" ? 2 : 3), `${label}: focus moved to the Next step's button (step ${focused})`);
+    ok(String(focused) === String({ "Turn on sign-in": 1, "Sign in": 2, "Make your account the owner": 3, "Add your Claude key": 4 }[nextText]), `${label}: focus moved to the Next step's button (step ${focused})`);
     await page.fill("#msgInput", "typing here", { force: true }).catch(() => {});
     ok(await page.inputValue("#msgInput") === "", `${label}: the read-only box takes no text`);
     await page.click("#msgInput", { force: true }); // a tap on the box jumps too
@@ -190,23 +221,10 @@ await section("2", async () => {
 
   { // Sign-in not set up.
     const { context, page, log } = await newPage({ configured: false });
-    await page.goto(url + "/agents.html");
-    await page.waitForSelector("#setupSteps .step[data-step='1'].todo");
+    await page.goto(url + "/agents.html#security");
+    await page.waitForSelector("#agentList .agentRow");
     await teamShown(page, "not set up");
-    ok(JSON.stringify(await marks(page)) === JSON.stringify(["1:todo:Next", "2:unknown:Later", "3:unknown:Later", "4:unknown:Later", "5:unknown:Later"]), `not set up: step 1 is Next, 2 to 5 are Later (${await marks(page)})`);
-    ok(/^0 of 5 done$/.test(await page.textContent("#setupCount")), "not set up: the card says 0 of 5 done");
-    ok(await page.locator("#setupSteps .btnLink").count() === 1 && await page.getAttribute("#setupSteps .step[data-step='1'] .btnLink", "href") === "guide/#step-3", "not set up: only the Next step has a button, \"Show me how\", to guide/#step-3");
-    ok(await page.locator("#setupSteps .btnLink, #setupSteps button").evaluateAll((b) => b.length === 1), "not set up: exactly one primary button in the checklist");
-    await lockedExplains(page, log, "not set up", "Turn on sign-in");
-    // Rows still work in the preview, and the examples are plain text with the "once ready" line.
-    await page.click(".agentRow[data-agent='security']");
-    ok(await page.textContent("#chatTitle") === "Bruno" && /Keys, escaping and privacy/.test(await page.textContent("#chatRole")), "not set up: choosing a row shows that agent in the main area");
-    ok(await page.locator("#log .exampleBtn").count() === 2 && await page.locator("#log button.exampleBtn").count() === 0 && /Once the team is ready/.test(await page.textContent("#log")), "not set up: the example questions are plain text, with the \"once the team is ready\" line");
-    ok(await page.locator("#teamPreview a.skipLink").count() === 1, "not set up: there is a \"Skip to the message box\" link");
-    // The guide link opens the right heading.
-    await page.click("#setupSteps .btnLink");
-    await page.waitForURL(/\/guide\/#step-3$/);
-    ok(await page.locator("#step-3").isVisible() && /Turn on sign-in/.test(await page.textContent("#step-3")), "not set up: Show me how opens the guide at step 3");
+    ok(await page.isHidden("#accountBtn"), "not set up: no sign-in button (there is nothing to sign in to)");
     ok(log.api.length === 0 && log.errors.length === 0, `not set up: no /api call and no page errors (${log.api.length} calls)`);
     await context.close();
   }
@@ -214,14 +232,12 @@ await section("2", async () => {
   { // Signed out.
     const { context, page, log } = await newPage();
     await page.goto(url + "/agents.html"); await settled(page);
-    await page.waitForSelector("#setupSteps .step[data-step='2'].todo");
+    await page.waitForSelector("#accountBtn:not([hidden])");
     await teamShown(page, "signed out");
-    ok(JSON.stringify(await marks(page)) === JSON.stringify(["1:done:Done", "2:todo:Next", "3:unknown:Later", "4:unknown:Later", "5:unknown:Later"]), `signed out: step 1 Done, step 2 is Next (${await marks(page)})`);
-    ok(/^1 of 5 done$/.test(await page.textContent("#setupCount")) && await page.isVisible("#gateSignIn"), "signed out: 1 of 5 done, and the Sign in button is the primary action");
-    ok(/We'll check this after you sign in as the owner/.test(await page.textContent("#setupSteps .step[data-step='4']")), "signed out: steps 4 and 5 say they are checked after sign-in, never a false tick");
-    await lockedExplains(page, log, "signed out", "Sign in");
-    await page.click("#gateSignIn");
-    ok(await page.isVisible("#authDialog"), "signed out: Sign in opens the sign-in sheet");
+    ok((await page.textContent("#accountBtn")).trim() === "Owner sign in" && await page.locator("header button, header a.btnLink").evaluateAll((b) => b.filter((x) => /sign in/i.test(x.textContent) && x.getClientRects().length).length === 1), "signed out: one quiet \"Owner sign in\" button in the header");
+    await page.click("#accountBtn");
+    ok(await page.isVisible("#authDialog"), "signed out: Owner sign in opens the sign-in sheet");
+    await page.keyboard.press("Escape");
     ok(log.api.length === 0 && log.errors.length === 0, "signed out: no /api call, no page errors");
     await shot(page, "preview-signed-out-desktop", { fullPage: true });
     await context.close();
@@ -230,12 +246,9 @@ await section("2", async () => {
   { // A plain user (their user_metadata claims super_admin: the page and the server both ignore it).
     const { context, page, log } = await newPage({ session: "user" });
     await page.goto(url + "/agents.html"); await settled(page);
-    await page.waitForFunction(() => /isn't an owner/.test(document.querySelector("#setupSteps .step[data-step='3']").textContent));
+    await page.waitForFunction(() => window.ItineraryAuth.role === "user");
     await teamShown(page, "plain user");
-    ok(JSON.stringify(await marks(page)) === JSON.stringify(["1:done:Done", "2:done:Done", "3:todo:Next", "4:unknown:Later", "5:unknown:Later"]), `plain user: steps 1 and 2 Done, step 3 is Next (${await marks(page)})`);
-    ok((await page.textContent("#setupSteps .step[data-step='3']")).includes("lu@example.com"), "plain user: step 3 names the signed-in email");
-    await lockedExplains(page, log, "plain user", "Make your account the owner");
-    ok(await page.getAttribute("#setupSteps .step[data-step='3'] .btnLink", "href") === "guide/#step-4", "plain user: step 3's button opens guide step 4");
+    ok(!(await page.evaluate(() => document.body.innerText)).includes("lu@example.com") || await page.isVisible("#authDialog"), "plain user: the page doesn't name the account outside the account sheet");
     ok(log.api.length === 0, "plain user: the page makes no /api call at all");
     const hits = [];
     for (const [p, m, body] of [["/api/agents", "GET"], ["/api/agent-chat", "POST", { agent: "security", messages: [{ role: "user", content: "hi" }] }], ["/api/team-route", "POST", { question: "hi" }], ["/api/team-answer", "POST", { plan: {}, agent: "security" }], ["/api/team-combine", "POST", { plan: {}, answers: [] }], ["/api/agent-commit", "POST", { proposal: {} }]])
@@ -264,6 +277,8 @@ await section("2", async () => {
     ok(JSON.stringify(await marks(page)) === JSON.stringify(["1:done:Done", "2:done:Done", "3:done:Done", "4:todo:Next", "5:todo:Next"].map((x, i) => (i === 4 ? "5:todo:Next" : x))) || /^4:todo:Next$/.test((await marks(page))[3]), `Claude key missing: step 4 is Next (${await marks(page)})`);
     ok(/redeploy/.test(await page.textContent("#setupSteps .step[data-step='4']")) && await page.locator("#setupSteps .step[data-step='4'] button.secondary").textContent() === "Check again", "Claude key missing: the redeploy note and Check again are under step 4");
     ok(await page.evaluate(() => document.querySelector("#msgInput").readOnly) && /ANTHROPIC_API_KEY/.test(await page.textContent("#setupBanner")), "Claude key missing: the box is locked and the banner names the missing variable");
+    ok(/^4 of 5 done$/.test(await page.textContent("#setupCount")) && await page.locator("#setupSteps .step[data-step='4'] .btnLink").getAttribute("href") === "guide/#step-5", "owner, Claude key missing: 4 of 5 done, step 4's Show me how opens guide step 5");
+    await lockedExplains(page, log, "owner, Claude key missing", "Add your Claude key");
     process.env.ANTHROPIC_API_KEY = saved;
     // Only the GitHub token missing: the design says chat still works and Approve stays off (docs/design/agent-console-team.md section 0.3).
     const savedGh = process.env.GITHUB_TOKEN; delete process.env.GITHUB_TOKEN;
@@ -556,12 +571,12 @@ await section("4", async () => {
     ok(sent(log) === 1, "touch: the Send button sends");
     await context.close(); }
 
-  { // Locked: Enter jumps to the next step, never sends.
-    const { context, page, log } = await newPage();
-    await page.goto(url + "/agents.html"); await settled(page); await page.waitForSelector("#setupSteps .step.todo");
+  { // Locked (the owner, Claude key missing): Enter jumps to the next step, never sends.
+    const { context, page, log } = await ownerNotReady();
+    const before = log.api.length;
     await page.focus("#msgInput"); await page.keyboard.press("Enter");
     await page.waitForFunction(() => /^Next: /.test(document.querySelector("#chatStatus").textContent));
-    ok(log.api.length === 0, "locked keys: Enter in the locked box jumps to the next step and sends nothing");
+    ok(log.api.length === before, "locked keys: Enter in the locked box jumps to the next step and sends nothing");
     await context.close(); }
 });
 
@@ -753,12 +768,19 @@ await section("6", async () => {
         ok(await page.$$eval(".footLinks a", (a) => a.every((x) => x.getBoundingClientRect().height >= 24 && x.getBoundingClientRect().right <= innerWidth)), `${scheme} ${width}: ${p} footer links are 24 px or more and inside the screen`);
         await shot(page, `p-${scheme}-${width}-${p.replace(/\W+/g, "") || "trip"}`, { fullPage: true });
       }
-      // The Agents page, not ready.
-      await page.goto(url + "/agents.html"); await settled(page);
-      await page.waitForSelector("#setupSteps .step.todo", { state: "attached" });
+      // The Agents page for a visitor: names and descriptions only.
+      await page.goto(url + "/agents.html"); await settled(page); await page.waitForSelector("#agentList .agentRow");
+      const vs = await visitorShown(page);
+      ok(vs.length === 0 && await page.isVisible("#agentList") && await page.evaluate((w) => document.documentElement.scrollWidth <= w, width), `${scheme} ${width}: agents, visitor: only the team list, no setup card or chat, no sideways scroll${vs.length ? " (shown: " + vs.join(", ") + ")" : ""}`);
+      await shot(page, `agents-visitor-${scheme}-${width}`, { fullPage: true });
+      ok(log.errors.length === 0, `${scheme} ${width}: no page errors ${log.errors.join("; ")}`);
+      await context.close(); }
+
+    // The owner, not ready (Claude key missing): the compact setup card, then the checklist.
+    { const { context, page, log } = await ownerNotReady({ viewport, touch: true, scheme });
       ok(await page.isVisible("#setupCompact") && await page.isVisible("#agentList") && await page.isHidden("#chat"), `${scheme} ${width}: agents, not ready: the team list and the compact setup card are first; the chat is hidden`);
       const compact = await page.$eval("#setupCompact", (c) => ({ h: c.getBoundingClientRect().height, btn: c.querySelector("button").getBoundingClientRect(), card: c.getBoundingClientRect(), text: c.textContent }));
-      ok(/Get your team ready/.test(compact.text) && /1 of 5 done/.test(compact.text) && compact.btn.height >= 44 && compact.btn.right <= width, `${scheme} ${width}: the card says Get your team ready, 1 of 5 done, with a button 44 px tall (${Math.round(compact.btn.height)})`);
+      ok(/Get your team ready/.test(compact.text) && /4 of 5 done/.test(compact.text) && compact.btn.height >= 44 && compact.btn.right <= width, `${scheme} ${width}: the card says Get your team ready, 4 of 5 done, with a button 44 px tall (${Math.round(compact.btn.height)})`);
       if (width === 320) ok(compact.btn.width >= compact.card.width - 40, `320: the card's button is full width under the text (${Math.round(compact.btn.width)} of ${Math.round(compact.card.width)})`);
       const askTop = await page.$eval("#teamAsk", (a) => a.getBoundingClientRect().top), cardTop = compact.card.top;
       ok(cardTop < askTop, "agents: the setup card sits above \"Ask the whole team\"");
@@ -766,7 +788,7 @@ await section("6", async () => {
       ok(rows.every((h) => h >= 56), `${scheme} ${width}: every row is at least 56 px tall (min ${Math.min(...rows)})`);
       await shot(page, `agents-list-notready-${scheme}-${width}`, { fullPage: true });
       await page.tap("#continueSetupBtn");
-      ok(await page.isVisible("#chat") && await page.isVisible("#setupChecklist") && /Next: |Sign in/.test(await page.textContent("#chatStatus") + await page.textContent("#setupSteps")), `${scheme} ${width}: Continue setup opens the main area at the checklist`);
+      ok(await page.isVisible("#chat") && await page.isVisible("#setupChecklist") && /Next: |Add your Claude key/.test(await page.textContent("#chatStatus") + await page.textContent("#setupSteps")), `${scheme} ${width}: Continue setup opens the main area at the checklist`);
       const btn = await page.$$eval("#setupSteps button, #setupSteps a.btnLink, #setupSteps .btnLink", (b) => b.filter((x) => x.offsetParent).map((x) => Math.round(x.getBoundingClientRect().height)));
       ok(btn.length > 0 && btn.every((h) => h >= 44), `${scheme} ${width}: the checklist buttons are 44 px tall (${btn})`);
       ok(await page.evaluate(() => document.documentElement.scrollWidth) <= width, `${scheme} ${width}: the checklist view has no sideways scroll`);
@@ -815,8 +837,7 @@ await section("6", async () => {
   }
   { // The setup card is a phone thing: not on a desktop.
     for (const scheme of ["light", "dark"]) {
-      const { context, page } = await newPage({ viewport: { width: 1280, height: 900 }, scheme });
-      await page.goto(url + "/agents.html"); await settled(page); await page.waitForSelector("#setupSteps .step.todo");
+      const { context, page } = await ownerNotReady({ viewport: { width: 1280, height: 900 }, scheme });
       ok(await page.isHidden("#setupCompact") && await page.isVisible("#setupChecklist") && await page.isVisible("#agentList") && await page.isVisible("#chat"), `${scheme} 1280: the compact setup card is hidden; the full checklist sits beside the team`);
       ok(await page.evaluate(() => document.documentElement.scrollWidth) <= 1280, `${scheme} 1280: no sideways scroll`);
       await shot(page, `agents-notready-${scheme}-1280`, { fullPage: true });
@@ -857,24 +878,38 @@ await section("8", async () => {
   const same = wanted.filter((k) => typeof S.en[k] === "string" && S.es[k] === S.en[k] && S.en[k].length > 12);
   info(`i18n: Spanish strings identical to English (maybe untranslated): ${same.length ? same.join(", ") : "none"}`);
 
-  { const { context, page, log } = await newPage({ lang: "es" });
-    await page.goto(url + "/agents.html"); await settled(page); await page.waitForSelector("#setupSteps .step.todo");
+  { // A visitor, in Spanish: names and descriptions only.
+    const { context, page, log } = await newPage({ lang: "es" });
+    await page.goto(url + "/agents.html"); await settled(page); await page.waitForSelector("#accountBtn:not([hidden])");
+    const v = await page.evaluate(() => ({ intro: document.querySelector("#consoleIntro").textContent, tagline: document.querySelector("#teamTagline").textContent, btn: document.querySelector("#accountBtn").textContent,
+      groups: [...document.querySelectorAll(".agentGroup h3")].map((h) => h.textContent), role: [...document.querySelectorAll("#agentList .agentRow")].find((r) => r.querySelector(".agentName").textContent === "Giulia").querySelector(".agentRole").textContent,
+      foot: document.querySelector(".foot").textContent }));
+    ok(/Conoce al equipo/.test(v.intro) && /13 especialistas, cada uno con su tarea/.test(v.tagline) && v.btn.trim() === "Acceso de la dueña", `Spanish visitor: the intro, the tagline and the owner's sign-in button (${v.btn})`);
+    ok(v.groups.join() === "Coordinación,Viajes y lugares,Diseño,Ingeniería,Seguridad y publicación" && v.role === "Dirige al equipo y reparte el trabajo", `Spanish visitor: the group headings and a role (${v.groups})`);
+    ok(/Equipo de agentes/.test(v.foot) && /Información general, no asesoramiento legal/.test(v.foot), "Spanish visitor: the footer");
+    ok((await visitorShown(page)).length === 0 && !/Prepara a tu equipo|Enviar/.test(await page.evaluate(() => document.body.innerText)), "Spanish visitor: no checklist, no message box");
+    ok(log.api.length === 0 && log.errors.length === 0, "Spanish visitor: no /api call, no page errors");
+    await shot(page, "agents-spanish-visitor", { fullPage: true });
+    await context.close(); }
+
+  { // The owner, not ready, in Spanish: the checklist and the locked composer.
+    const { context, page, log } = await ownerNotReady({ lang: "es" });
     const text = await page.evaluate(() => ({ title: document.querySelector("#setupTitle").textContent, intro: document.querySelector("#setupIntro").textContent, count: document.querySelector("#setupCount").textContent,
-      step2: document.querySelector("#setupSteps .step[data-step='2']").textContent, marks: [...document.querySelectorAll(".stepMark")].map((m) => m.textContent), groups: [...document.querySelectorAll(".agentGroup h3")].map((h) => h.textContent),
-      ask: document.querySelector("#teamAsk").textContent, role: document.querySelector(".agentRow[data-agent='orchestrator'] .agentRole").textContent, persona: document.querySelector(".agentRow[data-agent='security'] .agentPersona").textContent,
+      step4: document.querySelector("#setupSteps .step[data-step='4']").textContent, marks: [...document.querySelectorAll(".stepMark")].map((m) => m.textContent),
+      ask: document.querySelector("#teamAsk").textContent, persona: document.querySelector(".agentRow[data-agent='security'] .agentPersona").textContent,
       ph: document.querySelector("#msgInput").placeholder, note: document.querySelector("#lockedNote").textContent, send: document.querySelector("#sendBtn").textContent, tagline: document.querySelector("#teamTagline").textContent,
-      foot: document.querySelector(".foot").textContent, skip: document.querySelector(".skipLink").textContent, back: document.querySelector("#backBtn").textContent, chatTitle: document.querySelector("#chatTitle").textContent, examples: document.querySelector("#log").textContent }));
-    ok(text.title === "Prepara a tu equipo" && /^0 de 5 listos$|^1 de 5 listos$/.test(text.count) && /Todo el mundo puede conocer al equipo/.test(text.intro), `Spanish: the checklist title, count and intro (${text.title}; ${text.count})`);
-    ok(text.marks.join() === "Listo,Siguiente,Más tarde,Más tarde,Más tarde" && /Inicia sesión/.test(text.step2), `Spanish: the step marks (${text.marks})`);
-    ok(text.groups.join() === "Coordinación,Viajes y lugares,Diseño,Ingeniería,Seguridad y publicación", `Spanish: the group headings (${text.groups})`);
-    ok(/Pregunta a todo el equipo/.test(text.ask) && text.role === "Dirige al equipo y reparte el trabajo", "Spanish: the pinned team row and a role");
+      skip: document.querySelector(".skipLink").textContent, intro2: document.querySelector("#consoleIntro").textContent, examples: document.querySelector("#log").textContent }));
+    ok(text.title === "Prepara a tu equipo" && text.count === "4 de 5 listos" && /Esto es lo que falta/.test(text.intro), `Spanish owner: the checklist title, count and intro (${text.title}; ${text.count})`);
+    ok(text.marks.join() === "Listo,Listo,Listo,Siguiente,Listo" && /Añade tu clave de Claude/.test(text.step4), `Spanish owner: the step marks (${text.marks})`);
+    ok(/Pregunta a todo el equipo/.test(text.ask) && /Chatea con el equipo/.test(text.intro2), "Spanish owner: the pinned team row and the owner's intro");
     known(text.persona === "Escéptico, con calma", "Spanish: a personality line", `personalities stay in English ("${text.persona.slice(0, 40)}…"): the design (section 7.2, consolePersona<Name>) has Spanish ones, the page shows the agent file's English text. Roles are translated`);
-    ok(/La caja de mensajes se activa/.test(text.ph) && /Toca Enviar para ir al siguiente/.test(text.note) && text.send === "Enviar" && /13 especialistas/.test(text.tagline), "Spanish: the locked composer, Send and the tagline");
-    ok(/Equipo de agentes/.test(text.foot) && /Información general, no asesoramiento legal/.test(text.foot) && /Saltar a la caja/.test(text.skip), "Spanish: the footer and the skip link");
-    ok(/Cuando el equipo esté listo, toca una pregunta/.test(text.examples) && /¿Qué haría falta para elegir tren o coche/.test(text.examples), "Spanish: the example questions, plain text while locked");
+    ok(/La caja de mensajes se activa/.test(text.ph) && /Toca Enviar para ir al siguiente/.test(text.note) && text.send === "Enviar" && /13 especialistas/.test(text.tagline), "Spanish owner: the locked composer, Send and the tagline");
+    ok(/Saltar a la caja/.test(text.skip), "Spanish owner: the skip link");
+    ok(/Cuando el equipo esté listo, toca una pregunta/.test(text.examples) && /¿Qué haría falta para elegir tren o coche/.test(text.examples), "Spanish owner: the example questions, plain text while locked");
+    const before = log.api.length;
     await page.click("#sendBtn", { force: true });
-    ok(/^Siguiente: /.test(await page.textContent("#chatStatus")), `Spanish: the locked Send says where to go (${await page.textContent("#chatStatus")})`);
-    ok(log.api.length === 0 && log.errors.length === 0, "Spanish: no /api call, no page errors");
+    ok(/^Siguiente: /.test(await page.textContent("#chatStatus")), `Spanish owner: the locked Send says where to go (${await page.textContent("#chatStatus")})`);
+    ok(log.api.length === before && log.errors.length === 0, "Spanish owner: the locked Send makes no call, no page errors");
     await shot(page, "agents-spanish-notready", { fullPage: true });
     await context.close(); }
 

@@ -63,15 +63,15 @@ applies to this app.
   list now loads as an empty trip instead of breaking the page, and the saved text is not deleted.
 - **Why:** Proposed by `software-architect` and approved by the user. Spanish needs one place for all
   the text, and checking saved stops and versioned migrations need one place for saved data.
-- **Next:** Text in `index.html` still needs to move into `i18n.js` when the language switch is built.
+- **Next:** (done 2026-12-11, see "Language switch" below) text in `index.html` moves into `i18n.js` when the language switch is built.
 
 ## 2026-11-29: Optional sign-in with Supabase Auth
 
-- **Decision:** People can create an account and sign in with email and password (sign up, sign in, sign out,
-  forgot password) or **Continue with Google** (`signInWithOAuth({ provider: 'google' })`), through Supabase Auth.
+- **Decision:** People can ~~create an account and~~ sign in with email and password (~~sign up,~~ sign in, sign out,
+  forgot password; sign-up removed from the app on 2026-12-11, see "No create-account option") or **Continue with Google** (`signInWithOAuth({ provider: 'google' })`), through Supabase Auth.
 - **Signed out stays the default.** The app works exactly as before without signing in, and the trip stays saved
-  in this browser (`localStorage`) either way. Signing in doesn't copy the trip anywhere yet. If `config.js` has
-  no Supabase settings, no sign-in code is loaded at all.
+  in this browser (`localStorage`) either way. ~~Signing in doesn't copy the trip anywhere yet.~~ (Replaced on
+  2026-12-10 by "Trips sync to the account".) If `config.js` has no Supabase settings, no sign-in code is loaded at all.
 - **Why:** The user asked for accounts and an admin role. Optional sign-in adds that without breaking the
   quick, no-account use on a phone in Italy.
 - **Text and storage:** sign-in text lives in `i18n.js` (keys starting with `auth`). One exception to "only
@@ -117,8 +117,8 @@ applies to this app.
 - **Why:** A copy we serve ourselves can't change under us or be swapped by a CDN, keeps `script-src 'self'` in the
   Content Security Policy, and keeps the site static. The cost: about 220 KB, downloaded only when sign-in is
   set up; updating is a manual, reviewed copy (steps in `vendor/supabase-js/README.md`).
-- **Content Security Policy:** when `_headers` is added, `connect-src` must include `https://*.supabase.co`
-  (or the project's exact host). See `docs/security.md`.
+- **Content Security Policy:** when `_headers` is added, `connect-src` must include the Supabase host (since 2026-12-10 the
+  project's own host, `https://pwlxdrfeavcdtpvilsbj.supabase.co`, not `https://*.supabase.co`). See `docs/security.md`.
 
 ## 2026-11-29: Sign-in doesn't change "stay static, Free plan"
 
@@ -180,6 +180,8 @@ applies to this app.
 - **Why /guide/ is here:** the user named "the step-by-step guide at /guide/". No such page existed in this repo, and
   neither mcp-api.netlify.app nor the live site could be opened from the build sandbox to check whether it meant a page
   elsewhere, so the guide was written here. https://mcp-api.netlify.app/ is linked as given.
+- **Update (2026-12-10):** the owner had Resources and How it works brought up to date with every current feature;
+  the https://mcp-api.netlify.app/ link was removed from Resources because it isn't part of this app.
 
 See `docs/personalization.md` for all of the user's preferences.
 
@@ -586,3 +588,205 @@ See `docs/personalization.md` for all of the user's preferences.
   `{ ok: false, reason: "full" }` and the page shows "couldn't save" (the change lives only until reload). The caches keep their memory
   copy and later write a smaller one (all, then the newest 50%, then 20%).
 - Test: `knowledge/software-architect/examples/11-ideas-fields.mjs`.
+
+## 2026-12-10: A stop's ticket type can be guessed from its Wikipedia description (never saved)
+
+- **Why:** stops from a pasted Google Maps list or a plain geocode have no `stop.ticket`, so the By city row showed no type and no price.
+- **What:** the photo lookup already asks Wikipedia for the matching article. It now also reads that article's short description and Q id
+  (`pageprops`, in the same request: no new request, no new data sent) and keeps them in the photo cache (`Photos.cachedInfo`).
+  `Budget.ticketFromDesc` turns an English description into museum, church, monument, park or nothing; anything unclear is nothing.
+- **Not saved:** a guessed type is worked out each time (`budgetStops()` in `app.js`) and passed to `Budget.compute`. It is never written
+  to `stop.ticket`, so it cannot be mistaken for her choice, goes stale with the 30-day photo cache, and is not synced.
+- **Her own choice always wins:** a `stop.ticket` set by her or by the search is never overwritten by a guess. The By city rows and the
+  Budget view use the same `budgetStops()`, so they agree.
+- **A guessed park shows "Free" without the word "Park"** (a city gate is free but is not a park). Museum, church and monument guesses show their word and price.
+- **Limits, on purpose:** English descriptions only (it.wikipedia has no short descriptions); the name match for the article is not loosened
+  (a wrong article would give a wrong type and a wrong photo). A stop with no match, or no description, stays without a price; she can type her own in Budget.
+- Old photo-cache entries without a description are looked up once more (the same two requests as any lookup).
+- Test: `knowledge/maps-places-integration/examples/08-ticket-from-desc.mjs` with the recorded `fixtures/verona-shortdesc.json`.
+
+## 2026-12-10: Trip page map on the left (laptop) or a foldable strip (phone); photo cards on My trips
+
+- **Why:** the owner chose these layouts on the design canvas ("Map 2", "Map 3", "Home 1", "Home 3"). She did not like a map over the itinerary.
+- **Laptop (above 820 px):** the map is the left column, `clamp(420px, 40%, 560px)`, `position: sticky; top: 0`, as tall as the window below the header
+  (`--mapTop`, set by `app.js` from the header's position). **Sticky, not a separate scroller:** the page scrolls as usual, so the keyboard,
+  find-in-page, scroll restore and the photo observers keep working. By city and By day, an IntersectionObserver on each city (or day) block moves the
+  map to that block's pins once its top crosses a line 30% down the window. It uses only the pins already drawn: no new Google request. **Whole trip** refits all pins.
+- **Phone (820 px and below):** a 180 px strip between the header and the view switch (`.mapWrap` in the page grid, so it cannot overlap the list).
+  **Hide map** folds it; **Show map** brings it back. The choice is per device, saved by `Store.saveMapFolded` (`italy-itinerary-map-folded`), not per trip.
+  The strip does not follow the list. Expand map (full screen) is unchanged. Budget: no map and no Show map.
+- **My trips:** each card has a cover photo, a flag pill and a countdown pill. The cover stop is chosen from saved data only (Wikidata id with the best
+  saved Ideas fame; else a stop with a saved photo in the biggest city; else the first stop) and only that one stop is looked up, when its card nears the
+  screen. Credit stays in the card as a small line, and "Photos from Wikimedia Commons" shows under the list.
+- **Flags:** vendored `flag-icons` 7.8.0 (MIT, 4x3 SVGs) in `vendor/flag-icons/`, with its LICENSE. The page loads only the file it needs, from our own host
+  (no outside request). The path is built only from a code that matches `/^[a-z]{2}$/`; the country is `stop.country` (ISO-2, cleaned in `store.js`), the most
+  common one in the trip. Country names come from `Intl.DisplayNames` in the app language. A trip with no country shows no flag pill.
+- Test: `knowledge/qa-engineer/examples/22-layout-map-home.mjs`. `20-trip-layout.mjs` was updated (180 px strip, map on the left).
+
+## 2026-12-10: Trips sync to the account (email and password; Google later)
+
+- **Decision (approved by the owner, 2026-12-10):** signed in, her trips are copied to her Supabase account and show on every
+  device where she signs in (phone and laptop). This replaces "Signing in doesn't copy the trip anywhere yet" (2026-11-29).
+  Sign-in is email and password only for now: **Continue with Google** is hidden unless `config.js` sets
+  `window.SUPABASE_GOOGLE_SIGN_IN = true` (after the Google provider is set up, `docs/setup-supabase-auth.md` steps 5 and 6).
+- **Where:** table `public.trips` (`supabase/migrations/20261210120000_trips.sql`): primary key (user_id, id), `data` = the whole
+  trip record as `store.js` saves it (512 KB at most), `updated` (ms), `deleted`. Row Level Security: owner only, for
+  `authenticated`; `anon` has no grant. Code: `sync.js` (loaded after `store.js` and `auth.js`, before `app.js`), using the page's one
+  Supabase client (`ItineraryAuth.client`). The trips stay in `localStorage` too: the device copy is what the app reads, the account
+  copy is what other devices read. Only `Store` touches `localStorage`; sync calls new Store functions.
+- **Merge, per trip:** the newer change wins, by the trip's sync time (`updated`, or `restored` after an Undo, whichever is later);
+  a deletion counts with its time. Both devices changing the same trip while offline: the later one wins whole (no field merge).
+  The database enforces this too: an update that isn't newer than the stored row is ignored (trigger `trips_guard`), so a device that
+  was offline for days can't overwrite newer changes.
+- **When:** on sign-in (and on load when signed in), the device downloads what's newer in the account and uploads what's newer here,
+  so trips already on the device move to the account the first time. A change here is uploaded 1.5 s after the last edit. Other
+  devices' changes are checked when the page comes back into view and every 60 s while it's on screen (polling: no Realtime, no
+  WebSocket). The CSP's `connect-src` now names only the project's host, `https://pwlxdrfeavcdtpvilsbj.supabase.co`, instead of
+  `https://*.supabase.co`, in `_headers` (site-wide and `/agents`) and `knowledge/security/examples/02-_headers`. A new Supabase project needs it changed there. Offline: the app works as before, the
+  Account sheet says "Offline, will sync later", and everything is sent when the device is back online.
+- **Deleting:** deleting a trip leaves a deletion mark on the device (`italy-itinerary-trips-deleted`, id -> time) and, signed in, a row
+  with `deleted = true` and only the id (the database refuses content in a deleted row), so other devices remove it. Undo sets
+  `restored` (new optional trip field, ms, format still `v: 1`) so the restore beats the deletion while the list keeps its order.
+- **Safety:** every trip from the account goes through the same checks as a trip read from storage (`Store.applyRemote` ->
+  `cleanTrip`) before the page sees it; a row whose record has another id or another time is ignored. Limits in the database:
+  100 trips per account (deleted ones don't count), 2,000 rows in all (deletion marks stay bounded), 512 KB per trip, an `updated`
+  time at most one day in the future. Limit checks take a per-account lock, so parallel requests can't pass them together.
+- **One account per device:** the device records its account (`italy-itinerary-sync-owner`) the moment its first sync starts,
+  before anything is sent, and marks the first sync finished separately (`italy-itinerary-sync-done`). If a
+  different account signs in on it, nothing is uploaded or downloaded, and the Account sheet says why, so a friend signing in on her
+  laptop never receives her trips.
+- **First sync of a device:** every device names its migrated first trip `first`. If that id is already in the account with another
+  time, it is a different trip: this device's copy gets a new id, so both are kept. Deletion marks made before the first sync are ignored.
+- **Signing out** (this browser only, as before) leaves the trips on the device; the sheet says so.
+- **Not built:** sharing a trip with someone else, choosing what to sync, merging two offline edits field by field, Realtime.
+- **Tests:** `knowledge/supabase-auth-engineer/examples/05-trips-rls.mjs` (the migration in a local Postgres) and
+  `06-trip-sync.mjs` (merge rules, Store, two devices in Chromium with a stand-in Supabase).
+- **Owner:** `supabase-auth-engineer` (Livia), reviewed by `security`.
+
+## 2026-12-10: Sign-ups stay off (only the owner); if ever opened, email confirmation and per-account limits
+
+- **Decision (the owner, 2026-12-10):** she is the only one who signs up, so sign-ups stay **off** and her account was made
+  by hand (Add user, Auto Confirm). ~~Opening sign-ups for others stays possible as an **optional** step
+  (`docs/setup-supabase-auth.md` step 10); the rules below apply if she ever does.~~ (Replaced on 2026-12-11 by "No
+  create-account option": the app has no sign-up screen any more; the rules below would only matter for a new decision.)
+- **When open:** **Confirm email** stays on; email goes through her own SMTP sender (Supabase's built-in one is for testing);
+  sign-up links come back to `https://tripsg.netlify.app/` (`emailRedirectTo`, PKCE). Each person sees only their own trips
+  (Row Level Security). Limits per account, in the database: 100 trips (deleted ones don't count), 2,000 rows in all, 512 KB per
+  trip (a 300-stop trip at every `store.js` cap is about 300 KB).
+- **If fake accounts appear:** turn sign-ups off again, or add Cloudflare Turnstile to the app (sign-up, sign-in and reset send a
+  `captchaToken`) and only then turn on CAPTCHA in Supabase. Turning CAPTCHA on first would stop every sign-in.
+- **Links opened in another browser:** with PKCE an email link signs in only the browser that asked. The email is still
+  confirmed, so the app says so in plain words and opens **Sign in** (`authLinkOtherBrowser`).
+- **Tests:** `knowledge/qa-engineer/examples/04-sign-in-stub.mjs` section 3b (sign-up to signed in, links in another browser),
+  `knowledge/supabase-auth-engineer/examples/05-trips-rls.mjs` (limits).
+
+## 2026-12-10: To do list per trip (a fourth view, saved with the trip)
+
+- **Decision (the owner approved the TodoA design, 2026-12-10):** a fourth view, **To do** ("Por hacer"), after By city, By day and
+  Budget. A checklist per trip: progress ("7 of 18 done", "84 days to go" with a start date), groups by when (Book now, A month
+  before, A week before, My tasks, a folding Packing list), add, tick, edit and delete (an edit sheet, with Undo). No map.
+- **Saved fields (store.js, still trip format v: 1):** `trip.todos` = `[{ id, text, group, done, created, from? }]`, oldest first;
+  text 1-200 characters (control characters become spaces); group `book | month | week | packing | mine`; at most **200** items
+  (the brief said about 300; 200 keeps the worst case, 200 items of 200 three-byte characters, near 150 KB, so a trip stays inside
+  the account's 512 KB next to every other list at its cap). Unknown item fields are dropped. `trip.todoHidden` = suggestion ids
+  she removed (`gen:bank`, `book:colosseum`), newest 100. Both are absent when empty, cleaned on load, on `updateTrip` and on
+  `applyRemote`, so they sync through sync.js with no sync change. Old code keeps both untouched (it keeps unknown trip fields and
+  writes only the fields it changes), so no version bump; tested against `git show HEAD:store.js`.
+- **Suggestions are not saved until she chooses:** the starter list shows until **Add to my list** or **No thanks**; a removed
+  or deleted suggestion goes into `todoHidden` and never comes back. A hidden-id list replaces a "seeded" flag: one rule covers
+  No thanks, single removals, deleting a kept suggestion, and a sight added later (offered on its own).
+- **Book ahead only from sourced data:** `Ideas.BOOK_AHEAD` (travel.md section 4, dated 2026-12-09, notes in i18n
+  `ideasBookNote_*`). A stop matches by its Wikidata id, its exact English name, or, for the four sights also in
+  `Budget.TABLE.sights` (Colosseum, Vatican Museums, Uffizi, Tower of Pisa), by that table's name-and-distance rule. Sights with
+  a price but no booking source (Last Supper, Pantheon, Louvre, ...) get nothing. Items are marked **Suggested**.
+- **Code:** `todo.js` (loaded before app.js), one hook in `renderView`; words in i18n.js (`todo*`); CSS in its own section.
+  Two tabs editing the same list at once: the later save wins for the whole list (as for hidden ideas).
+- **Tests:** `knowledge/software-architect/examples/12-todo-store.mjs` (cleaning, old code, size, sync records, suggestion rules)
+  and `13-todo-browser.mjs` (the tab in Chromium at 390 px). **Owner:** `software-architect` (Vittorio).
+
+## 2026-12-11: Language switch (English / Español)
+
+- **Decision (the owner asked for it; it was planned since 2026-11-29, "Spanish and English, matching the phone's language"):**
+  a small **English | Español** control, each language named in itself. Which language shows: the saved choice, else Spanish when
+  `navigator.languages[0]` is `es` or `es-*`, else English. Choosing saves it and **reloads the page**.
+- **Why reload, not redraw:** most of the words are written into the page when a view is drawn (hundreds of places). One reload
+  draws every word, date and number again with nothing left behind, and can't leave a half-English screen. The cost is about a second.
+  The trip is in the URL; the view (By city, By day, Budget, To do) and where the focus goes travel in `history.state`
+  (`langKeep()` in app.js, `setLanguage()` in i18n.js), so no storage and no extra URL.
+- **Saved by `Store`:** `Store.loadLang()` / `saveLang()`, key `italy-itinerary-lang` (`"en"` or `"es"`). A device setting: outside the
+  trip keys, so it is never synced. An unknown value is ignored. i18n.js reads it, so `store.js` now loads **before** `i18n.js` on every page.
+- **Where the control is:** header and footer of every page (`data-lang-switch="head"` / `"foot"`, built by `i18n.js`). On a phone the
+  header copy is hidden on the trip page (little room); its footer copy stays. Targets 44 px, `aria-pressed`, a check mark as well as colour.
+- **`<html lang>` follows the language** (it was fixed to `en`). Side effect: Google place search, opening-hours and Wikipedia look-ups
+  and the read-aloud voice, which read it, now ask in Spanish. Saved stops keep the city names they were saved with.
+- **Dates and numbers follow the language** through one function, `uiLocale()` in i18n.js (all `Intl` calls in app.js use it, and the
+  price field is filled back with the language's decimal mark; typing a comma or a point still works). It returns plain `es`
+  (`12.345,5`, "4.960 €", "8–10 mar 2027"), because the Budget design asks for a decimal comma (`docs/design/budget/ux.md`) and
+  `19-budget-qa.mjs` tests it. **Open question for the owner:** Latin American readers (Mexico, for example) write `12,345.5`;
+  returning `"es-419"` gives that. It is a one-line change, and then those three Budget checks change with it.
+  Wording keeps the file's existing choices ("móvil", "Añadir", "tú").
+- **Text that stays English for now:** the body of `how-it-works.html`, `resources.html` and `guide/index.html`. They carry
+  `data-lang-fixed="en"`: when Spanish is on, i18n.js adds a one-line note ("Esta página todavía está solo en inglés.") and marks the text
+  `lang="en"`. Also still English: the agents' own knowledge files, Wikipedia descriptions, and the "Unknown author" already saved
+  inside cached photo credits (shown as "Autor desconocido" now).
+- **QA hook:** the old examples force Spanish by rewriting the line `let LANG = "en";`. Keep that line as it is; the saved-choice pick
+  runs only while it still says `"en"`.
+- **Test:** `knowledge/qa-engineer/examples/23-language-switch.mjs` (every key has Spanish, no hard-coded English in `index.html`,
+  the pick, the switch, persistence, trip and view kept, dates and numbers, no sideways scroll at 320 px).
+
+## 2026-12-11: First-use tips: one small dismissible card per place, no tour
+
+- **Decision (the owner asked for short instructions for newcomers who won't open "How it works"):** a small card, shown only until
+  **Got it**, in five places: **My trips** (while there are no trips; below the Create your first trip card, so the main action stays
+  first), and on the trip page one per view: **By city**, **By day**, **Budget**, **To do**. Each has a title, one to three short
+  sentences naming the buttons as they read in the app, **Got it** and a **How it works** link. Never a modal, never a step-by-step tour.
+- **Saved:** `Store.loadTipsSeen()` / `saveTipSeen(id)` / `resetTips()`, key `italy-itinerary-tips`, a JSON list of dismissed ids
+  (`trips`, `city`, `day`, `budget`, `todo`; anything else is ignored). A device setting, outside the trip keys, so never synced.
+  Dismissing one tip leaves the others; a trip that someone opens read-only gets none.
+- **Bringing them back:** **Show tips again** in the footer clears the list and says "Tips are back." beside the button (a status line).
+- **Accessibility and layout:** real button and link, 44 px high; the card is an `aside` named by its title; after **Got it** focus goes
+  to Create your first trip (My trips) or the **Your trip** heading (trip page) and a status line says where the tips come back.
+  Solid `--soft` card like the notices (content layer, not glass), light and dark. At 320 px the icon is hidden to give the words
+  its width; no card is taller than about 330 px there (the test checks it).
+- **Not added:** a "sign-in is only for the owner" hint (the sign-in sheet already says it, and a fifth line is clutter).
+- **Words:** `tipTitle_<id>`, `tipBody_<id>`, `tipsShowAgain`, `tipsBackSay`, `tipHiddenSay` in `i18n.js`; "Got it" and "How it works" reuse
+  `tripsGotIt` and `navHowItWorks`. Spanish in "tú", button names in «».
+- **Test:** `knowledge/ux-designer-apple-hig/examples/04-first-use-tips.mjs` (first visit in every view, Got it and reload, Show tips again,
+  English and Spanish, 320 px, no page errors; `SHOTS=folder` saves 390 px light and dark screenshots).
+- **Owner:** `ux-designer-apple-hig` (Wren).
+
+## 2026-12-11: No create-account option; sign-in is for the owner only
+
+- **Decision (the owner, 2026-12-11):** "I want that to work for me only, so I can enter from different devices." The sign-in
+  sheet (`index.html`, `agents.html`) has **Sign in**, **Forgot password?** and the **Account** view only. The **Create an
+  account** link, the `signUp` view and its `sb.auth.signUp` call in `auth.js`, and the strings `authTitle_signUp`,
+  `authSubmit_signUp`, `authCheckEmail` and `authCreateLink` are gone, in English and Spanish. No config flag brings them back:
+  opening the app to others would be a new decision.
+- **Sign-ups stay off** in Supabase (**Allow new users to sign up**). That setting is the real lock: the public key can still
+  call `POST /auth/v1/signup` directly, and Supabase answers `signup_disabled`. Removing the button only stops people from
+  reaching a dead end. Nothing in the repo creates users: no secret / `service_role` key, no admin API calls, and the
+  `on_auth_user_created` trigger only adds a `profiles` row (role `user`) after a user exists.
+- **Wording:** the sheet says sign-in is for the site owner, and that the app works fully without it, with trips saved on this
+  device (`authStaysSaved`). If someone without an account gets through (for example with Google, once it's on), they see
+  `authError_signup_disabled`: "Sign-in is only for the owner of this site. The app works fully without it."
+- **Replaces:** the optional "open sign-ups for the class" step (`docs/setup-supabase-auth.md` step 10, now "Other people's
+  accounts"). A trusted person can still be added by hand in Supabase (Add user).
+- **Tests:** `knowledge/qa-engineer/examples/04-sign-in-stub.mjs` (no sign-up control on either page, in either language, and no
+  request to `/auth/v1/signup`).
+- **Owner:** `supabase-auth-engineer` (Livia), reviewed by `security`.
+
+## 2026-12-11: The Agents page shows visitors only the team's names and descriptions
+
+- **Decision:** anyone who isn't the signed-in `super_admin` (signed out, signed in without the role, sign-in not set up, or
+  the sign-in library failed) sees only the team list on `agents.html`: each agent's name, role and personality line. No
+  "Get your team ready" checklist, no setup card or banner, no message box, Send, mic or read aloud, no "Ask the whole team"
+  row, and rows aren't links (tapping does nothing). The intro and tagline are worded for visitors.
+- **Why:** the owner asked that people who follow the link don't see her setup steps or server-key hints.
+- **How:** the page starts as the visitor view in the HTML (`<main class="console visitor">`, `#chat` hidden), so nothing
+  flashes while sign-in loads. `console.js` switches to the console only when `ItineraryAuth.role` (read from
+  `public.profiles`) is `super_admin`, and back on sign-out (chats are dropped from memory and the page). The header's
+  sign-in button reads **Owner sign in** on this page while nobody is signed in; it opens the existing sheet.
+- **Not a lock:** this is display only. Every `/api/` function still checks the token and role on every request.
+- **Tests:** `knowledge/qa-engineer/examples/05-agent-console.mjs`, `06-console-independent-qa.mjs`, `07-team-mode.mjs`,
+  `knowledge/supabase-auth-engineer/examples/04-admin-link-on-pages.mjs` (agents.html under the real CSP).
+- **Owner:** `agent-console-engineer` (Enzo); `security` to review.

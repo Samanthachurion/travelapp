@@ -1,14 +1,21 @@
 // Sign-in tests with a stand-in Supabase. Runs the real app, the real auth.js and the real vendored
 // supabase-js, but every request to https://testproj.supabase.co is answered here (no network).
-// Covers: hidden when not set up, secret key refused, email sign-up / sign-in / wrong password,
+// Covers: hidden when not set up, secret key refused, no sign-up anywhere (owner-only sign-in, both pages, English and
+// Spanish), sign-in / wrong password, a reset link opened in another browser,
 // profile shown as text (hostile name), sign-out, forgot password + reset link, Continue with Google
-// (PKCE round trip), a Google error coming back, the site CSP, and the phone layout.
+// (PKCE round trip; only when config.js turns Google on), a Google error coming back, the site CSP, and the phone layout.
+// Trip sync (sync.js) is answered with an empty trips table here; it is tested in
+// knowledge/supabase-auth-engineer/examples/06-trip-sync.mjs.
 import { readFileSync } from "node:fs";
 import { serve, playwright, ok, done } from "../../_tools/app.mjs";
 
 const SB = "https://testproj.supabase.co";
-const csp = readFileSync(new URL("../../security/examples/02-_headers", import.meta.url), "utf8")
+const realCsp = readFileSync(new URL("../../security/examples/02-_headers", import.meta.url), "utf8")
   .split("\n").find((l) => l.trim().startsWith("Content-Security-Policy:")).split(": ").slice(1).join(": ").trim();
+// The CSP names only the project's own host; the stand-in answers on another host, so it takes that host's place here.
+const PROJECT = "https://pwlxdrfeavcdtpvilsbj.supabase.co";
+ok(realCsp.includes(PROJECT) && !realCsp.includes("*.supabase.co"), "CSP connect-src names only the project's Supabase host (no *.supabase.co)");
+const csp = realCsp.replaceAll(PROJECT, SB);
 const { server, url } = await serve({ headers: { "Content-Security-Policy": csp } });
 const browser = await playwright().chromium.launch();
 
@@ -21,7 +28,7 @@ const session = (u) => { const exp = Math.floor(Date.now() / 1000) + 3600;
 const ANA = user("11111111-1111-1111-1111-111111111111", "ana@example.com");
 const GOO = user("33333333-3333-3333-3333-333333333333", "gio@example.com", "google");
 
-async function newPage({ key = "sb_publishable_test", configured = true } = {}) {
+async function newPage({ key = "sb_publishable_test", configured = true, google = false } = {}) {
   const context = await browser.newContext();
   const page = await context.newPage();
   const log = { calls: [], errors: [], console: [], unknown: [] };
@@ -30,7 +37,7 @@ async function newPage({ key = "sb_publishable_test", configured = true } = {}) 
   await page.addInitScript(() => { window.__violations = [];
     document.addEventListener("securitypolicyviolation", (e) => window.__violations.push(e.violatedDirective + " " + e.blockedURI)); });
   await page.route("**/config.js", (r) => r.fulfill({ contentType: "text/javascript",
-    body: `window.GOOGLE_MAPS_API_KEY = ""; window.SUPABASE_URL = ${JSON.stringify(configured ? SB : "")}; window.SUPABASE_PUBLISHABLE_KEY = ${JSON.stringify(configured ? key : "")};` }));
+    body: `window.GOOGLE_MAPS_API_KEY = ""; window.SUPABASE_URL = ${JSON.stringify(configured ? SB : "")}; window.SUPABASE_PUBLISHABLE_KEY = ${JSON.stringify(configured ? key : "")};${google ? " window.SUPABASE_GOOGLE_SIGN_IN = true;" : ""}` }));
   await page.route("**photon.komoot.io/**", (r) => r.fulfill({ json: { features: [] } }));
   await page.route(SB + "/**", async (r) => {
     const req = r.request(), u = new URL(req.url()), body = req.postDataJSON?.() ?? null;
@@ -45,7 +52,6 @@ async function newPage({ key = "sb_publishable_test", configured = true } = {}) 
       if (body.auth_code === "RECOVERY-CODE") return json(200, session(ANA));
       return json(400, { code: "flow_state_not_found", msg: "invalid flow state" });
     }
-    if (u.pathname === "/auth/v1/signup") return json(200, user("22222222-2222-2222-2222-222222222222", body.email));
     if (u.pathname === "/auth/v1/recover") return json(200, {});
     if (u.pathname === "/auth/v1/user" && req.method() === "PUT") return json(200, ANA);
     if (u.pathname === "/auth/v1/logout") return r.fulfill({ status: 204, body: "" });
@@ -55,6 +61,7 @@ async function newPage({ key = "sb_publishable_test", configured = true } = {}) 
       const row = u.searchParams.get("id") === `eq.${ANA.id}` ? { display_name: "<img src=x onerror=window.__pwned=1>", role: "super_admin" } : { display_name: null, role: "user" };
       return json(200, (req.headers()["accept"] || "").includes("vnd.pgrst.object") ? row : [row]);
     }
+    if (u.pathname === "/rest/v1/trips") return req.method() === "GET" ? json(200, []) : r.fulfill({ status: 201, body: "" });
     log.unknown.push(`${req.method()} ${u.pathname}`);
     return json(404, { msg: "not stubbed" });
   });
@@ -96,16 +103,13 @@ const waitMsg = (page, text) => page.waitForFunction((t) => document.querySelect
   await page.click("#accountBtn");
   ok(await page.isVisible("#authDialog") && (await page.textContent("#authTitle")) === "Sign in", "Sign in sheet opens");
   ok(await page.evaluate(() => document.activeElement.id) === "authEmail", "focus starts in the email field");
+  ok(await page.isHidden("#googleBtn") && await page.isHidden("#authDialog .or"), "Google not turned on in config.js: no Continue with Google button");
 
-  await page.click("[data-go=signUp]");
-  ok((await page.textContent("#authTitle")) === "Create an account", "Create an account view");
-  await page.fill("#authEmail", "new@example.com"); await page.fill("#authPassword", "short");
+  ok((await page.textContent("#authDialog [data-i18n=authStaysSaved]")).includes("only for the owner of this site"), "sheet says sign-in is for the site owner");
+  await page.fill("#authEmail", "ana@example.com"); await page.fill("#authPassword", "short");
   await page.click("#authSubmit");
   ok((await msg(page)).includes("at least 8"), "short password: asks for 8 characters, nothing sent");
-  ok(!log.calls.some((c) => c.includes("/signup")), "short password: no sign-up request");
-  await page.fill("#authPassword", "long-enough-1"); await page.click("#authSubmit");
-  await waitMsg(page, "Check your email (new@example.com)");
-  ok(log.calls.some((c) => c.startsWith("POST /auth/v1/signup") && c.includes("redirect_to=")), "sign-up sent with a redirect back to the app");
+  ok(!log.calls.some((c) => c.includes("/token")), "short password: no sign-in request");
 
   await page.fill("#authEmail", "ana@example.com"); await page.fill("#authPassword", "wrong-password");
   await page.click("#authSubmit");
@@ -146,9 +150,63 @@ const waitMsg = (page, text) => page.waitForFunction((t) => document.querySelect
   await context.close();
 }
 
-// 4. Continue with Google (PKCE) and a Google error coming back.
+// 3b. No sign-up anywhere (docs/decisions.md 2026-12-11): sign-in is for the site owner only. Both pages with the sheet, in
+// English and Spanish, have no create-account control, no sign-up view and no sign-up words; nothing ever calls /auth/v1/signup.
+// (The real lock is "Allow new users to sign up" off in Supabase; this checks the app doesn't lead anyone to a dead end.)
+// A reset link opened in another browser (no PKCE verifier there) signs nobody in: the app says so in plain words.
 {
-  const { context, page, log } = await newPage();
+  const SIGNUP_WORDS = /create (an )?account|sign[ -]?up|crear (una )?cuenta|registr/i;
+  for (const [pageName, lang] of [["/", "en"], ["/", "es"], ["/agents.html", "en"], ["/agents.html", "es"]]) {
+    const { context, page, log } = await newPage();
+    if (lang === "es") await page.addInitScript(() => localStorage.setItem("italy-itinerary-lang", "es"));
+    await page.goto(url + pageName);
+    await page.waitForSelector("#accountBtn:not([hidden])");
+    await page.click("#accountBtn");
+    const where = `${pageName} (${lang})`;
+    ok(await page.evaluate(() => !document.querySelector("[data-go=signUp], [data-view~=signUp], [data-i18n=authCreateLink]")),
+      `${where}: no sign-up control or sign-up view in the sheet`);
+    const sheetText = await page.evaluate(() => document.querySelector("#authDialog").textContent);
+    ok(!SIGNUP_WORDS.test(sheetText), `${where}: no create-account words in the sheet`);
+    const allViews = await page.evaluate(() => [...document.querySelectorAll("#authDialog [data-view]")].flatMap((el) => el.dataset.view.split(" ")));
+    ok(allViews.every((v) => ["signIn", "forgot", "newPassword", "account"].includes(v)), `${where}: only Sign in, Forgot password, new password and Account views`);
+    const owner = lang === "es" ? "solo para la persona dueña de este sitio" : "only for the owner of this site";
+    ok((await page.textContent("#authDialog [data-i18n=authStaysSaved]")).includes(owner), `${where}: the sheet says sign-in is for the site owner`);
+    ok(await page.isVisible("[data-go=forgot]"), `${where}: Forgot password? is still there`);
+    // A stale cached page that still had the old link must not open a sign-up view either.
+    await page.evaluate(() => { const b = document.createElement("button"); b.type = "button"; b.dataset.go = "signUp"; b.id = "staleSignUp";
+      document.querySelector("#authDialog .authLinks").appendChild(b); });
+    await page.click("#staleSignUp");
+    ok((await page.textContent("#authTitle")) === (lang === "es" ? "Iniciar sesión" : "Sign in"), `${where}: an old sign-up link opens nothing`);
+    ok(!log.calls.some((c) => c.includes("/signup")) && log.errors.length === 0, `${where}: no sign-up request, no page errors ` + log.errors.join("; "));
+    await context.close();
+  }
+  const src = readFileSync(new URL("../../../auth.js", import.meta.url), "utf8");
+  ok(!/\.signUp\s*\(|auth\/v1\/signup/.test(src), "auth.js never calls signUp");
+  const i18n = readFileSync(new URL("../../../i18n.js", import.meta.url), "utf8");
+  ok(!/authTitle_signUp|authSubmit_signUp|authCheckEmail|authCreateLink/.test(i18n), "i18n.js has no sign-up strings left");
+
+  const other = await newPage();                 // a reset link opened in another browser: no verifier
+  await other.page.goto(url + "/?code=RECOVERY-CODE");
+  await other.page.waitForFunction(() => document.querySelector("#authDialog").open, null, { timeout: 10000 });
+  const m = await other.page.textContent("#authMsg");
+  ok(/browser where you asked/.test(m) && /Ask for a new link in this browser/.test(m) && !/confirm/i.test(m) &&
+    (await other.page.textContent("#authTitle")) === "Sign in" && !other.page.url().includes("code="),
+    "reset link opened in another browser: plain message (no sign-up wording), Sign in open, address bar tidied");
+  ok((await other.page.textContent("#accountBtn")) === "Sign in" && other.log.errors.length === 0, "reset link in another browser: nobody signed in, no page errors");
+  await other.context.close();
+
+  // Google (once on) with an address that has no account: Supabase sends the browser back with error_code=signup_disabled.
+  const g = await newPage();
+  await g.page.goto(url + "/?error=access_denied&error_code=signup_disabled&error_description=Signups+not+allowed+for+this+instance");
+  await g.page.waitForFunction(() => document.querySelector("#authDialog").open);
+  ok((await g.page.textContent("#authMsg")).includes("only for the owner of this site") && !g.page.url().includes("error"),
+    "sign-ups off, coming back from Google: says sign-in is for the owner, address bar tidied");
+  await g.context.close();
+}
+
+// 4. Continue with Google (PKCE) and a Google error coming back. Google is on only when config.js says so.
+{
+  const { context, page, log } = await newPage({ google: true });
   await page.goto(url + "/");
   await page.waitForSelector("#accountBtn:not([hidden])");
   await page.click("#accountBtn");

@@ -24,12 +24,12 @@
 
 const Ideas = (() => {
   const KEY = "itinerary-ideas-v1";
-  const QV = 1;                                  // bump when the query or the class lists change: old cache entries are then ignored
+  const QV = 3;                                  // bump when the query or the class lists change: old cache entries are then ignored
   const WDQS = "https://query.wikidata.org/sparql"; // moves to query-next.wikidata.org in the 2026-2027 migration: change here and in _headers together
   const WIKI = "https://en.wikipedia.org/w/api.php";
   const WIKI_PAGE = "https://en.wikipedia.org/wiki/";
   const LANGS = ["en", "es", "it"];
-  const TIMEOUT_MS = 20000, MAX_BYTES = 2 * 1024 * 1024, DEFAULT_PAUSE_MS = 60000;
+  const TIMEOUT_MS = 20000, MAX_BYTES = 2 * 1024 * 1024, DEFAULT_PAUSE_MS = 60000, SLOW_MS = 8000;
   const TTL_FOUND = 14 * 864e5, TTL_NONE = 3 * 864e5, TTL_GEO = 864e5, KEEP_MS = 60 * 864e5;
   const CITY_CAP = 24, CACHE_CHARS = 400000, ROW_CAP = 80, SPARQL_LIMIT = 120, MIN_SITELINKS = 12, QUERY_MIN_SL = 20, MAX_ROUNDS = 4, GET_MAX = 6000;
   const FLOOR_CITY = 0.5, FLOOR_NEAR = 0.4, MUST_SEE = 0.75, CHAPEL_FLOOR = 0.6, NEAR_M = 500;
@@ -362,10 +362,11 @@ LIMIT ${SPARQL_LIMIT}`;
           const prev = pages.get(p.title) || {};
           pages.set(p.title, { ...prev, ...p, pageviews: { ...(prev.pageviews || {}), ...(p.pageviews || {}) }, pageprops: { ...(prev.pageprops || {}), ...(p.pageprops || {}) } });
         }
+        if (base.generator && d && typeof d === "object" && "batchcomplete" in d) return;   // the first batch of a list is enough: never page on to results 51-200
         const next = d?.continue;
         if (!next || typeof next !== "object") return;
         // only "continue" / "...continue" keys: an answer can't swap our own parameters (origin, titles, generator, ggscoord)
-        cont = Object.fromEntries(Object.entries(next).filter(([k, v]) => /^[a-z]*continue$/.test(k) && typeof v === "string" && v.length <= 1000));
+        cont = Object.fromEntries(Object.entries(next).filter(([k, v]) => (/^[a-z]*continue$/.test(k) && typeof v === "string" && v.length <= 1000) || (/^g(?:sr|gs)offset$/.test(k) && Number.isInteger(v) && v >= 0 && v <= 500)).map(([k, v]) => [k, String(v)]));
       }
     }
     if (extra.generator) await pull(extra);
@@ -380,20 +381,30 @@ LIMIT ${SPARQL_LIMIT}`;
   const KIND_WORDS = [
     [/\b(church|cathedral|basilica|abbey|monastery|duomo|chapel)\b/i, "churches"], [/\b(castle|palace|fortress|fort|citadel|villa)\b/i, "castles"],
     [/\b(museum|gallery)\b/i, "art"], [/\b(tower|skyscraper)\b/i, "towers"], [/\b(square|piazza|fountain|bridge)\b/i, "squares"],
-    [/\b(park|garden|gardens)\b/i, "parks"], [/\b(theatre|theater|opera|concert hall)\b/i, "stage"], [/\b(market|neighbou?rhood)\b/i, "quarters"],
-    [/\b(zoo|aquarium|amusement park)\b/i, "kids"], [/\b(mountain|island|lake|waterfall)\b/i, "nature"],
-    [/\b(archaeological|ancient|ruins?|monument|historic|temple|arch|amphitheat\w+|forum|catacombs?|mausoleum|obelisk|column|baths?|circus)\b/i, "history"],
+    [/\b(park|garden|gardens|green ?space)\b/i, "parks"], [/\b(theatre|theater|opera|concert hall)\b/i, "stage"], [/\b(market|neighbou?rhood)\b/i, "quarters"],
+    [/\b(zoo|aquarium|amusement park)\b/i, "kids"], [/\b(mountain|island|lake|waterfall|hill)\b/i, "nature"],
+    [/\b(archaeological|ancient|ruins?|monument|historic|temple|arch|amphitheat\w+|forum|catacombs?|mausoleum|obelisk|column|baths?|circus|building complex|complex of buildings)\b/i, "history"],
   ];
+  const GONE = /\(\d{3,4}\s*[–-]\s*\d{3,4}\)|\b(demolished|destroyed)\b/i;   // "Royal palace in Paris (1564–1883)": no longer there to visit ("Former Roman temple" still is)
   const NOT_A_SIGHT = /\b(street|road|avenue|boulevard|railway station|metro station|subway station|train station|bus station|district|municipality|frazione|comune|hotel|restaurant|hospital|school)\b/i;
+  // Two Wikipedia lists around the centre (rounded to 2 decimals, no names sent), joined: the MOST LINKED pages inside the radius (a dense city's
+  // nearest 50 are streets and embassies), and the 50 nearest (the "near your stop" ideas). Only pages whose own coordinates are inside the radius.
   async function geoRows(c, sig) {
-    const { pages } = await wikiEnrich([], sig, { generator: "geosearch", ggscoord: `${r2(c.lat)}|${r2(c.lng)}`, ggsradius: String(Math.min(10000, c.r * 1000)),
-      ggslimit: "50", ggsnamespace: "0", prop: "coordinates|pageprops|pageimages|pageviews", ppprop: "wikibase_item|wikibase-shortdesc", colimit: "max" });
-    const rows = [];
-    for (const p of pages.values()) {
+    const props = { prop: "coordinates|pageprops|pageimages|pageviews", ppprop: "wikibase_item|wikibase-shortdesc", colimit: "max" };
+    const km = Math.min(10, Math.max(1, c.r));
+    const [pop, near] = await Promise.all([
+      wikiEnrich([], sig, { generator: "search", gsrsearch: `nearcoord:${km}km,${r2(c.lat)},${r2(c.lng)}`, gsrsort: "incoming_links_desc", gsrlimit: "50", gsrnamespace: "0", ...props }).catch((e) => { if (e.code === "aborted" || e.code === "limited") throw e; return null; }),
+      wikiEnrich([], sig, { generator: "geosearch", ggscoord: `${r2(c.lat)}|${r2(c.lng)}`, ggsradius: String(Math.min(10000, c.r * 1000)), ggslimit: "50", ggsnamespace: "0", ...props }).catch((e) => { if (e.code === "aborted" || e.code === "limited") throw e; return null; }),
+    ]);
+    if (!pop && !near) throw err("network");
+    const rows = [], seen = new Set();
+    for (const p of [...(pop ? pop.pages.values() : []), ...(near ? near.pages.values() : [])]) {
       const q = p.pageprops?.wikibase_item, co = p.coordinates?.[0], desc = text(p.pageprops?.["wikibase-shortdesc"], 140), title = text(p.title, 120);
-      if (!QID.test(q) || !title || title.includes("|") || !co || !hasLL({ lat: co.lat, lng: co.lon }) || NOT_A_SIGHT.test(desc)) continue;
+      if (!QID.test(q) || seen.has(q) || !title || title.includes("|") || !co || !hasLL({ lat: co.lat, lng: co.lon }) || NOT_A_SIGHT.test(desc) || GONE.test(desc)) continue;
+      if (dist({ lat: c.lat, lng: c.lng }, { lat: co.lat, lng: co.lon }) > c.r * 1250 + 1000) continue;   // same margin as the Wikidata rows
       const kinds = KIND_WORDS.filter(([re]) => re.test(desc)).map(([, k]) => k);
       if (!kinds.length) continue;                       // without classes, only places whose description says what they are
+      seen.add(q);
       rows.push({ q, n: title, t: title, a: [], la: r4(co.lat), ln: r4(co.lon), v: viewsOf(p.pageviews), s: null, k: [...new Set(kinds)], f: fileOf(p), d: desc || null });
     }
     return rows;
@@ -401,16 +412,34 @@ LIMIT ${SPARQL_LIMIT}`;
 
   // ---------- one city ----------
   async function fetchCity(c, sig) {
-    let cands = null;
+    let cands = null, answered = false;
+    const sctl = new AbortController(), onAbort = () => sctl.abort();      // the SPARQL request can be dropped without dropping the whole city
+    sig.addEventListener?.("abort", onAbort, { once: true });
+    const sparql = inSparqlQueue(async () => {
+      if (sctl.signal.aborted) throw err("aborted");
+      const json = await runSparql(buildQuery(c), sctl.signal);
+      if (!Array.isArray(json?.results?.bindings)) throw err("http");   // an error body ({"error":..}) is not "no places here"
+      answered = true;
+      return candidatesFrom(json, c);
+    }).then((v) => ({ v }), (e) => ({ e }));
+    let timer, geoP;
+    const geo = () => (geoP ??= geoRows(c, sig));                  // the two Wikipedia lists are asked once per city, whichever path needs them
     try {
-      cands = await inSparqlQueue(async () => {
-        if (sig.aborted) throw err("aborted");
-        return candidatesFrom(await runSparql(buildQuery(c), sig), c);
-      });
-    } catch (e) {
-      if (e.code === "aborted" || e.code === "limited") throw e;   // anything else: try the geosearch fallback
+      let first = await Promise.race([sparql, new Promise((r) => { timer = setTimeout(() => r(null), SLOW_MS); })]);
+      if (!first) {                                                  // Wikidata is slow: show the Wikipedia list now instead of waiting up to 20 s
+        let rows = [];
+        try { rows = finishRows(await geo()); } catch (e) { if (e.code === "aborted" || e.code === "limited") throw e; }
+        if (rows.length) { sctl.abort(); return withPhotos({ src: "g", rows, partial: false }, sig); }
+        first = await sparql;
+      }
+      if (first.e) { if (first.e.code === "aborted" || first.e.code === "limited") throw first.e; } else cands = first.v;   // any other error: geosearch below
+    } finally { clearTimeout(timer); sig.removeEventListener?.("abort", onAbort); if (!answered) sctl.abort(); }
+    if (!cands || !cands.length) {                                 // no answer, or an answer with nothing usable: the geosearch tries
+      const rows = finishRows(await geo());
+      if (rows.length) return withPhotos({ src: "g", rows, partial: false }, sig);
+      if (!answered) throw err("empty");                          // both failed: a failure (Retry), never cached as "nothing here"
+      return { src: "w", rows: [], partial: false };               // Wikidata answered and the area really is empty
     }
-    if (!cands) return withPhotos({ src: "g", rows: finishRows(await geoRows(c, sig)), partial: false }, sig);
     const top = cands.slice(0, ROW_CAP);
     let partial = false, got = null;
     try { got = await wikiEnrich(top.map((r) => r.t), sig); } catch (e) { if (e.code === "aborted") throw e; partial = true; }
@@ -418,7 +447,11 @@ LIMIT ${SPARQL_LIMIT}`;
       const p = got?.find(r.t);
       return { ...r, v: got ? viewsOf(p?.pageviews) : null, f: got ? fileOf(p) : null, d: got ? descOf(p) : null };
     });
-    return withPhotos({ src: "w", rows: finishRows(rows), partial }, sig);   // partial: no page views, so it is shown but not cached
+    const kept = finishRows(rows);
+    if (!kept.length) {                                          // Wikidata's places all fell under the fame floor: the geosearch may still know some
+      try { const g = finishRows(await geo()); if (g.length) return withPhotos({ src: "g", rows: g, partial: false }, sig); } catch (e) { if (e.code === "aborted") throw e; }
+    }
+    return withPhotos({ src: "w", rows: kept, partial }, sig);   // partial: no page views, so it is shown but not cached
   }
   // Pictures for the best 24 (one Commons request); a failure only means no picture.
   async function withPhotos(res, sig) {

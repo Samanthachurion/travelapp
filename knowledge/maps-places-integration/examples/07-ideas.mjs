@@ -219,6 +219,7 @@ ok(st && st.name === "Colosseum" && st.city === "Roma" && st.wikidata === "Q1028
 
 // ---- failures ----
 fresh(); sparqlStatus = 500;
+wikiBody = (q) => ({ batchcomplete: true, query: { pages: q.get("generator") === "geosearch" ? [{ title: "Colosseum", coordinates: [{ lat: 41.8902, lon: 12.4922 }], pageprops: { wikibase_item: "Q10285", "wikibase-shortdesc": "Ancient amphitheatre in Rome" }, pageviews: { "2026-10-01": 9000, "2026-10-02": 9000 } }] : [] } });
 let g = await Ideas.forCity(ROMA, { lang: "en" });
 ok(g.status === "ok" && g.source === "geosearch" && calls.some((c) => c.url.host === "en.wikipedia.org"), "SPARQL fails: geosearch fallback runs (no new host)");
 fresh(); sparqlStatus = 500; wikiStatus = 500;
@@ -290,7 +291,7 @@ ok(apos && !/[<>\u0000‮]/.test(apos.name) && apos.name.length <= 120, "hostile
 ok(g.items.every((x) => /^Q[1-9]\d{0,12}$/.test(x.qid) && x.lat >= -90 && x.lat <= 90), "hostile: every item has a valid Q id and coordinates");
 fresh(); sparqlBody = { results: { bindings: "nope" } };
 g = await Ideas.forCity(ROMA);
-ok(g.status === "ok" && g.items.length === 0, "hostile: a malformed answer gives an empty list, not an error");
+ok(g.status === "failed" && g.items.length === 0 && !Ideas.cached(ROMA, { lang: "en" }), "hostile: a malformed answer is a failure (Retry) with nothing cached, not 'nothing here'");
 fresh(); const big = JSON.parse(JSON.stringify(SPARQL)); big.pad = "x".repeat(2.1 * 1024 * 1024); sparqlBody = big;
 g = await Ideas.forCity(ROMA);
 ok(g.source === "geosearch" || g.status === "failed", "hostile: a body over 2 MB is not used");
@@ -331,9 +332,9 @@ wikiBody = (p) => ({ batchcomplete: true, query: { pages: [
   { pageid: 3, title: "Roma Termini railway station", coordinates: [{ lat: 41.9, lon: 12.5 }], pageprops: { wikibase_item: "Q2", "wikibase-shortdesc": "Railway station in Rome" }, pageviews: { "2026-12-01": 90000 } },
   { pageid: 4, title: "Some bakery", coordinates: [{ lat: 41.9, lon: 12.5 }], pageprops: { wikibase_item: "Q3", "wikibase-shortdesc": "Bakery" }, pageviews: { "2026-12-01": 90000 } } ] } });
 g = await Ideas.forCity(ROMA);
-const gc = calls.find((c) => c.url.host === "en.wikipedia.org").url.searchParams;
+const wk = calls.filter((c) => c.url.host === "en.wikipedia.org").map((c) => c.url.searchParams), gc = wk.find((x) => x.get("generator") === "geosearch"), sch = wk.find((x) => x.get("generator") === "search");
 ok(g.source === "geosearch" && names(g.items).join() === "Pantheon, Rome" && g.items[0].sitelinks === null && g.items[0].type === "churches", "fallback: keeps a described sight, drops streets, stations and shops; sitelinks unknown (null)");
-ok(gc.get("ggscoord") === "41.90|12.50" && gc.get("generator") === "geosearch", "fallback: the centre is rounded to 2 decimals here too");
+ok(gc.get("ggscoord") === "41.90|12.50" && /^nearcoord:\d+km,41\.90,12\.50$/.test(sch.get("gsrsearch")) && sch.get("gsrsort") === "incoming_links_desc", "fallback: the centre is rounded to 2 decimals in both lists (nearest and most linked)");
 ok(Ideas.rank(g.items, { interests: [], stops: [], hidden: [], days: 3 }).length === 1, "fallback: its items rank (views alone)");
 
 // ---- cache size cap ----

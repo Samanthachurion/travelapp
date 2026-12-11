@@ -126,7 +126,9 @@
 .chip {
   display: inline-block; padding: 1px 10px; border-radius: 999px; font-size: .78rem; font-weight: 700; line-height: 1.5;
   background: transparent; color: var(--text); border: 1.5px solid currentColor; white-space: nowrap; flex: none;
+  min-height: 0; /* style.css's trip-page .chip (Ideas filters) is a 44 px button; this one is a label */
 }
+.chip:hover { border-color: currentColor; }
 .chip.opus { color: var(--pill-opus); } .chip.sonnet { color: var(--pill-sonnet); } .chip.haiku { color: var(--pill-haiku); }
 
 /* ----- The sidebar: a warm panel, its own scroll on desktop ----- */
@@ -198,6 +200,18 @@
 }
 .setupCompact strong { display: block; } .setupCompact span { color: var(--muted); font-size: .9rem; }
 .setupCompact button, .setupCompact a { min-height: 44px; }
+
+/* Visitors (not the signed-in owner): one column, plain rows with the whole description, nothing to tap. */
+.console.visitor .consoleBody { display: block; max-width: 760px; }
+.console.visitor .team { position: static; max-height: none; overflow: visible; }
+.console.visitor .agentRow { cursor: default; min-height: 0; }
+.console.visitor .agentRow:hover { background: none; }
+.console.visitor .agentPersona { white-space: normal; overflow: visible; }
+/* agents.html, nobody signed in: the header button reads "Owner sign in". Quiet: a text link, not a pill (still 44 px tall). */
+.page .accountBtn:not(.signedIn) {
+  background: none; border-color: transparent; padding: 8px 6px; font-size: .88rem; color: var(--muted);
+  text-decoration: underline; text-underline-offset: 3px;
+}
 
 /* ----- The main card ----- */
 .chat {

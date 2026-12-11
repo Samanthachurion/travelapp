@@ -4,7 +4,7 @@ A trip planner for anywhere in the world at https://tripsg.netlify.app. You add 
 on a Google map, groups them by city and orders each city's stops so each next stop is the closest
 one left. It also suggests places as you type and imports a pasted Google Maps list.
 
-- Plain HTML, CSS and JavaScript (`index.html`, `style.css`, `config.js`, `i18n.js`, `store.js`,
+- Plain HTML, CSS and JavaScript (`index.html`, `style.css`, `config.js`, `store.js`, `i18n.js`,
   `app.js`). No framework, no build step, no npm packages in the app. `i18n.js` holds the words the
   app shows (`t(key)`), `store.js` everything saved in the browser (`Store`); `index.html` loads them
   in that order as plain `<script>` tags.

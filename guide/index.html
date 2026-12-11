@@ -10,14 +10,15 @@
 <body class="page">
   <header class="top glassBar">
     <a class="home" href="../"><div class="flag" aria-hidden="true">🌍</div><span class="brand">My Trip Itinerary</span></a>
-    <nav class="topNav" aria-label="Pages">
+    <nav class="topNav" aria-label="Pages" data-i18n="pagesNavLabel" data-i18n-attr="aria-label">
       <a href="../" data-i18n="navTrip">Trip</a>
       <a href="../how-it-works.html" data-i18n="navHowItWorks">How it works</a>
       <a href="../resources.html" data-i18n="navResources">Resources</a>
       <a href="../agents.html" data-admin-only hidden data-i18n="navAgents">Agents</a>
     </nav>
+    <div data-lang-switch="head"></div>
   </header>
-  <main class="prose">
+  <main class="prose" data-lang-fixed="en">
     <h1>Setup guide</h1>
     <p class="lead">Step by step: put the app on Netlify, turn on sign-in, and switch on the Agent Console. The trip planner works after step 1; every later step is optional.</p>
 
@@ -78,7 +79,7 @@
 
     <h2 id="step-8">8. Try the Agent Console</h2>
     <ol>
-      <li>Open <a href="../agents.html">Agents</a> while signed in as your super_admin account. You see the team.</li>
+      <li>Open <a href="../agents.html">Agents</a> and sign in with <strong>Owner sign in</strong> at the top, as your super_admin account. The console appears; everyone else sees only the team's names and descriptions.</li>
       <li>Pick an agent, for example Giulia, and ask "What do you do?".</li>
       <li>Ask for a small change, for example "Fix a typo in the README". Read the diff. Click <strong>Approve and commit</strong> only if it's right.</li>
       <li>Open the commit link. Netlify redeploys the site in a minute or two.</li>
@@ -111,8 +112,10 @@
   <footer class="foot">
     <p data-i18n="footerDisclaimer">General information, not legal or travel-booking advice. Always check opening hours and tickets on official sites.</p>
     <p class="footLinks"><a href="../resources.html" data-i18n="navResources">Resources</a> · <a href="../how-it-works.html" data-i18n="navHowItWorks">How it works</a> · <a href="../agents.html" data-i18n="footerAgents">Agent team</a> · <a href="https://github.com/Samanthachurion/travelapp" target="_blank" rel="noopener noreferrer" aria-label="Source code on GitHub (opens in a new tab)" data-i18n="footerSourceLabel" data-i18n-attr="aria-label"><span data-i18n="footerSource">Source code on GitHub</span> ↗</a></p>
+    <div data-lang-switch="foot"></div>
   </footer>
   <script src="../config.js"></script>
+  <script src="../store.js"></script>
   <script src="../i18n.js"></script>
   <script src="../auth.js"></script>
 </body>

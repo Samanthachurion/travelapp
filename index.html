@@ -10,11 +10,12 @@
   <header class="top">
     <div class="flag" aria-hidden="true">🌍</div>
     <div><a class="brand" href="index.html">My Trip Itinerary</a></div>
-    <nav class="topNav" aria-label="Pages">
+    <nav class="topNav" aria-label="Pages" data-i18n="pagesNavLabel" data-i18n-attr="aria-label">
       <a href="how-it-works.html" data-i18n="navHowItWorks">How it works</a>
       <a href="resources.html" data-i18n="navResources">Resources</a>
       <a href="agents.html" data-i18n="navAgents" data-admin-only hidden>Agents</a>
     </nav>
+    <div data-lang-switch="head"></div>
     <button id="accountBtn" class="accountBtn" type="button" aria-haspopup="dialog" hidden>Sign in</button>
   </header>
 
@@ -22,37 +23,38 @@
   <dialog id="authDialog" class="sheet" aria-labelledby="authTitle">
     <div class="sheetHead">
       <h2 id="authTitle">Sign in</h2>
-      <form method="dialog"><button id="authClose" class="link closeBtn" aria-label="Close">Close</button></form>
+      <form method="dialog"><button id="authClose" class="link closeBtn" aria-label="Close" data-i18n="authClose" data-i18n-attr="aria-label"><span data-i18n="authClose">Close</span></button></form>
     </div>
 
-    <div data-view="signIn signUp">
-      <p class="muted" data-i18n="authStaysSaved">Signing in is optional. Your trips stay saved on this device either way.</p>
-      <button type="button" id="googleBtn" class="googleBtn">Continue with Google</button>
-      <p class="or"><span>or use your email</span></p>
+    <div data-view="signIn">
+      <p class="muted" data-i18n="authStaysSaved">Sign-in is only for the owner of this site, to see the same trips on every device. You don't need it: the app works fully without it, and your trips stay saved on this device.</p>
+      <button type="button" id="googleBtn" class="googleBtn" data-i18n="authGoogle">Continue with Google</button>
+      <p class="or"><span data-i18n="authOr">or use your email</span></p>
     </div>
-    <p data-view="forgot" class="muted">Enter the email you signed up with. We'll send you a link to choose a new password.</p>
+    <p data-view="forgot" class="muted" data-i18n="authForgotIntro">Enter your account email. We'll send you a link to choose a new password.</p>
 
     <form id="authForm" novalidate>
-      <label data-view="signIn signUp forgot">Email
+      <label data-view="signIn forgot"><span data-i18n="authEmail">Email</span>
         <input id="authEmail" type="email" autocomplete="email" inputmode="email" autocapitalize="off" spellcheck="false" />
       </label>
-      <label data-view="signIn signUp newPassword">Password
+      <label data-view="signIn newPassword"><span data-i18n="authPassword">Password</span>
         <input id="authPassword" type="password" autocomplete="current-password" minlength="8" />
       </label>
-      <button type="submit" id="authSubmit" class="wide" data-view="signIn signUp forgot newPassword">Sign in</button>
+      <button type="submit" id="authSubmit" class="wide" data-view="signIn forgot newPassword">Sign in</button>
     </form>
     <p id="authMsg" class="msg" role="status" aria-live="polite"></p>
 
     <div class="authLinks">
-      <button type="button" class="link" data-go="forgot" data-view="signIn">Forgot password?</button>
-      <button type="button" class="link" data-go="signUp" data-view="signIn">Create an account</button>
-      <button type="button" class="link" data-go="signIn" data-view="signUp forgot">Back to sign in</button>
+      <button type="button" class="link" data-go="forgot" data-view="signIn" data-i18n="authForgotLink">Forgot password?</button>
+      <button type="button" class="link" data-go="signIn" data-view="forgot" data-i18n="authBackLink">Back to sign in</button>
     </div>
 
     <div data-view="account">
-      <p class="who"><span id="authName"></span> <strong id="authWho"></strong> <span id="authBadge" class="badge" hidden>Admin</span></p>
-      <p class="muted" data-i18n="authSavedHere">Your trips are saved on this device. Signing in doesn't copy them anywhere yet.</p>
-      <button type="button" id="signOutBtn" class="wide secondary">Sign out</button>
+      <p class="who"><span id="authName"></span> <strong id="authWho"></strong> <span id="authBadge" class="badge" hidden data-i18n="authAdmin">Admin</span></p>
+      <p class="muted" data-i18n="authSavedHere">Your trips are saved in your account, so they show up wherever you sign in. Signing out keeps them on this device too.</p>
+      <!-- Trip sync status (sync.js): Trips synced / Syncing… / Offline, will sync later -->
+      <p id="authSync" class="muted" role="status" hidden></p>
+      <button type="button" id="signOutBtn" class="wide secondary" data-i18n="authSignOut">Sign out</button>
     </div>
   </dialog>
 
@@ -69,11 +71,14 @@
     </div>
     <ul id="tripList" class="tripList"></ul>
     <div id="tripSections" class="tripSections" hidden></div>
+    <p id="tripsPhotosNote" class="photosNote" data-i18n="photosFrom" hidden>Photos from Wikimedia Commons</p>
     <section id="tripsEmpty" class="tripState" hidden>
       <h2 data-i18n="tripsEmptyTitle">No trips yet</h2>
       <p data-i18n="tripsEmpty">Make a trip for each plan: your own getaway, a client visit, a team retreat.</p>
       <button type="button" id="createFirstBtn" class="btnPrimary" data-i18n="tripsCreateFirst">Create your first trip</button>
     </section>
+    <!-- First-use tip (app.js "Tips"): only while there are no trips, until "Got it" -->
+    <aside id="tipTrips" class="tip" hidden></aside>
   </main>
 
   <main id="tripNotFound" class="tripState" hidden>
@@ -102,6 +107,7 @@
             <label class="seg"><input type="radio" name="planView" value="city" checked><span data-i18n="viewByCity">By city</span></label>
             <label class="seg"><input type="radio" name="planView" value="day"><span data-i18n="viewByDay">By day</span></label>
             <label class="seg"><input type="radio" name="planView" value="budget"><span data-i18n="viewBudget">Budget</span></label>
+            <label class="seg"><input type="radio" name="planView" value="todo"><span data-i18n="viewTodo">To do</span></label>
           </div>
         </fieldset>
         <div id="viewSwitchNote" class="viewSwitchNote" hidden>
@@ -111,9 +117,13 @@
       </div>
     </div>
 
+    <button type="button" id="mapShow" class="mapShow" aria-controls="mapWrap" aria-expanded="false"><span class="ico ico-pin" aria-hidden="true"></span><span data-i18n="mapShow">Show map</span></button>
     <section id="mapWrap" class="mapWrap" aria-label="Trip map" data-i18n="mapLabel" data-i18n-attr="aria-label">
       <div id="map"></div>
       <div id="mapNote" class="mapNote">Add a Google Maps key (below the list) to see your stops on the map.</div>
+      <p id="mapCity" class="mapCity" hidden></p>
+      <button type="button" id="mapHide" class="mapBtn mapHide" aria-controls="mapWrap" aria-expanded="true"><span class="ico ico-up" aria-hidden="true"></span><span data-i18n="mapHide">Hide map</span></button>
+      <button type="button" id="mapWhole" class="mapBtn mapWhole"><span class="ico ico-expand" aria-hidden="true"></span><span data-i18n="mapWhole">Whole trip</span></button>
       <button type="button" id="mapExpand" class="mapBtn mapExpand" hidden><span class="ico ico-expand" aria-hidden="true"></span><span data-i18n="mapExpand">Expand map</span></button>
       <button type="button" id="mapClose" class="mapBtn mapClose" hidden><span class="ico ico-prev" aria-hidden="true"></span><span data-i18n="mapClose">Close map</span></button>
     </section>
@@ -121,13 +131,20 @@
     <section class="panel">
       <div class="planArea">
         <div class="row">
-          <h2 id="yourTripTitle" data-i18n="yourTripTitle">Your trip</h2>
-          <button id="clear" class="link" type="button">Clear all</button>
+          <h2 id="yourTripTitle" tabindex="-1" data-i18n="yourTripTitle">Your trip</h2>
+          <button id="clear" class="link" type="button" data-i18n="clearAll">Clear all</button>
         </div>
+        <!-- First-use tip for the view on screen (app.js "Tips"), until "Got it" -->
+        <aside id="tipTrip" class="tip" hidden></aside>
         <div id="groups"></div>
         <section id="budgetArea" class="budgetArea" aria-labelledby="budTitleH" hidden>
           <p id="budStatus" class="sr" role="status"></p>
           <div id="budgetBody"></div>
+        </section>
+        <!-- To do (todo.js): progress, starter list, the items by when, and the add field -->
+        <section id="todoArea" class="todoArea" aria-labelledby="todoTitleH" hidden>
+          <h2 id="todoTitleH" class="sr" data-i18n="todoTitle">To do</h2>
+          <div id="todoBody"></div>
         </section>
         <div id="dayArea" hidden>
           <div id="dayStaleNote" class="notice" role="status" hidden>
@@ -178,42 +195,42 @@
 
       <form id="add" class="card">
         <h2 data-i18n="addStopTitle">Add a stop</h2>
-        <label>Place name
+        <label><span data-i18n="addNameLabel">Place name</span>
           <div class="field">
-            <input id="name" type="text" placeholder="Start typing, e.g. Eiffel Tower" autocomplete="off" required
+            <input id="name" type="text" placeholder="Start typing, e.g. Eiffel Tower" data-i18n="addNamePlaceholder" data-i18n-attr="placeholder" autocomplete="off" required
                    role="combobox" aria-autocomplete="list" aria-controls="suggest" aria-expanded="false" />
             <ul id="suggest" class="suggest" role="listbox" hidden></ul>
           </div>
         </label>
-        <p class="hint">Pick a suggestion and the address fills in for you.</p>
-        <label>Address
-          <input id="address" type="text" placeholder="e.g. Champ de Mars, 5 Av. Anatole France, Paris" required />
+        <p class="hint" data-i18n="addHint">Pick a suggestion and the address fills in for you.</p>
+        <label><span data-i18n="addAddressLabel">Address</span>
+          <input id="address" type="text" placeholder="e.g. Champ de Mars, 5 Av. Anatole France, Paris" data-i18n="addAddressPlaceholder" data-i18n-attr="placeholder" required />
         </label>
-        <label>Note (optional)
-          <input id="note" type="text" placeholder="e.g. Tickets at 10:00" />
+        <label><span data-i18n="addNoteLabel">Note (optional)</span>
+          <input id="note" type="text" placeholder="e.g. Tickets at 10:00" data-i18n="addNotePlaceholder" data-i18n-attr="placeholder" />
         </label>
-        <button type="submit" id="addBtn">Add to itinerary</button>
+        <button type="submit" id="addBtn" data-i18n="addSubmit">Add to itinerary</button>
         <p id="msg" class="msg" role="status"></p>
       </form>
 
       <details id="importBox" class="card">
-        <summary>Import a Google Maps list</summary>
+        <summary data-i18n="importTitle">Import a Google Maps list</summary>
         <ol class="steps">
-          <li>Open your list in Google Maps and scroll to the bottom so every place loads.</li>
-          <li>Select the whole list, copy it, and paste it below.</li>
+          <li data-i18n="importStep1">Open your list in Google Maps and scroll to the bottom so every place loads.</li>
+          <li data-i18n="importStep2">Select the whole list, copy it, and paste it below.</li>
         </ol>
-        <textarea id="importText" rows="6" placeholder="Paste your Google Maps list here"></textarea>
-        <button type="button" id="importBtn">Import places</button>
+        <textarea id="importText" rows="6" placeholder="Paste your Google Maps list here" data-i18n="importPlaceholder" data-i18n-attr="placeholder"></textarea>
+        <button type="button" id="importBtn" data-i18n="importButton">Import places</button>
         <p id="importMsg" class="msg" role="status"></p>
         <ul id="importMissing" class="missing" hidden></ul>
       </details>
 
       <details id="keyBox" class="card">
-        <summary>Google Maps key</summary>
-        <p class="muted">The map needs a Google Maps API key (Maps JavaScript API, Geocoding API and Places API (New)). It is saved only in this browser.</p>
+        <summary data-i18n="keyTitle">Google Maps key</summary>
+        <p class="muted" data-i18n="keyIntro">The map needs a Google Maps API key (Maps JavaScript API, Geocoding API and Places API (New)). It is saved only in this browser.</p>
         <form id="keyForm" class="row">
-          <input id="keyInput" type="text" placeholder="Paste API key" autocomplete="off" spellcheck="false" />
-          <button type="submit">Save</button>
+          <input id="keyInput" type="text" placeholder="Paste API key" data-i18n="keyPlaceholder" data-i18n-attr="placeholder" autocomplete="off" spellcheck="false" />
+          <button type="submit" data-i18n="tripSave">Save</button>
         </form>
       </details>
       <p id="photosNote" class="photosNote" data-i18n="photosFrom" hidden>Photos from Wikimedia Commons</p>
@@ -339,7 +356,11 @@
 
   <!-- Budget: set your own price for one line, or add a cost -->
   <dialog id="budEditDialog" class="sheet budSheet" aria-labelledby="budEditTitle">
-    <div class="sheetHead"><h2 id="budEditTitle"></h2></div>
+    <span class="budGrab" aria-hidden="true"></span>
+    <div class="sheetHead budEditHead">
+      <div class="budEditHeadText"><h2 id="budEditTitle"></h2><p id="budEditSub" class="muted"></p></div>
+      <button type="button" id="budEditCancel" class="budClose" aria-label="Close" data-i18n="budClose" data-i18n-attr="aria-label"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    </div>
     <form id="budEditForm" class="tripForm" novalidate>
       <div id="budEditInfo" class="budInfo"></div>
       <div id="budEditLabelRow" hidden>
@@ -347,6 +368,10 @@
         <input id="budEditLabel" type="text" maxlength="40" autocomplete="off" enterkeyhint="next" aria-describedby="budEditLabelErr"
                placeholder="e.g. Flights" data-i18n="budOtherPlaceholder" data-i18n-attr="placeholder" />
         <p id="budEditLabelErr" class="fieldErr" role="alert" hidden></p>
+      </div>
+      <div id="budEditModeRow" class="budMode" role="group" aria-label="Price is" data-i18n="budModeGroup" data-i18n-attr="aria-label" hidden>
+        <button type="button" id="budModeUnit" aria-pressed="true"></button>
+        <button type="button" id="budModeTotal" aria-pressed="false"></button>
       </div>
       <div class="budPair">
         <div class="budPairCell">
@@ -369,12 +394,11 @@
       <p class="budPreview"><output id="budEditOut" for="budEditPrice budEditCur budEditQty"></output></p>
       <p id="budEditNoRate" class="muted" hidden></p>
       <p id="budEditLinks" class="budLinks"></p>
-      <div class="sheetActions">
-        <button type="button" id="budEditCancel" class="secondary" data-i18n="tripCancel">Cancel</button>
+      <div class="sheetActions budActions">
+        <button type="button" id="budEditUseEstimate" class="secondary" data-i18n="budUseEstimate" hidden>Use estimate</button>
         <button type="submit" data-i18n="tripSave">Save</button>
       </div>
       <div id="budEditUndoRow" class="sheetDanger" hidden>
-        <button type="button" id="budEditUseEstimate" class="link" data-i18n="budUseEstimate">Use the estimate</button>
         <button type="button" id="budEditRemove" class="danger" data-i18n="budRemoveCost" hidden>Remove this cost</button>
       </div>
     </form>
@@ -403,6 +427,25 @@
     </form>
   </dialog>
 
+  <!-- To do: edit or delete one item -->
+  <dialog id="todoDialog" class="sheet" aria-labelledby="todoEditTitle">
+    <div class="sheetHead"><h2 id="todoEditTitle" data-i18n="todoEditTitle">Edit item</h2></div>
+    <form id="todoEditForm" class="tripForm" novalidate>
+      <label for="todoEditText" data-i18n="todoEditText">What to do</label>
+      <input id="todoEditText" type="text" maxlength="200" autocomplete="off" enterkeyhint="done" aria-describedby="todoEditErr" />
+      <p id="todoEditErr" class="fieldErr" role="alert" hidden></p>
+      <label for="todoEditGroup" data-i18n="todoEditGroup">When</label>
+      <select id="todoEditGroup"></select>
+      <div class="sheetActions">
+        <button type="button" id="todoEditCancel" class="secondary" data-i18n="tripCancel">Cancel</button>
+        <button type="submit" data-i18n="tripSave">Save</button>
+      </div>
+      <div class="sheetDanger">
+        <button type="button" id="todoDelete" class="danger" data-i18n="todoDelete">Delete item</button>
+      </div>
+    </form>
+  </dialog>
+
   <!-- Undo after deleting an empty trip -->
   <div id="tripToast" class="toast" hidden>
     <p id="tripToastText"></p>
@@ -411,18 +454,23 @@
 
   <footer class="foot">
     <p data-i18n="footerDisclaimer">General information, not legal or travel-booking advice. Always check opening hours and tickets on official sites.</p>
-    <p class="footLinks"><a href="resources.html" data-i18n="navResources">Resources</a> · <a href="how-it-works.html" data-i18n="navHowItWorks">How it works</a> · <a href="agents.html" data-i18n="footerAgents">Agent team</a> · <a href="https://github.com/Samanthachurion/travelapp" target="_blank" rel="noopener noreferrer" aria-label="Source code on GitHub (opens in a new tab)" data-i18n="footerSourceLabel" data-i18n-attr="aria-label"><span data-i18n="footerSource">Source code on GitHub</span> ↗</a></p>
+    <p class="footLinks"><a href="resources.html" data-i18n="navResources">Resources</a> · <a href="how-it-works.html" data-i18n="navHowItWorks">How it works</a> · <button type="button" id="showTipsBtn" class="tipsAgain" data-i18n="tipsShowAgain">Show tips again</button> · <a href="agents.html" data-i18n="footerAgents">Agent team</a> · <a href="https://github.com/Samanthachurion/travelapp" target="_blank" rel="noopener noreferrer" aria-label="Source code on GitHub (opens in a new tab)" data-i18n="footerSourceLabel" data-i18n-attr="aria-label"><span data-i18n="footerSource">Source code on GitHub</span> ↗</a></p>
+    <p id="tipsMsg" class="tipsMsg" role="status"></p>
+    <div data-lang-switch="foot"></div>
   </footer>
 
   <script src="config.js"></script>
-  <script src="i18n.js"></script>
   <script src="store.js"></script>
+  <script src="i18n.js"></script>
   <script src="planner.js"></script>
   <script src="budget.js"></script>
   <script src="photos.js"></script>
   <script src="ideas.js"></script>
   <script src="hours.js"></script>
-  <script src="app.js"></script>
+  <script src="todo.js"></script>
+  <!-- auth.js and sync.js before app.js: sync uses Store and the sign-in client, and app.js redraws when sync changes trips -->
   <script src="auth.js"></script>
+  <script src="sync.js"></script>
+  <script src="app.js"></script>
 </body>
 </html>

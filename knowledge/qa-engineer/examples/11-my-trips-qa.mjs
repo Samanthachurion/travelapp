@@ -239,9 +239,9 @@ ok(owner.length === 60, "A0 test data: 60 places parsed from the owner's list ("
   await page.reload();
   ok((await page.locator(".tripCard").count()) === 0, "C16 deleting the migrated trip does not bring it back on reload (layout marker)");
   await ctx.close(); }
-// Spanish: the app has no language switch yet (LANG stays "en"), so the browser language must not change the UI
+// Spanish: the app starts in the phone's language (language switch, docs/decisions.md 2026-12-11; 23-language-switch.mjs tests the switch itself)
 { const { ctx, page } = await open({ lang: "es-ES", seed: { [OLD]: owner.slice(0, 3) } });
-  ok((await page.textContent("h1:visible")).trim() === "My trips", "C17 es-ES browser still gets English until the switch ships (documented): " + (await page.textContent("h1:visible")).trim());
+  ok((await page.textContent("h1:visible")).trim() === "Mis viajes", "C17 es-ES browser starts in Spanish: " + (await page.textContent("h1:visible")).trim());
   const es = await page.evaluate(() => { const keys = Object.keys(STRINGS.en).filter((k) => /^trip/.test(k)); return keys.filter((k) => !(k in STRINGS.es)); });
   ok(es.length === 0, "C18 every trip* string has a Spanish twin: " + es.join());
   await page.evaluate(() => { LANG = "es"; });

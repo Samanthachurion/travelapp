@@ -65,7 +65,7 @@ async function addStop(page, name, address) {
   await page.fill("#name", name); await page.press("#name", "Escape"); await page.fill("#address", address); await page.click("#addBtn");
   await page.waitForFunction((n) => document.querySelector("#msg").textContent.includes(`Added "${n}"`), name);
 }
-const cards = (page) => page.$$eval("#tripList .tripCard", (l) => l.map((c) => ({ name: c.querySelector(".tripLink").textContent, counts: c.querySelector(".tripCounts").textContent, cities: c.querySelector(".tripCities")?.textContent ?? null, cover: c.querySelectorAll(".tripCover > span").length })));
+const cards = (page) => page.$$eval("#tripList .tripCard", (l) => l.map((c) => ({ name: c.querySelector(".tripLink").textContent, counts: c.querySelector(".tripCounts").textContent, cities: c.querySelector(".tripCities")?.textContent ?? null, cover: c.querySelectorAll(".tripMedia .tripPhoto").length, panel: c.querySelector(".tripNoPhoto")?.textContent ?? "" })));
 
 // ---------- 1. First visit: no trips ----------
 { const { ctx, page, googleHits } = await open();
@@ -99,7 +99,7 @@ const cards = (page) => page.$$eval("#tripList .tripCard", (l) => l.map((c) => (
   ok((await page.textContent("#summary")) === "1 stop in 1 city", "stop added to this trip");
   await page.click(".tripBack");
   ok((await view(page)) === "tripsView" && (await search(page)) === "", "My trips link goes to the list without a reload of the query");
-  ok((await cards(page))[0].counts === "1 stop · 1 city" && (await cards(page))[0].cities === "Roma" && (await cards(page))[0].cover === 1, "card shows counts, cities and one cover block");
+  ok((await cards(page))[0].counts === "1 stop · 1 city" && (await cards(page))[0].cities === "Roma" && (await cards(page))[0].cover === 1, "card shows counts, cities and one cover photo or panel");
   ok((await focusId(page)) === "tripLink", "back on the list: focus is on the card just left");
   await page.goBack();
   ok((await view(page)) === "plannerView" && (await page.textContent("#summary")) === "1 stop in 1 city", "browser Back returns to the planner with its stops");
@@ -128,7 +128,7 @@ const cards = (page) => page.$$eval("#tripList .tripCard", (l) => l.map((c) => (
 // ---------- 4. Migration of an old saved list ----------
 { const { ctx, page } = await open({ seed: { "italy-itinerary-stops": OLD_LIST } });
   const c = await cards(page);
-  ok(c.length === 1 && c[0].name === "Trip to Roma and 1 more" && c[0].counts === "3 stops · 2 cities" && c[0].cities === "Roma, Firenze" && c[0].cover === 2, "migration: one trip named from the cities: " + JSON.stringify(c));
+  ok(c.length === 1 && c[0].name === "Trip to Roma and 1 more" && c[0].counts === "3 stops · 2 cities" && c[0].cities === "Roma, Firenze" && c[0].cover === 1, "migration: one trip named from the cities: " + JSON.stringify(c));
   ok((await page.textContent("#pageNotice")).includes('We saved your 3 stops as "Trip to Roma and 1 more". Rename it any time.'), "migration notice is shown");
   ok((await page.getAttribute("#pageNotice .notice", "role")) === "status", "notice is role=status");
   await page.click("#noticeDismiss");
@@ -147,7 +147,7 @@ const cards = (page) => page.$$eval("#tripList .tripCard", (l) => l.map((c) => (
     [T("c")]: rec("c", "Middle trip", OLD_LIST, { updated: 200 }) } });
   const c = await cards(page);
   ok(c.map((x) => x.name).join() === "Newest trip,Middle trip,Older trip", "list: most recently changed first");
-  ok(c[0].counts === "No stops yet" && c[0].cities === null && c[0].cover === 0, "empty trip card: No stops yet, no cities row, neutral cover");
+  ok(c[0].counts === "No stops yet" && c[0].cities === null && c[0].cover === 1 && c[0].panel.length === 1, "empty trip card: No stops yet, no cities row, a panel with the name's first letter");
   await page.click("text=Middle trip");
   ok((await search(page)) === "?foo=1&trip=c", "other query parameters are kept: " + (await search(page)));
   await page.click(".tripBack");

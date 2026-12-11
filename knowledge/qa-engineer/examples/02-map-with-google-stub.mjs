@@ -33,7 +33,7 @@ for (const [n, a] of [["Colosseum", "colosseo"], ["Duomo", "duomo"], ["Trevi", "
   await page.waitForFunction((x) => document.querySelector("#msg").textContent.includes(`Added "${x}"`), n);
 }
 const drawn = await page.evaluate(() => ({ m: __drawn.markers.filter((x) => x.on).map((x) => x.o.label.text + ":" + x.o.title), l: __drawn.lines.filter((x) => x.on).length }));
-ok(drawn.m.join() === "1:Colosseum,2:Trevi,3:Duomo", "numbered markers in trip order: " + drawn.m.join());
+ok(drawn.m.join() === "1:Colosseum,2:Trevi,1:Duomo", "numbered markers in trip order, from 1 in each city (Roma, then Milano): " + drawn.m.join());
 ok(drawn.l === 1, "one route line (Roma has 2 stops, Firenze 1)");
 await page.click(".del[data-del]");
 ok((await page.evaluate(() => __drawn.markers.filter((x) => x.on).length)) === 2, "removing a stop removes its marker");

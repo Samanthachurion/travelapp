@@ -1,6 +1,9 @@
-// Optional sign-in with Supabase Auth: email and password (sign up, sign in, forgot password)
-// and Continue with Google. The trip still works signed out and stays saved on this device.
+// Optional sign-in with Supabase Auth, for the site owner only: email and password (sign in, forgot password), and
+// Continue with Google only when config.js sets window.SUPABASE_GOOGLE_SIGN_IN = true (the provider must be on in
+// Supabase first). The app works signed out; trips stay saved on this device, and sync.js copies them to the account.
 // Nothing here runs unless SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY are set in config.js.
+// There is no sign-up here on purpose (docs/decisions.md 2026-12-11): sign-ups are off in Supabase too, and the owner's
+// account was made by hand. Hiding sign-up is not the lock; the Supabase setting is.
 // All text shown to people is in i18n.js (keys starting with "auth").
 // Security: never put text into the page with innerHTML here; use textContent.
 // The "Admin" label is only a display hint. Real access rules live in the database
@@ -11,6 +14,7 @@
 (() => {
   // Resolved next to auth.js itself, so pages in subfolders (guide/) load the same file.
   const SUPABASE_JS = new URL("vendor/supabase-js/supabase-2.119.2.js", document.currentScript?.src || location.href).href;
+  const VIEWS = ["signIn", "forgot", "newPassword", "account"];
   let sb = null, view = "signIn", user = null, profile = null, busy = false;
 
   // All text comes from i18n.js (keys starting with "auth"), ready for the Spanish/English switch.
@@ -28,6 +32,10 @@
     get role() { return state.role; },
     onChange(fn) { listeners.add(fn); return () => listeners.delete(fn); },
     get failed() { return !!state.failed; },
+    // The one Supabase client (and session) of this page, for sync.js. Read-only. It holds no more power than any
+    // script on the page already has (the session sits in localStorage); what it may read and write is decided by
+    // Row Level Security in the database.
+    get client() { return state.configured ? sb : null; },
     async accessToken() {
       if (!state.configured || !sb) return null;
       try { const { data } = await sb.auth.getSession(); return data?.session?.access_token || null; } catch { return null; }
@@ -68,6 +76,8 @@
   // The trip page and agents.html have the sign-in sheet; other pages only show the Agents link.
   const sheet = !!(btn && dialog && form && email && password && msg);
   const here = () => location.origin + location.pathname;
+  // Email and password only until Google is set up in Supabase (docs/setup-supabase-auth.md, steps 5 and 6).
+  const googleOn = window.SUPABASE_GOOGLE_SIGN_IN === true;
 
   function say(text, kind = "") { msg.textContent = text; msg.className = "msg " + kind; }
 
@@ -78,7 +88,7 @@
     return tr(error.status === 429 ? "Error_over_request_rate_limit" : "Error_other");
   }
 
-  // Show one view of the sheet: signIn, signUp, forgot, newPassword or account.
+  // Show one view of the sheet: signIn, forgot, newPassword or account.
   function show(next, { keepMessage = false } = {}) {
     view = next;
     $("authTitle").textContent = tr("Title_" + view);
@@ -142,12 +152,6 @@
         password.value = "";
         setUser(data.user);
         show("account"); say(tr("SignedIn"), "ok");
-      } else if (view === "signUp") {
-        const { data, error } = await sb.auth.signUp({ email: mail, password: pass, options: { emailRedirectTo: here() } });
-        if (error) return say(errorText(error), "err");
-        password.value = "";
-        if (data.session) { setUser(data.user); show("account"); say(tr("SignedIn"), "ok"); }
-        else { show("signIn", { keepMessage: true }); say(tr("CheckEmail", { email: mail }), "ok"); }
       } else if (view === "forgot") {
         const { error } = await sb.auth.resetPasswordForEmail(mail, { redirectTo: here() });
         // Same answer whether or not the account exists, so nobody can test which emails have accounts.
@@ -189,11 +193,23 @@
     ["error", "error_code", "error_description", "code", "state"].forEach((p) => clean.searchParams.delete(p));
     clean.hash = "";
     history.replaceState(history.state, "", clean.toString());
+    // Google with an address that has no account: sign-ups are off, so say who sign-in is for.
+    if (/signup_disabled/i.test(code + (q.get("error_code") || h.get("error_code") || ""))) return tr("Error_signup_disabled");
     return /otp|expired|flow_state|code/i.test(code + (q.get("error_description") || "")) ? tr("LinkFailed") : tr("GoogleFailed");
+  }
+
+  // An email link (reset password) or Google sends the browser back with ?code=. With PKCE only the
+  // browser that asked can use it, so a link opened elsewhere signs nobody in: say what happened and tidy the address bar.
+  function codeUnused() {
+    const clean = new URL(location.href);
+    clean.searchParams.delete("code");
+    history.replaceState(history.state, "", clean.toString());
+    open("signIn"); say(tr("LinkOtherBrowser"), "err");
   }
 
   function start() {
     const failed = sheet ? urlError() : null;
+    const hadCode = sheet && !failed && new URLSearchParams(location.search).has("code");
     // Only pages with the sheet take a code from the address bar (sign-in and reset links come back there).
     sb = window.supabase.createClient(url, key, {
       auth: { flowType: "pkce", detectSessionInUrl: sheet, persistSession: true, autoRefreshToken: true },
@@ -207,6 +223,7 @@
         if (u?.id !== user?.id || event === "USER_UPDATED") setUser(u);
         if (!u && event === "INITIAL_SESSION") setUser(null);
       }
+      if (event === "INITIAL_SESSION" && hadCode && !session) codeUnused();
       if (event === "INITIAL_SESSION" && !state.ready) { state.ready = true; changed(); }
     }, 0));
     if (sheet) btn.hidden = false;
@@ -215,13 +232,14 @@
   }
 
   if (sheet) {
+    if (!googleOn) [$("googleBtn"), dialog.querySelector(".or")].forEach((el) => { if (el) el.hidden = true; });
     btn.addEventListener("click", () => open(user ? "account" : "signIn"));
     form.addEventListener("submit", submit);
     $("googleBtn")?.addEventListener("click", google);
     $("signOutBtn")?.addEventListener("click", signOut);
     dialog.addEventListener("click", (e) => {
       const go = e.target.closest("[data-go]");
-      if (go) open(go.dataset.go);
+      if (go) { if (VIEWS.includes(go.dataset.go)) open(go.dataset.go); } // only known views (no sign-up view exists)
       else if (e.target === dialog) { // the backdrop counts as the dialog too; close only for taps outside the sheet
         const r = dialog.getBoundingClientRect();
         if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) dialog.close();

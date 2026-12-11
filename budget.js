@@ -18,6 +18,8 @@
 //   Budget.ratesFromFrankfurter(json)     -> { rates: { CODE: unitsPerUSD }, date } | null
 //   Budget.ticketFromTypes(types), Budget.ticketFromOsm(key, value) -> "museum" | "church" | "monument" | "park" | null
 //                                         (for stop.ticket when a place is picked; no extra call)
+//   Budget.ticketFromDesc(desc)           -> the same four types from an English Wikipedia short description, or null (not saved on
+//                                         the stop; app.js passes it to compute for a stop that has no stop.ticket)
 //   Budget.mergeRates(budget, fetched)    -> a new budget with the rates and date; codes in rateManual are kept
 //   Budget.pairRate(budget, from, to)     -> units of `to` for 1 `from` ("1 EUR = 1.08 USD"), or null
 //   Budget.setPairRate(budget, from, to, value) -> { ok, budget } | { ok: false, reason: "bad" | "needUsdRate" }
@@ -96,6 +98,21 @@ const Budget = (() => {
         ["leisure:park", "leisure:garden", "leisure:nature_reserve", "place:square", "highway:pedestrian", "tourism:viewpoint",
           "tourism:artwork", "amenity:fountain"]],
     ],
+    // The same four types from an English Wikipedia short description (Photos.cachedInfo(stop).desc), for a stop that was not
+    // picked from the search (a pasted list, a typed address). Whole words, plural allowed. Per phrase (cut at a comma, "and",
+    // "or" or a preposition such as "in" or "of") the LAST matching word is the head noun ("Cathedral square" is a square, "Museum
+    // in a former church" a museum); phrases that start with a place word ("in front of the basilica") are skipped. When the
+    // phrases name different types the answer is none: a wrong paid type is worse than no price. Bare "temple" is not listed
+    // (a Roman temple is not a place of worship now); a word in noWordBefore does not count after those words ("car park").
+    ticketWords: {
+      museum: ["museum", "gallery", "galleries"],
+      church: ["church", "basilica", "cathedral", "chapel", "abbey", "monastery", "mosque", "synagogue", "hindu temple",
+        "buddhist temple", "shinto temple", "taoist temple", "sikh temple", "jain temple"],
+      monument: ["amphitheatre", "amphitheater", "arena", "castle", "fortress", "palace", "tower", "ruins", "ruin",
+        "archaeological site", "archeological site", "mausoleum", "catacomb"],
+      park: ["gate", "square", "piazza", "fountain", "bridge", "park", "garden", "street", "statue"],
+    },
+    noWordBefore: { park: ["car", "theme", "amusement", "water", "safari", "zoological", "botanical", "beer", "wildlife", "archaeological", "archeological"] },
     // Well-known paid sights with a source (defaults.md section 5). A stop matches by name (whole words, no accents or
     // case) AND within km of the sight. bundle: one ticket for all matching stops (Colosseum, Forum and Palatine).
     sights: [
@@ -342,7 +359,7 @@ const Budget = (() => {
       const est = d > L.maxKm ? { none: true, reason: "flight" }
         : { amount: Math.max(L.minUSD, d * L.railFactor * lv.prices.railKm * L.style[style]), currency: "USD" };
       between.keys.push(line({ key: k || key.leg(a.city, b.city), kind: "leg", cat: "transport", city: null, from: a.city, to: b.city,
-        km: Math.round(d) }, est, travelers, 1).key);
+        ...(a.country ? { fromCc: a.country } : {}), ...(b.country ? { toCc: b.country } : {}), km: Math.round(d) }, est, travelers, 1).key);
     }
 
     // Other costs: whole group, always hers, in number order; at most 30 (store.js).
@@ -395,6 +412,39 @@ const Budget = (() => {
   };
   const ticketFromOsm = (k, v, table = TABLE) =>
     (typeof k === "string" && typeof v === "string" ? table.ticketTypes.find(([, , o]) => o.includes(`${k}:${v}`))?.[0] ?? null : null);
+
+  // ---- a stop's ticket type, from its Wikipedia short description (English; anything unclear is null) ----
+  const SPLIT = /[,;:()\u2013\u2014\u2015]|\s-\s|&|\/|\b(?:and|or|then|later|now)\b/;
+  // Words that end the head phrase, and words that start a phrase about somewhere else.
+  const PREP = new Set(("in at near on by of next opposite beside behind from within inside across along overlooking above around " +
+    "for with built located founded dedicated housing containing named between under over towards toward outside").split(" "));
+  const wordsOf = (x) => x.replace(/[^a-z]+/g, " ").trim().split(" ").filter(Boolean);
+  function ticketFromDesc(desc, table = TABLE) {
+    if (typeof desc !== "string" || !desc.trim()) return null;
+    const text = desc.slice(0, 300).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+    const found = new Set();
+    for (const seg of text.split(SPLIT)) {
+      let w = wordsOf(seg);
+      if (!w.length || PREP.has(w[0])) continue;
+      const cut = w.findIndex((x, i) => i > 0 && PREP.has(x));
+      if (cut > 0) w = w.slice(0, cut);
+      const phrase = ` ${w.join(" ")} `;
+      let best = null;
+      for (const type of TICKETS) {
+        for (const term of table.ticketWords[type] || []) {
+          const re = new RegExp(` ${term}(?:s|es)? `, "g");
+          for (let m; (m = re.exec(phrase));) {
+            re.lastIndex = m.index + 1;              // overlapping, so "park park" cannot hide a second hit
+            const before = phrase.slice(0, m.index).trim().split(" ").pop();
+            if ((table.noWordBefore[type] || []).includes(before)) continue;
+            if (!best || m.index > best.at) best = { at: m.index, type };
+          }
+        }
+      }
+      if (best) found.add(best.type);
+    }
+    return found.size === 1 ? [...found][0] : null;
+  }
 
   // ---- changing items (the view saves the result with Store.updateTrip(trip, { budget })) ----
   function cleanItem(k, it) {
@@ -483,7 +533,7 @@ const Budget = (() => {
   }
 
   return Object.freeze({ TABLE, LIMITS, STYLES, key, parseKey, validKey, compute, defaults, roomsFor, mainCountry, localCurrencyFor,
-    setItem, removeItem, nextOtherKey, neededCodes, frankfurterUrl, ratesFromFrankfurter, ticketFromTypes, ticketFromOsm, TICKETS, mergeRates, pairRate, setPairRate, useEcbRate, roundAbout });
+    setItem, removeItem, nextOtherKey, neededCodes, frankfurterUrl, ratesFromFrankfurter, ticketFromTypes, ticketFromOsm, ticketFromDesc, TICKETS, mergeRates, pairRate, setPairRate, useEcbRate, roundAbout });
 })();
 
 if (typeof module !== "undefined") module.exports = Budget;

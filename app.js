@@ -161,23 +161,30 @@ function summaryText(groups) {
   return parts.join(" · ");
 }
 
-function render() { renderView(); syncIdeasNote(); }
+function render() { renderView(); syncIdeasNote(); queueTop(); }
 function renderView() {
   if (!trip) return;
   const groups = organize();
   $("summary").textContent = summaryText(groups);
   renderSwitch();
-  const byDay = view === "day", byBudget = view === "budget";
-  $("groups").hidden = byDay || byBudget;
+  renderTips();
+  const byDay = view === "day", byBudget = view === "budget", byTodo = view === "todo", noMap = byBudget || byTodo;
+  $("groups").hidden = byDay || noMap;
   $("dayArea").hidden = !byDay;
   $("budgetArea").hidden = !byBudget;
+  $("todoArea").hidden = !byTodo;
+  if (!byTodo) $("todoBody").innerHTML = "";
+  $("mapWrap").hidden = noMap;                                      // no map in Budget (owner, 2026-12-09) or To do
+  $("add").hidden = noMap; $("importBox").hidden = noMap;           // nor Add a stop / Import a list (owner, 2026-12-11)
+  document.querySelector(".layout")?.classList.toggle("noMap", noMap);
   if (byDay) { $("groups").innerHTML = ""; $("budgetBody").innerHTML = ""; return renderDays(groups); }     // the other views are emptied so ids stay unique
   $("hotelHolder").append($("hotelBox"));
   $("dayBody").innerHTML = "";
-  if (byBudget) { $("groups").innerHTML = ""; renderBudget(); drawMap(groups); return; }    // the map stays as it is
+  if (byTodo) { $("groups").innerHTML = ""; $("budgetBody").innerHTML = ""; return Todo.render(trip); }   // todo.js
+  if (byBudget) { $("groups").innerHTML = ""; renderBudget(); return; }    // the map is hidden here; it is drawn again on leaving Budget
   $("budgetBody").innerHTML = "";
   renderCity(groups);
-  drawMap(groups);
+  drawMap(groups, { restart: true });       // pins numbered from 1 in each city, as in the list
 }
 
 // By city: today's list. With two or more rows she can move, each row's first city header has up and down arrows (ux.md E3).
@@ -201,7 +208,7 @@ function renderCity(groups) {
       const tag = o.on && row && (row.start || row.end) && first
         ? `<span class="cityTag">${esc(t(row.start && row.end ? "cityTagBoth" : row.start ? "cityTagStart" : "cityTagEnd"))}</span>` : "";
       return `
-      <div class="group">
+      <div class="group" data-follow="${esc(g.city)}" data-ids="${esc(g.stops.map((x) => x.id).join(" "))}">
         <div class="groupHead${o.on ? " ordered" : ""}">
           <div class="cityHead"><div class="cityName" data-city="${esc(g.city)}" tabindex="-1"><span class="dot" style="background:${g.color}"></span>${esc(g.city)}</div>${tag}</div>
           ${o.on && first && !row.start && !row.end ? orderBtnsHtml(o, row) : ""}
@@ -211,7 +218,7 @@ function renderCity(groups) {
         <div class="stopsCard">
           <ol class="stops">
             ${g.stops.map((s, i) => {
-              n++;
+              n = i + 1;                          // each city starts at 1, like its map pins
               const hop = i > 0 ? `<li class="hop">↓ ${fmtKm(km(g.stops[i - 1], s))}</li>` : "";
               return hop + rowHtml(s, { num: n, showTime: timed, alerts: alertsHtml(dupCardHtml(s)) });
             }).join("")}
@@ -223,6 +230,7 @@ function renderCity(groups) {
     }).join("");
     watchPhotos();
     watchIdeas();
+    watchMapFollow();
   }
 }
 
@@ -243,6 +251,48 @@ function say(text) {
   const el = $("pageStatus");
   el.textContent = el.textContent === text ? text + "\u00a0" : text;
 }
+
+// ---------- Tips: one small card per place, until "Got it" (decisions.md 2026-12-11 "First-use tips") ----------
+// The ids are in Store.TIPS. "trips" shows on My trips while there are no trips; "city", "day", "budget" and "todo" show on the trip page for
+// the view on screen. "Got it" is saved on this device only (Store.saveTipSeen); "Show tips again" in the footer clears it.
+function tipHtml(id) {
+  return `<span class="ico ico-tip" aria-hidden="true"></span>
+    <div class="tipText">
+      <p class="tipTitle" id="tipH_${esc(id)}">${esc(t("tipTitle_" + id))}</p>
+      <p class="tipBody">${esc(t("tipBody_" + id))}</p>
+      <div class="tipActions">
+        <button type="button" class="btnSecondary" data-tip-ok="${esc(id)}">${esc(t("tripsGotIt"))}</button>
+        <a class="tipMore" href="how-it-works.html">${esc(t("navHowItWorks"))}</a>
+      </div>
+    </div>`;
+}
+function setTip(el, id) {
+  const on = !!id && !Store.loadTipsSeen().includes(id);
+  const now = on ? id : "";
+  if ((el.dataset.tip || "") === now) return;          // already showing this one: leave it (and its focus) alone
+  el.dataset.tip = now;
+  el.hidden = !on;
+  el.innerHTML = on ? tipHtml(id) : "";
+  if (on) el.setAttribute("aria-labelledby", "tipH_" + id); else el.removeAttribute("aria-labelledby");
+}
+function renderTips(trips = Store.listTrips()) {
+  setTip($("tipTrips"), current === "tripsView" && !trips.length ? "trips" : "");
+  setTip($("tipTrip"), trip && !trip.readOnly ? { city: "city", day: "day", budget: "budget", todo: "todo" }[view] : "");
+}
+document.addEventListener("click", (e) => {
+  const ok = e.target.closest?.("[data-tip-ok]");
+  if (!ok) return;
+  Store.saveTipSeen(ok.dataset.tipOk);
+  renderTips();
+  (ok.dataset.tipOk === "trips" ? $("createFirstBtn") : $("yourTripTitle")).focus();     // the card is gone: land on the next thing
+  say(t("tipHiddenSay"));
+});
+$("showTipsBtn").addEventListener("click", () => {
+  Store.resetTips();
+  for (const id of ["tipTrips", "tipTrip"]) $(id).dataset.tip = "";
+  renderTips();
+  $("tipsMsg").textContent = t("tipsBackSay");
+});
 
 function orderLineHtml(o) {
   if (!o.on) return "";
@@ -268,7 +318,7 @@ function orderNoteHtml(row, first) {
 
 // The long travel day note: text and a train icon (not colour alone). Link: transit directions between the two row centres, never driving.
 function legHtml(l) {
-  const km = new Intl.NumberFormat(LANG).format(Math.round(l.km / 10) * 10);
+  const km = new Intl.NumberFormat(uiLocale()).format(Math.round(l.km / 10) * 10);
   const href = `https://www.google.com/maps/dir/?api=1&travelmode=transit&origin=${l.fromAt.lat},${l.fromAt.lng}&destination=${l.toAt.lat},${l.toAt.lng}`;
   return `<div class="legNote"><span class="ico ico-train" aria-hidden="true"></span><div class="legText">
     <p class="legTitle">${esc(t("legLongTitle"))}</p>
@@ -382,6 +432,7 @@ let lastDraw = null;    // the last drawMap call, so the map can be redrawn when
 function drawMap(groups, { restart = false, hotels = [] } = {}) {
   lastDraw = { groups, restart, hotels };
   if (!map) return;
+  showCity("");
   overlays.forEach((o) => o.setMap(null));   // switching trips starts from a clean map
   overlays = [];
   markerById = {};
@@ -420,9 +471,15 @@ function drawMap(groups, { restart = false, hotels = [] } = {}) {
     overlays.push(new google.maps.Marker({ map, position: pos, title: t("hotelMarker", { name: h.name }),
       icon: { path: HOUSE_PATH, scale: 1.3, fillColor: "#1f2328", fillOpacity: 1, strokeColor: "#fff", strokeWeight: 1.5 } }));
   });
-  if (!count) return;
-  if (count === 1) { map.setCenter(bounds.getCenter()); map.setZoom(15); }
-  else map.fitBounds(bounds, 50);
+  allView = count ? { bounds, count } : null;
+  followKey = "";
+  fitAll();
+}
+let allView = null;     // the box round every pin of the last drawMap, for Whole trip
+function fitAll() {
+  if (!map || !allView) return;
+  if (allView.count === 1) { map.setCenter(allView.bounds.getCenter()); map.setZoom(15); }
+  else map.fitBounds(allView.bounds, 50);
 }
 const HOUSE_PATH = "M0-10L-10-1H-7V9H-2V3H2V9H7V-1H10Z";
 
@@ -440,6 +497,7 @@ window.initMap = function () {
   info = new google.maps.InfoWindow();
   $("mapNote").hidden = true;
   $("mapExpand").hidden = mapFull;
+  $("mapWhole").hidden = false;
   applyMapMode();
   render();   // does nothing until a trip is open
   refreshStale();
@@ -473,6 +531,7 @@ function redrawMap() {
   if (!map) return;
   window.google?.maps?.event?.trigger?.(map, "resize");
   if (lastDraw) drawMap(lastDraw.groups, { restart: lastDraw.restart, hotels: lastDraw.hotels });
+  followNow();
 }
 
 function setMapFull(on) {
@@ -496,7 +555,76 @@ $("mapExpand").addEventListener("click", () => setMapFull(true));
 $("mapClose").addEventListener("click", () => setMapFull(false));
 document.addEventListener("keydown", (e) => { if (e.key === "Escape" && mapFull) { e.preventDefault(); setMapFull(false); } });
 phoneMq.addEventListener?.("change", () => { applyMapMode(); requestAnimationFrame(redrawMap); });
-$("addPlaceBtn").addEventListener("click", () => { $("add").scrollIntoView({ block: "center" }); $("name").focus({ preventScroll: true }); });
+
+// ---- Phone: fold the strip away (remembered on this device) ----
+const layoutEl = document.querySelector(".layout");
+function setMapFolded(on, { save = true, focus = false } = {}) {
+  layoutEl.classList.toggle("mapFolded", on);
+  $("mapHide").setAttribute("aria-expanded", String(!on));
+  $("mapShow").setAttribute("aria-expanded", String(!on));
+  if (save) Store.saveMapFolded(on);
+  if (!on) requestAnimationFrame(redrawMap);       // the box had no size while it was folded
+  if (focus) (on ? $("mapShow") : $("mapHide")).focus();
+}
+$("mapHide").addEventListener("click", () => setMapFolded(true, { focus: true }));
+$("mapShow").addEventListener("click", () => setMapFolded(false, { focus: true }));
+setMapFolded(Store.loadMapFolded(), { save: false });
+$("mapWhole").hidden = true;      // shown once the map exists
+$("mapWhole").addEventListener("click", () => { fitAll(); followKey = "*"; showCity(t("mapShowingAll")); });
+
+// ---- Laptop: the map follows the city (or day) whose heading is at the top of the list ----
+// Uses only the pins already drawn. The label says which one; Whole trip fits every pin again.
+let followIO = null, followKey = "";
+const showCity = (text) => { const el = $("mapCity"); el.textContent = text; el.hidden = !text; };
+function followEls() { return [...document.querySelectorAll("#groups [data-follow], #dayBody [data-follow]")].filter((el) => el.offsetParent !== null); }
+function watchMapFollow() {
+  followIO?.disconnect(); followIO = null; followKey = "";
+  showCity("");
+  if (!("IntersectionObserver" in window) || !followEls().length) return;
+  followIO = new IntersectionObserver(followNow, { rootMargin: "-30% 0px -70% 0px" });     // a line 30% down the window
+  document.querySelectorAll("#groups [data-follow], #dayBody [data-follow]").forEach((el) => followIO.observe(el));
+}
+function followNow() {
+  if (!map || phoneMq.matches || mapFull || $("mapWrap").hidden) return;
+  const els = followEls();
+  if (!els.length) return;
+  const line = window.innerHeight * 0.3;
+  let cur = els[0];
+  for (const el of els) if (el.getBoundingClientRect().top <= line) cur = el;
+  const key = cur.dataset.follow + "|" + cur.dataset.ids;
+  if (key === followKey) return;
+  followKey = key;
+  const at = (cur.dataset.ids || "").split(" ").map((id) => markerById[id]?.getPosition?.()).filter(Boolean);
+  showCity(t("mapShowing", { city: cur.dataset.follow }));
+  if (!at.length) return;
+  if (at.length === 1) { map.setCenter(at[0]); map.setZoom(15); return; }
+  const b = new google.maps.LatLngBounds();
+  at.forEach((p) => b.extend(p));
+  map.fitBounds(b, 50);
+}
+// --mapTop: the part of the header still on screen, so the sticky map always ends at the bottom of the window (style.css)
+let topQueued = false;
+function syncMapTop() {
+  topQueued = false;
+  const head = document.querySelector(".tripHead");
+  if (!head || phoneMq.matches || $("plannerView").hidden) return;
+  const px = Math.max(0, Math.round(head.getBoundingClientRect().bottom)) + "px";
+  if (layoutEl.style.getPropertyValue("--mapTop") !== px) layoutEl.style.setProperty("--mapTop", px);
+}
+const queueTop = () => { if (!topQueued) { topQueued = true; requestAnimationFrame(syncMapTop); } };
+window.addEventListener("scroll", queueTop, { passive: true });
+window.addEventListener("resize", queueTop);
+
+// The pin of the row she tapped grows a little, so it is easy to find on a full-height map
+let litMarker = null;
+function lightMarker(m) {
+  const set = (mk, scale, weight) => { const ic = mk?.getIcon?.(); if (ic && mk.setIcon) mk.setIcon({ ...ic, scale, strokeWeight: weight }); };
+  set(litMarker, 13, 2);
+  litMarker = m || null;
+  set(litMarker, 17, 3);
+  litMarker?.setZIndex?.((google.maps.Marker.MAX_ZINDEX || 1e6) + 1);
+}
+$("addPlaceBtn").addEventListener("click", () => { if (view === "budget" || view === "todo") { view = "city"; render(); syncPhotosNote(); } $("add").scrollIntoView({ block: "center" }); $("name").focus({ preventScroll: true }); });
 
 // The Google Maps script loads once, the first time a trip is opened (never on the trips list).
 let mapsStarted = false;
@@ -504,7 +632,7 @@ function loadGoogleMaps() {
   if (mapsStarted) return;
   mapsStarted = true;
   $("keyBox").hidden = !!SITE_KEY;
-  if (SITE_KEY) $("mapNote").textContent = "";   // its default text points to the hidden key card
+  $("mapNote").textContent = SITE_KEY ? "" : t("mapNoKey");   // with the site's own key there is no key card to point to
   const key = getKey();
   if (!key) { $("keyBox").open = true; return; }
   // The input is never prefilled with a key: the working map shows one is saved, and a key on screen ends up in screenshots
@@ -722,6 +850,7 @@ function stopClick(e) {
     if (open) openRows.add(li.dataset.id); else openRows.delete(li.dataset.id);
     const s = stops.find((x) => x.id === li.dataset.id), m = markerById[li.dataset.id];
     if (s && m && map) {
+      lightMarker(m);
       map.panTo(m.getPosition());
       if (!phoneMq.matches || mapFull) { map.setZoom(Math.max(map.getZoom(), 15)); openInfo(s, m); }   // a 132 px strip has no room for a pop-up
     }
@@ -877,6 +1006,7 @@ function nameFor(list) {
 
 function show(view) {
   current = view;
+  document.body.dataset.view = view;      // the header's language switch hides on the trip page (the footer one stays)
   VIEWS.forEach((v) => { $(v).hidden = v !== view; });
 }
 
@@ -886,6 +1016,9 @@ function tripUrl(id) {
   if (id === null) u.searchParams.delete("trip"); else u.searchParams.set("trip", id);
   return u.toString();
 }
+
+// i18n.js asks this before it reloads for a language switch: what to open again afterwards (the trip itself is in the URL)
+function langKeep() { return current === "plannerView" && trip ? { view } : {}; }
 
 function go(id, { replace = false } = {}) {
   const next = tripUrl(id);
@@ -911,16 +1044,65 @@ document.addEventListener("click", (e) => {
 });
 
 // ---- the list ----
+// The flag file is built only from a two-letter code (stop.country is cleaned in store.js, and checked again here)
+const FLAG_CODE = /^[a-z]{2}$/;
+const flagSrc = (cc) => { const c = String(cc ?? "").toLowerCase(); return FLAG_CODE.test(c) ? `vendor/flag-icons/4x3/${c}.svg` : null; };
+// Countries of a trip, most stops first
+function tripCountries(tr) {
+  const n = new Map();
+  for (const s of tr.stops) if (typeof s.country === "string" && /^[A-Z]{2}$/.test(s.country)) n.set(s.country, (n.get(s.country) || 0) + 1);
+  return [...n].sort((a, b) => b[1] - a[1]).map(([c]) => c);
+}
+function flagPillHtml(tr) {
+  const list = tripCountries(tr).filter((c) => flagSrc(c));
+  if (!list.length) return "";
+  const imgs = list.slice(0, 3).map((c) => `<img class="flagImg" src="${esc(flagSrc(c))}" width="30" height="20" alt="">`).join("");
+  // one country: its name; two or more: "4 countries". Flags are drawn for the first 3; "+n" counts the ones not drawn.
+  const one = list.length === 1, rest = list.length - 3, names = list.map(regionName);
+  const text = one ? names[0] : t("tripCountriesN", { n: list.length });
+  const sr = one ? "" : `<span class="sr">${esc(t("tripCountriesSr", { names: names.slice(0, 5).join(", "), k: Math.max(0, names.length - 5) }))}</span>`;
+  return `<span class="tripPill flagPill">${imgs}${rest > 0 ? `<span class="flagMore" aria-hidden="true">${esc(t("tripMoreCountries", { n: rest }))}</span>` : ""}<span class="flagName"${one ? "" : ' aria-hidden="true"'}>${esc(text)}</span>${sr}</span>`;
+}
+const dayDiff = (a, b) => Math.round((isoMs(b) - isoMs(a)) / 86400000);
+function whenPillHtml(tr) {
+  if (!tr.startDate || !tr.endDate) return "";
+  const today = localToday();
+  if (tr.endDate < today) return `<span class="tripPill whenPill past">${esc(t("tripPastBadge"))}</span>`;
+  const text = tr.startDate > today ? t("tripIn", { n: dayDiff(today, tr.startDate) }) : tr.startDate === today ? t("tripToday") : t("tripOngoing");
+  return `<span class="tripPill whenPill">${esc(text)}</span>`;
+}
+// The stop whose photo is the cover: a stop with a Wikidata id and the best Ideas fame already saved; else a stop with a saved photo in the
+// city with the most stops; else the first stop. Only this one stop is ever looked up.
+function coverStop(tr, groups) {
+  const fame = new Map();
+  try {
+    if (typeof Ideas !== "undefined") for (const g of groups) for (const it of Ideas.cached(ideaPlace(g), { lang: LANG })?.items || []) if (Number.isFinite(it.fame)) fame.set(it.qid, it.fame);
+  } catch { /* no saved ideas */ }
+  const best = tr.stops.filter((s) => s.wikidata && fame.has(s.wikidata)).sort((a, b) => fame.get(b.wikidata) - fame.get(a.wikidata))[0];
+  if (best) return best;
+  const big = [...groups].sort((a, b) => b.stops.length - a.stops.length)[0];
+  return big?.stops.find((s) => photoUrl(photoOf(s))) || tr.stops[0] || null;
+}
+const tripCovers = new Map();      // trip id -> its cover stop, for the lazy lookup
+function photoBoxHtml(tr, groups, cover, label = "") {
+  const p = cover ? photoOf(cover) : null, url = photoUrl(p);
+  const city = cover?.city || groups[0]?.city || Array.from(String(label))[0]?.toUpperCase() || "";    // no stops: the first letter of the name
+  const inner = url ? coverImgsHtml(p)
+    : `<span class="tripNoPhoto">${esc(city)}</span>`;
+  const col = groups[0]?.color || "var(--line)";
+  return `<div class="tripPhoto${url ? " has" : ""}" style="--c:${esc(col)}" data-cover="${esc(tr.id)}" data-city-name="${esc(city)}">${inner}</div>`;
+}
 function cardHtml(tr, past = false) {
   const groups = organize(tr.stops, tr);
   const names = groups.map((g) => g.city);
   const shown = names.slice(0, 3).join(", ");
   const label = tripLabel(tr);
-  const cover = groups.slice(0, 8).map((g) => `<span style="--c:${g.color}"></span>`).join("");
+  const cover = coverStop(tr, groups), p = cover ? photoOf(cover) : null;
+  if (cover) tripCovers.set(tr.id, cover);
   const n = Planner.tripDates(tr).length;
   const dates = tr.startDate && tr.endDate ? rangeText(tr.startDate, tr.endDate) + (n ? " · " + t("tripDaysCount", { n }) : "") : "";
   return `<li class="tripCard${past ? " past" : ""}">
-    <span class="tripCover" aria-hidden="true">${cover}</span>
+    <div class="tripMedia">${photoBoxHtml(tr, groups, cover, label)}<div class="tripPills">${flagPillHtml(tr)}${whenPillHtml(tr)}</div></div>
     <div class="tripBody">
       <div class="tripCardHead">
         <h2><a class="tripLink" href="?trip=${esc(encodeURIComponent(tr.id))}">${esc(label)}</a></h2>
@@ -929,9 +1111,50 @@ function cardHtml(tr, past = false) {
       ${dates ? `<p class="tripDates">${esc(dates)}</p>` : ""}
       <p class="tripCounts">${esc(tr.stops.length ? t("tripCounts", { stops: tr.stops.length, cities: names.length }) : t("tripNoStops"))}</p>
       ${names.length ? `<p class="tripCities">${esc(names.length > 3 ? t("tripCitiesMore", { names: shown, n: names.length - 3 }) : shown)}</p>` : ""}
+      <p class="tripCredit photoCredit" data-credit-trip="${esc(tr.id)}"${photoUrl(p) ? "" : " hidden"}>${photoUrl(p) ? creditLinkHtml(p) : ""}</p>
     </div>
   </li>`;
 }
+
+// A cover with no saved photo is looked up once, when its card is near the screen (the same lookup a stop row makes)
+let coverIO = null;
+function watchCovers() {
+  coverIO?.disconnect();
+  const boxes = [...$("tripsView").querySelectorAll(".tripPhoto[data-cover]:not(.has)")];
+  if (typeof Photos === "undefined" || !("IntersectionObserver" in window)) return;
+  coverIO = new IntersectionObserver((entries) => entries.forEach((en) => {
+    if (!en.isIntersecting) return;
+    coverIO.unobserve(en.target);
+    lookupCover(en.target);
+  }), { rootMargin: "200px 0px" });
+  boxes.forEach((b) => { const c = tripCovers.get(b.dataset.cover); if (c && photoOf(c) === undefined) coverIO.observe(b); });
+}
+function lookupCover(box) {
+  const id = box.dataset.cover, c = tripCovers.get(id);
+  if (!c) return;
+  Promise.resolve().then(() => Photos.lookup(c, { signal: photoAbort.signal })).then((p) => {
+    const url = photoUrl(p);
+    if (!url || !box.isConnected) return;
+    box.classList.add("has"); box.innerHTML = coverImgsHtml(p);
+    const cr = box.closest(".tripCard")?.querySelector(".tripCredit");
+    if (cr) { cr.innerHTML = creditLinkHtml(p); cr.hidden = false; }
+    syncTripsNote();
+  }).catch(() => {});
+}
+const syncTripsNote = () => { $("tripsPhotosNote").hidden = !$("tripsView").querySelector(".tripPhoto.has"); };
+// A flag or photo that fails to load goes away; the text beside it stays
+document.addEventListener("error", (e) => {
+  const img = e.target;
+  if (!(img instanceof HTMLImageElement)) return;
+  if (img.classList.contains("flagImg")) img.remove();
+  else if ((img.classList.contains("tripImg") || img.classList.contains("tripImgBg")) && img.dataset.fb) {   // try the next, smaller copy
+    const [next, ...rest] = img.dataset.fb.split(" ");
+    if (wmUrl(next)) { img.dataset.fb = rest.join(" "); img.setAttribute("src", next); } else delete img.dataset.fb;
+    if (!wmUrl(next) && img.classList.contains("tripImg")) img.dispatchEvent(new Event("error"));
+  }
+  else if (img.classList.contains("tripImgBg")) img.remove();
+  else if (img.classList.contains("tripImg")) { const b = img.closest(".tripPhoto"); b?.classList.remove("has"); b?.replaceChildren(Object.assign(document.createElement("span"), { className: "tripNoPhoto", textContent: b?.dataset.cityName || "" })); syncTripsNote(); }
+}, true);
 
 // Upcoming (soonest first), No dates (most recently changed first), Past (most recent first)
 function groupTrips(list) {
@@ -954,6 +1177,8 @@ function renderList() {
   $("tripList").hidden = !trips.length || sections;
   $("newTripBtn").hidden = !trips.length;
   $("tripsEmpty").hidden = !!trips.length;
+  syncTripsNote();
+  watchCovers();
   return trips;
 }
 
@@ -964,7 +1189,8 @@ function showList(focus) {
   trip = null; stops = [];
   show("tripsView");
   document.title = t("tripPageTitle", { name: t("tripsTitle") });
-  renderList();
+  const trips = renderList();
+  renderTips(trips);
   const back = lastTripId && cardLink(lastTripId);
   lastTripId = null;
   if (focus) (back || $("tripsTitle")).focus();
@@ -1010,6 +1236,12 @@ function openTrip(id, focus) {
   const found = Store.loadTrip(id);
   if (!found) return showNotFound(focus);
   if (trip?.id !== found.id) resetPlanner();
+  // Just after a language switch the page reloaded: open the same view again (langKeep, i18n.js)
+  const kept = history.state && history.state.view;
+  if (kept !== undefined) {
+    if (["city", "day", "budget", "todo"].includes(kept)) view = kept;
+    try { const { view: _gone, ...rest } = history.state; history.replaceState(rest, ""); } catch { /* nothing to clean */ }
+  }
   trip = found; stops = found.stops;
   unify(trip);
   lastTripId = found.id;
@@ -1099,7 +1331,7 @@ function fillCities(tr) {
   box.hidden = !tr || !!tr.readOnly;
   if (box.hidden) return;
   const cities = organize(tr.stops, tr).map((g) => g.city).filter((c) => c.length <= 120) // the longest name Store keeps
-    .sort((a, b) => a.localeCompare(b, LANG));
+    .sort((a, b) => a.localeCompare(b, uiLocale()));
   const any = `<option value="">${esc(t("tripCityAny"))}</option>`;
   [["tripStartCity", tr.startCity], ["tripEndCity", tr.endCity]].forEach(([id, saved]) => {
     const here = saved ? Planner.matchCity(tr, tr.stops, saved) : null;
@@ -1311,9 +1543,10 @@ function undoDelete(tr) {
   announce(t("tripRestored", { name: tripLabel(tr) }));
 }
 
-// ---- another tab changed a trip ----
+// ---- another tab changed a trip, or sync brought one from the account (sync.js) ----
 Store.onTripsChanged(({ id, deleted }) => {
   if (current === "tripsView") renderList();
+  else if (current === "tripNotFound" && !deleted && (id === null || id === new URLSearchParams(location.search).get("trip"))) route();
   else if (current === "plannerView" && trip && (id === null || id === trip.id)) {
     const fresh = Store.loadTrip(trip.id);
     if (!fresh) return showNotFound(false);         // deleted over there; this tab shows the can't-find state
@@ -1328,7 +1561,7 @@ Store.onTripsChanged(({ id, deleted }) => {
 
 // Design: docs/design/trips-and-days/ux.md Part B and ui-phase1.md. The plan (trip.days, each stop's day, time and
 // keepDay) is saved with the trip. Opening hours are NOT: they live in hoursMap for this visit only.
-let view = "city";             // "city" | "day" | "budget" (kept for this visit only)
+let view = "city";             // "city" | "day" | "budget" | "todo" (kept for this visit only)
 let dayShown = null;           // "YYYY-MM-DD" | "all" | "unplanned"
 let replanning = false;        // the setup is shown again over an existing plan
 let setup = null;              // { key, counts: [{ city, days, stops }] } while the setup is on screen
@@ -1351,15 +1584,15 @@ function resetDayState() {
 
 // ---- dates and times, written in the app language ----
 const isoMs = (d) => Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10));
-const fmtDate = (d, o) => new Intl.DateTimeFormat(LANG, { timeZone: "UTC", ...o }).format(isoMs(d));
+const fmtDate = (d, o) => new Intl.DateTimeFormat(uiLocale(), { timeZone: "UTC", ...o }).format(isoMs(d));
 const dayShort = (d) => fmtDate(d, { weekday: "short", month: "short", day: "numeric" });
 const dayLong = (d) => fmtDate(d, { weekday: "long", month: "short", day: "numeric" });
-const weekdayName = (wd) => new Intl.DateTimeFormat(LANG, { weekday: "long", timeZone: "UTC" }).format(Date.UTC(2023, 0, 1 + wd));
+const weekdayName = (wd) => new Intl.DateTimeFormat(uiLocale(), { weekday: "long", timeZone: "UTC" }).format(Date.UTC(2023, 0, 1 + wd));
 const weekdayOf = (d) => new Date(isoMs(d)).getUTCDay();
-const fmtClock = (hhmm) => new Intl.DateTimeFormat(LANG, { hour: "numeric", minute: "2-digit", timeZone: "UTC" })
+const fmtClock = (hhmm) => new Intl.DateTimeFormat(uiLocale(), { hour: "numeric", minute: "2-digit", timeZone: "UTC" })
   .format(Date.UTC(1970, 0, 1, +hhmm.slice(0, 2), +hhmm.slice(3, 5)));
-const listOf = (a) => new Intl.ListFormat(LANG, { style: "long", type: "conjunction" }).format(a);
-const rangeText = (a, b) => new Intl.DateTimeFormat(LANG, { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" }).formatRange(isoMs(a), isoMs(b));
+const listOf = (a) => new Intl.ListFormat(uiLocale(), { style: "long", type: "conjunction" }).format(a);
+const rangeText = (a, b) => new Intl.DateTimeFormat(uiLocale(), { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" }).formatRange(isoMs(a), isoMs(b));
 function localToday() {
   const d = new Date(), p = (n) => String(n).padStart(2, "0");
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
@@ -1396,7 +1629,7 @@ const hashText = (s) => { let h = 2166136261; for (let i = 0; i < s.length; i++)
 const suggDomId = (id) => "sg-" + hashText(id);
 const fingerprint = () => JSON.stringify([trip.startDate, trip.endDate, trip.days, trip.dismissed, stops]);
 const undoReady = () => { if (lastChange && (!trip || lastChange.tripId !== trip.id || lastChange.after !== fingerprint())) lastChange = null; return !!lastChange; };
-const fmtNum = (n) => new Intl.NumberFormat(LANG, { maximumFractionDigits: 1 }).format(n);
+const fmtNum = (n) => new Intl.NumberFormat(uiLocale(), { maximumFractionDigits: 1 }).format(n);
 const shortDate = (d) => fmtDate(d, { month: "short", day: "numeric" });
 const nameList = (a) => (a.length <= 2 ? listOf(a) : t("tripCitiesMore", { names: listOf(a.slice(0, 2)), n: a.length - 2 }));
 
@@ -1693,7 +1926,7 @@ function renderSwitch() {
   if (view === "day" && !can) view = "city";
   const radios = document.querySelectorAll('input[name="planView"]');
   radios.forEach((r) => { r.checked = r.value === view; if (r.value === "day") r.disabled = !can; });   // Budget needs no dates: never disabled
-  $("viewSwitchNote").hidden = can || view === "budget";
+  $("viewSwitchNote").hidden = can || view === "budget" || view === "todo";
   $("viewSwitchNoteText").textContent = t(hasDates ? "planNeedStops" : "planNeedDates");
   $("addDatesBtn").hidden = hasDates;
 }
@@ -1953,15 +2186,36 @@ const aboutText = (min) => (min < 60 ? t("aboutMinutes", { m: Math.max(5, Math.r
 // https only, and only the Wikimedia host that really serves it (a lookalike such as upload.wikimedia.org@evil.example is refused)
 const httpsHost = (u, host) => { try { const x = new URL(u); return x.protocol === "https:" && x.hostname === host && !x.username && !x.password; } catch { return false; } };
 const photoOf = (s) => { try { return typeof Photos !== "undefined" ? Photos.cached(s) : null; } catch { return null; } };
-const photoUrl = (p) => (p && (httpsHost(p.url, "thumb.wikimedia.org") || httpsHost(p.url, "upload.wikimedia.org")) ? p.url : null);
+const wmUrl = (u) => (httpsHost(u, "thumb.wikimedia.org") || httpsHost(u, "upload.wikimedia.org") ? u : null);
+const photoUrl = (p) => (p ? wmUrl(p.url) : null);
+// Trip covers: the 960 px picture, falling back to 500 px, then the small one, if Wikimedia has no bigger copy
+function coverImgsHtml(p) {
+  const small = photoUrl(p);
+  if (!small) return "";
+  const urls = [...new Set([wmUrl(p.cover), wmUrl(p.big), small].filter(Boolean))];
+  const fb = esc(urls.slice(1).join(" "));
+  return `<img class="tripImgBg" src="${esc(urls[0])}" data-fb="${fb}" alt="" aria-hidden="true" loading="lazy" decoding="async">` +
+    `<img class="tripImg" src="${esc(urls[0])}" data-fb="${fb}" alt="" loading="lazy" decoding="async">`;
+}
 
 // Ticket prices come from the Budget engine (estimates, or her own price). Free only when the place type is known to be free.
 let ticketNow = new Map();       // stop id -> { text, say } | "free"
+// A stop that was not picked from the search has no stop.ticket. Its type is then read from the Wikipedia short description the
+// photo lookup already cached (Budget.ticketFromDesc). Never saved: the description can change, and a saved guess could not be
+// told from her own choice. What she chose or the search set (stop.ticket) always wins.
+const ownType = (s) => (Object.hasOwn(TICKET_TYPES, s.ticket) ? s.ticket : null);
+function guessType(s) {
+  try { return ownType(s) || (typeof Photos !== "undefined" && typeof Budget !== "undefined" ? Budget.ticketFromDesc(Photos.cachedInfo(s)?.desc) : null); } catch { return null; }
+}
+// The stops as Budget.compute should see them: copies with the guessed type, the saved ones untouched. Budget view and rows both use it.
+const budgetStops = () => stops.map((s) => { const g = ownType(s) ? null : guessType(s); return g ? { ...s, ticket: g } : s; });
+// Wanting the description: no type yet, so the photo lookup (a cache hit, or the same request as for the photo) is worth running
+const wantsDesc = (s) => !ownType(s) && !guessType(s);
 function readTickets() {
   ticketNow = new Map();
   try {
     if (typeof Budget === "undefined" || !trip) return;
-    const B = Budget.compute(trip, stops);
+    const B = Budget.compute(trip, budgetStops());
     for (const l of B.lines) {
       if (l.kind !== "stop" || !l.unit) continue;
       if (!(l.unit.amount > 0)) { ticketNow.set(l.stopId, "free"); continue; }
@@ -1969,13 +2223,14 @@ function readTickets() {
       const shown = money(v, l.unit.currency, { cents });
       ticketNow.set(l.stopId, l.tag === "yours" ? { text: shown, say: shown } : { text: shown, say: t("priceAbout", { amount: shown }) });
     }
-    for (const c of B.cities) for (const id of c.free) { const s = stopById(id); if (s && TICKET_TYPES[s.ticket] && !ticketNow.has(id)) ticketNow.set(id, "free"); }
+    for (const c of B.cities) for (const id of c.free) { const s = stopById(id); if (s && guessType(s) && !ticketNow.has(id)) ticketNow.set(id, "free"); }
   } catch { ticketNow = new Map(); }       // a price that can't be worked out is left out, never an error
 }
 
 function rowSubHtml(s, fixed) {
-  const bits = [];
-  if (TICKET_TYPES[s.ticket]) bits.push(esc(t(TICKET_TYPES[s.ticket])));
+  const bits = [], ty = guessType(s);
+  // A guess from a description shows "Free" for a gate or a square, but no "Park" word: it would name a gate a park
+  if (ty && (ownType(s) || ty !== "park")) bits.push(esc(t(TICKET_TYPES[ty])));
   bits.push(esc(fmtVisit(Planner.visitMinutes(s))));
   const tk = ticketNow.get(s.id);
   if (tk === "free") bits.push(esc(t("priceFree")));
@@ -1985,19 +2240,19 @@ function rowSubHtml(s, fixed) {
 }
 
 // The 52 px tile: a free Wikimedia photo, or the pin. id (a stop's) lets the lookup find the tile again; an idea has none.
-function tileHtml(p, id) {
-  const url = photoUrl(p), at = id ? ` data-photo="${esc(id)}"` : "";
-  if (url) return `<span class="rowThumb has"${at}><img src="${esc(url)}" width="52" height="52" loading="lazy" decoding="async" alt=""></span>`;
-  return `<span class="rowThumb pin"${p === undefined ? at : ""}><span class="ico ico-pin" aria-hidden="true"></span></span>`;
+function tileHtml(p, id, watch) {
+  const url = photoUrl(p), at = id ? ` data-photo="${esc(id)}"` : "", info = watch ? " data-info" : "";
+  if (url) return `<span class="rowThumb has"${at}${info}><img src="${esc(url)}" width="52" height="52" loading="lazy" decoding="async" alt=""></span>`;
+  return `<span class="rowThumb pin"${p === undefined || watch ? at : ""}${info}><span class="ico ico-pin" aria-hidden="true"></span></span>`;
 }
-const thumbHtml = (s) => tileHtml(photoOf(s), s.id);
+const thumbHtml = (s) => tileHtml(photoOf(s), s.id, wantsDesc(s));
 
 function creditHtml(s) {
   const p = photoOf(s);
   return `<p class="photoCredit" data-credit-for="${esc(s.id)}"${photoUrl(p) ? "" : " hidden"}>${photoUrl(p) ? creditLinkHtml(p) : ""}</p>`;
 }
 function creditLinkHtml(p) {
-  const text = esc(p && p.credit && p.license ? t("photoCredit", { who: p.credit, lic: p.license }) : "");
+  const text = esc(p && p.credit && p.license ? t("photoCredit", { who: p.credit === "Unknown author" ? t("photoUnknownAuthor") : p.credit, lic: p.license }) : "");
   return httpsHost(p.page, "commons.wikimedia.org") ? `<a href="${esc(p.page)}" target="_blank" rel="noopener noreferrer">${text}</a>` : text;
 }
 
@@ -2018,7 +2273,7 @@ function rowHtml(s, o) {
   return `<li class="stop${o.day ? " dayStop" : ""}${o.unp ? " unplanned" : ""}" data-id="${id}">
     <button type="button" class="rowLine rowToggle" aria-expanded="${open}" aria-controls="more-${id}">
       ${timeColHtml(s, o)}${thumbHtml(s)}
-      <span class="rowText"><span class="stopName">${o.num ? esc(o.num + ". ") : ""}${esc(s.name)}${mustBadge(s, !!o.day && !o.unp && !ro)}</span><span class="rowSub">${rowSubHtml(s, fixed)}</span></span>
+      <span class="rowText"><span class="stopName">${o.num ? esc(o.num + ". ") : ""}${esc(s.name)}${mustBadge(s, !!o.day && !o.unp && !ro)}</span><span class="rowSub" data-sub="${esc(s.id)}"${fixed ? " data-fixed" : ""}>${rowSubHtml(s, fixed)}</span></span>
       <span class="ico ico-chev rowChev" aria-hidden="true"></span>
     </button>
     ${o.alerts || ""}
@@ -2055,7 +2310,7 @@ function watchPhotos() {
   photoIO ??= new IntersectionObserver((entries) => entries.forEach((en) => {
     if (en.isIntersecting) { photoIO.unobserve(en.target); lookupPhoto(en.target.dataset.photo); }
   }), { rootMargin: "200px 0px" });
-  document.querySelectorAll("#groups .rowThumb.pin[data-photo], #dayBody .rowThumb.pin[data-photo]").forEach((el) => photoIO.observe(el));
+  document.querySelectorAll("#groups .rowThumb.pin[data-photo], #dayBody .rowThumb.pin[data-photo], #groups .rowThumb[data-info], #dayBody .rowThumb[data-info]").forEach((el) => photoIO.observe(el));
 }
 
 function lookupPhoto(id) {
@@ -2063,9 +2318,28 @@ function lookupPhoto(id) {
   if (!s || photoPending.has(id)) return;
   photoPending.add(id);
   Promise.resolve().then(() => Photos.lookup(s, { signal: photoAbort.signal }))
-    .then((p) => { if (p && photoUrl(p) && stopById(id)) showPhoto(id, p); })
+    .then((p) => { if (p && photoUrl(p) && stopById(id)) showPhoto(id, p); if (stopById(id)) subsSoon(); })
     .catch(() => {})
     .finally(() => photoPending.delete(id));
+}
+
+// The description may have arrived: work out the prices again and redraw only the small text under each name, as the photo tile
+// is swapped in (no render, so scroll and focus stay). Batched, so a screen of lookups costs one pass.
+let subsTimer = null;
+function subsSoon() {
+  if (subsTimer) return;
+  subsTimer = setTimeout(() => {
+    subsTimer = null;
+    const spans = document.querySelectorAll(".rowSub[data-sub]");
+    if (!spans.length) return;
+    readTickets();
+    spans.forEach((el) => {
+      const s = stopById(el.dataset.sub);
+      if (!s) return;
+      const html = rowSubHtml(s, el.hasAttribute("data-fixed"));
+      if (el.innerHTML !== html) el.innerHTML = html;
+    });
+  }, 120);
 }
 
 function showPhoto(id, p) {
@@ -2282,7 +2556,7 @@ function ideaCardHtml(item, city, st) {
 }
 
 const ideaSkelHtml = () => `<ul class="ideaList" aria-hidden="true">${'<li class="ideaSkel"><span class="skelTile"></span><span class="skelBars"><span class="skelBar"></span><span class="skelBar"></span></span></li>'.repeat(3)}</ul>`;
-const dateText = (ms) => (Number.isFinite(ms) ? new Intl.DateTimeFormat(LANG, { month: "short", day: "numeric" }).format(ms) : "");
+const dateText = (ms) => (Number.isFinite(ms) ? new Intl.DateTimeFormat(uiLocale(), { month: "short", day: "numeric" }).format(ms) : "");
 
 function ideasBlockHtml(g) {
   if (!ideasOn()) return "";
@@ -2634,6 +2908,7 @@ function renderDayView() {
   setBusy(!!hoursRun);
   drawMap(drawn, { restart, hotels });
   watchPhotos();
+  watchMapFollow();
 }
 
 // The current day's button: filled, aria-current="date" (the All days and Unplanned buttons use "true"), and scrolled into view
@@ -2687,7 +2962,7 @@ function dayBlockHtml(d, i, n, list, stay, color, single) {
   const moved = list.filter((s) => moveInfo.get(s.id)?.to === d.date).length;
   const cards = single ? dayCards(d.date) : [], cardFull = cards.some((x) => x.s.kind === "dayFull");
   const mine = sg.items.filter((x) => x.date === d.date).length;
-  let h = `<div class="dayBlock"><h3 class="dayHeading" tabindex="-1"><span class="dot" style="background:${esc(color)}"></span>${esc(heading)}</h3>
+  let h = `<div class="dayBlock" data-follow="${esc(d.city)}" data-ids="${esc(list.map((x) => x.id).join(" "))}"><h3 class="dayHeading" tabindex="-1"><span class="dot" style="background:${esc(color)}"></span>${esc(heading)}</h3>
     ${dayTypeHtml(d, i)}<p class="dayMeta">${esc([t("placesCount", { n: list.length }), ...(list.length ? [aboutText(dayLoad(list))] : [])].join(" · ") + (!single && mine ? " · " + t("suggCount", { n: mine }) : ""))}</p>
     ${dayLegHtml(i)}${single ? suggMoreHtml() : ""}${cards.map((x) => suggCardHtml(x)).join("")}`;
   if (single && list.length) {
@@ -2747,7 +3022,7 @@ $("dayBody").addEventListener("click", (e) => {
   else if (act === "walk") walkInstead(b.dataset.a, b.dataset.b);
   else if (act === "check") checkHours();
   else if (act === "replan") startReplan();
-  else if (act === "addstop") { $("add").scrollIntoView({ block: "center" }); $("name").focus(); }
+  else if (act === "addstop") { if (view === "budget" || view === "todo") { view = "city"; render(); } $("add").scrollIntoView({ block: "center" }); $("name").focus(); }
 });
 
 function startReplan() { replanning = true; setup = null; render(); $("planDaysBtn")?.focus(); }
@@ -3009,6 +3284,7 @@ const bud = {
   focus: null,               // "key:<line key>" or "id:<element id>": where focus goes after the next redraw
   edit: null,                // the line being edited: { key, line, kind, newOther }
   rateEdit: null,            // { from, to, needUsd }
+  showSecond: false,         // the € / £ switch: show the second currency (this visit only)
 };
 const RATE_TIMEOUT_MS = 8000;
 
@@ -3030,18 +3306,18 @@ function money(v, code, { cents = false, name = false, asCode = false } = {}) {
   const frac = cents ? { minimumFractionDigits: 2, maximumFractionDigits: 2 } : { minimumFractionDigits: 0, maximumFractionDigits: 0 };
   const k = [LANG, code, cents, name, asCode].join("|");
   if (!moneyFmt.has(k)) {
-    try { moneyFmt.set(k, new Intl.NumberFormat(LANG, { style: "currency", currency: code, currencyDisplay: name ? "name" : asCode ? "code" : "symbol", ...frac })); }
+    try { moneyFmt.set(k, new Intl.NumberFormat(uiLocale(), { style: "currency", currency: code, currencyDisplay: name ? "name" : asCode ? "code" : "symbol", ...frac })); }
     catch { moneyFmt.set(k, { format: (n) => `${code} ${n}` }); }
   }
   return moneyFmt.get(k).format(v);
 }
-const symbolOf = (code) => { try { return new Intl.NumberFormat(LANG, { style: "currency", currency: code }).formatToParts(0).find((p) => p.type === "currency")?.value || code; } catch { return code; } };
+const symbolOf = (code) => { try { return new Intl.NumberFormat(uiLocale(), { style: "currency", currency: code }).formatToParts(0).find((p) => p.type === "currency")?.value || code; } catch { return code; } };
 const currencyName = (() => {
   let dn = null;
-  try { dn = new Intl.DisplayNames(LANG, { type: "currency" }); } catch { /* old browser: show the code */ }
+  try { dn = new Intl.DisplayNames(uiLocale(), { type: "currency" }); } catch { /* old browser: show the code */ }
   return (code) => { try { return dn?.of(code) || code; } catch { return code; } };
 })();
-const regionName = (code) => { try { return new Intl.DisplayNames(LANG, { type: "region" }).of(code) || code; } catch { return code; } };
+const regionName = (code) => { try { return new Intl.DisplayNames(uiLocale(), { type: "region" }).of(code) || code; } catch { return code; } };
 const fmtPlain = (v, code) => money(v, code, { asCode: bud.useCodes });
 
 // "about €1,500": the words and the symbol are for the eye (aria-hidden); a twin with the currency name is for the screen reader.
@@ -3049,9 +3325,9 @@ const fmtPlain = (v, code) => money(v, code, { asCode: bud.useCodes });
 function amt(v, code, kind, bare = false) {     // bare: no "about" (the sentence around it already says it)
   const n = kind === "round" ? Budget.roundAbout(v, code, trip.budget) : kind === "est" ? Math.round(v) : v;
   const cents = kind === "exact" && !Number.isInteger(n);
-  const wrap = (s) => (kind === "exact" || bare ? s : t("budAbout", { amount: s }));
+  const wrap = (s, skip) => (kind === "exact" || skip ? s : t("budAbout", { amount: s }));   // bare === "vis": no "about" on screen, still spoken
   const vis = money(n, code, { cents, asCode: bud.useCodes }), said = money(n, code, { cents, name: true });
-  return H(`<span aria-hidden="true">${esc(wrap(vis))}</span><span class="sr">${esc(wrap(said))}</span>`);
+  return H(`<span aria-hidden="true">${esc(wrap(vis, bare))}</span><span class="sr">${esc(wrap(said, bare === true))}</span>`);
 }
 // the main currency, then the second one: "about €540 · about $583". Totals that are null (no rate) are left out.
 function pairHtml(totals, kind, bare = false) {
@@ -3075,7 +3351,7 @@ const COMMON_CURRENCIES = "AED ARS AUD BRL CAD CHF CLP CNY COP CZK DKK EGP EUR G
 function currencyList(...extra) {
   const set = new Set([...COMMON_CURRENCIES, ...Object.values(Budget.TABLE.countries).map((c) => c.currency), "USD", ...extra].filter((c) => /^[A-Z]{3}$/.test(c || "")));
   return [...set].map((code) => ({ code, label: `${currencyName(code)} (${code})`, name: currencyName(code) }))
-    .sort((a, b) => a.name.localeCompare(b.name, LANG));
+    .sort((a, b) => a.name.localeCompare(b.name, uiLocale()));
 }
 const currencyOptions = (list, selected) => list.map((o) => `<option value="${esc(o.code)}"${o.code === selected ? " selected" : ""}>${esc(o.label)}</option>`).join("");
 
@@ -3093,11 +3369,13 @@ function parseDecimal(text, maxDecimals = 2) {
   const n = Number(s.replace(",", "."));
   return Number.isFinite(n) ? n : null;
 }
-const fmtRate = (n) => new Intl.NumberFormat(LANG, { maximumSignificantDigits: 4 }).format(n);
-const fmtRateInput = (n) => new Intl.NumberFormat(LANG, { maximumSignificantDigits: 5, useGrouping: false }).format(n);
+// The decimal mark of the chosen language, for prices written back into a field (she may type a comma or a point; both are read)
+const decimalMark = () => new Intl.NumberFormat(uiLocale()).formatToParts(1.5).find((p) => p.type === "decimal")?.value || ".";
+const fmtRate = (n) => new Intl.NumberFormat(uiLocale(), { maximumSignificantDigits: 4 }).format(n);
+const fmtRateInput = (n) => new Intl.NumberFormat(uiLocale(), { maximumSignificantDigits: 5, useGrouping: false }).format(n);
 const fmtRateDate = (iso) => {
   const d = new Date(`${iso}T12:00:00Z`);
-  return Number.isNaN(d.getTime()) ? iso : new Intl.DateTimeFormat(LANG, { month: "short", day: "numeric", timeZone: "UTC" }).format(d);
+  return Number.isNaN(d.getTime()) ? iso : new Intl.DateTimeFormat(uiLocale(), { month: "short", day: "numeric", timeZone: "UTC" }).format(d);
 };
 
 // ---- focus: after a redraw, find the row's button again by its line key ----
@@ -3121,7 +3399,7 @@ function renderBudget() {
   if (!stops.length) { bud.B = null; box.innerHTML = budEmptyHtml(); }
   else if (!trip.budget) { bud.B = null; box.innerHTML = budAskHtml(); syncAsk(box); }
   else {
-    const B = Budget.compute(trip, stops);
+    const B = Budget.compute(trip, budgetStops());
     bud.B = B;
     bud.useCodes = !!B.second && symbolOf(B.main) === symbolOf(B.second);
     box.innerHTML = budPageHtml(B);
@@ -3225,65 +3503,145 @@ $("budgetBody").addEventListener("submit", (e) => {
   render();
   $("budTitleH")?.focus();
   const said = totalText();
-  bsay(t("budReady", { amount: said.charAt(0).toLocaleUpperCase(LANG) + said.slice(1), n: next.travelers }));
+  bsay(t("budReady", { amount: said.charAt(0).toLocaleUpperCase(uiLocale()) + said.slice(1), n: next.travelers }));
 });
 
 // "about 4,800 euros" for a status sentence: plain words from Intl, no symbols
 function totalText() {
-  const B = Budget.compute(trip, stops), c = B.main, v = B.estimated ? Budget.roundAbout(B.total[c], c, trip.budget) : B.total[c];
+  const B = Budget.compute(trip, budgetStops()), c = B.main, v = B.estimated ? Budget.roundAbout(B.total[c], c, trip.budget) : B.total[c];
   const said = money(v, c, { name: true });
   return B.estimated ? t("budAbout", { amount: said }) : said;
 }
 
 // ---- the page, top to bottom ----
+// Top card (the whole trip), then one table (cities x Hotel, Food, Sights), the sights lists, trains, other costs.
+// Amounts show in one currency at a time: the main one, or the second one with the € / £ switch (not saved).
+const kindOf = (est) => (est ? "round" : "exact");
+const shownCode = (B) => (bud.showSecond && B.second ? B.second : B.main);
+const BUD_DOT = '<span aria-hidden="true" class="budDot"> · </span><span class="sr">, </span>';
+const oneAmt = (totals, code, kind, bare = false) => (Number.isFinite(totals?.[code]) ? `<span class="budAmt">${amt(totals[code], code, kind, bare).html}</span>` : "");
+const plainNum = (v) => new Intl.NumberFormat(uiLocale(), { maximumFractionDigits: 0 }).format(v);
+const BUD_CATS = [["stay", "budCatStay"], ["food", "budCatFood"], ["transport", "budCatTransport"], ["tickets", "budCatTickets"], ["other", "budCatOther"]];
+
 function budPageHtml(B) {
-  const ro = !!trip.readOnly, kindOf = (est) => (est ? "round" : "exact");
-  const cats = ["stay", "transport", "tickets", "food", "other"].map((c) => {
-    const est = B.lines.some((l) => l.cat === c && l.tag === "estimate");
-    return `<div class="budCatRow"><dt>${esc(t("budCat" + c[0].toUpperCase() + c.slice(1)))}</dt><dd>${pairHtml(B.categories[c], kindOf(est))}</dd></div>`;
-  }).join("");
+  const ro = !!trip.readOnly, code = shownCode(B);
   const byKey = new Map(B.lines.map((l) => [l.key, l]));
-  const cityBlocks = B.cities.map((c) => cityBlock(B, c, byKey)).join("");
-  const between = B.between.keys.length ? `<section class="budGroup" aria-labelledby="budBetweenH"><h4 id="budBetweenH" class="budH">${tHtml("budCityHead", { city: t("budBetween"), total: H(pairHtml(B.between.totals, kindOf(B.between.estimated))) })}</h4>
-    <ul class="budLines">${B.between.keys.map((k) => lineHtml(B, byKey.get(k), null)).join("")}</ul></section>` : "";
-  const others = `<section class="budGroup" aria-labelledby="budOtherH"><h4 id="budOtherH" class="budH">${B.others.keys.length ? tHtml("budCityHead", { city: t("budOtherHead"), total: H(pairHtml(B.others.totals, "exact")) }) : esc(t("budOtherHead"))}</h4>
-    <p class="muted">${esc(t("budOtherHelp"))}</p>
-    ${B.others.keys.length ? `<ul class="budLines">${B.others.keys.map((k) => lineHtml(B, byKey.get(k), null)).join("")}</ul>` : `<p class="muted">${esc(t("budOtherNone"))}</p>`}
-    ${ro ? "" : `<button type="button" id="budAddOtherBtn" class="btnSecondary"${Budget.nextOtherKey(trip.budget) ? "" : " disabled"}>${esc(t("budAddOther"))}</button>`}</section>`;
   const noDates = B.source === "guess"
     ? `<div class="budNote"><p>${esc(t("budNoDates"))}</p>${ro ? "" : `<button type="button" id="budAddDatesBtn" class="btnSecondary">${esc(t("planAddDates"))}</button>`}</div>` : "";
+  const add = ro ? "" : `<button type="button" id="budAddOtherBtn" class="budAdd"${Budget.nextOtherKey(trip.budget) ? "" : " disabled"}><span aria-hidden="true">+</span> ${esc(t("budAddOther"))}</button>`;
   return `<h3 id="budTitleH" tabindex="-1">${esc(t("budTitle"))}</h3>
     <p class="budSetup"><span>${esc(setupText(B))}</span>${ro ? "" : ` <button type="button" id="budChangeBtn" class="rowBtn" aria-label="${esc(t("budChangeNamed", { what: setupText(B) }))}">${esc(t("budChange"))}</button>`}</p>
     ${noDates}
-    ${totalCardHtml(B)}
+    ${totalCardHtml(B, code)}
     <div id="budRateWrap" class="budRate"></div>
-    <h4 class="budH">${esc(t("budCategoriesTitle"))}</h4>
-    <dl class="budCats">${cats}</dl>
+    <div class="budSecHead"><h4 id="budCityH" class="budH">${esc(t("budByCity"))}</h4>${add}</div>
+    ${cityTableHtml(B, byKey, code)}
+    <p class="budTableNote">${tHtml("budTableNote", { green: H(`<span class="budPill">${esc(t("budGreenWord"))}</span>`) })}</p>
+    ${sightsHtml(B, byKey)}
+    ${trainsHtml(B, byKey, code)}
+    ${othersHtml(B, byKey, code)}
     <p class="muted budNotIncluded">${esc(t("budNotIncluded"))}</p>
-    ${cityBlocks}${between}${others}
     <p class="muted budFootnote">${esc(t("budFootnote"))}</p>`;
 }
 
-function totalCardHtml(B) {
-  const kind = B.estimated ? "round" : "exact", out = B.leftOut[B.main] || 0;
-  const big = pairHtml(B.total, kind);
+function totalCardHtml(B, code) {
+  const kind = B.estimated ? "round" : "exact", out = B.leftOut[code] || 0, other = code === B.main ? B.second : B.main;
+  const sub = [other ? oneAmt(B.total, other, kind) : "", B.perDay ? tHtml("budPerDayShort", { amount: H(oneAmt(B.perDay, code, kind, "vis")) }) : ""].filter(Boolean).join(BUD_DOT);
+  const sw = B.second ? `<div class="budSwitch" role="group" aria-label="${esc(t("budShowIn"))}">${[B.main, B.second].map((c, i) => {
+    const on = c === code, sym = bud.useCodes ? c : symbolOf(c);
+    return `<button type="button" id="budCur${i}" class="budSw" data-act="cur" data-second="${i}" aria-pressed="${on}" aria-label="${esc(t("budShowInNamed", { name: currencyName(c) }))}">${esc(sym)}</button>`;
+  }).join("")}</div>` : "";
+  const parts = BUD_CATS.map(([c, k]) => ({ c, name: t(k), v: B.categories[c]?.[code] })).filter((p) => Number.isFinite(p.v) && (p.c !== "other" || p.v > 0));
+  const sum = parts.reduce((s, p) => s + Math.max(0, p.v), 0);
+  const estOf = (c) => B.lines.some((l) => l.cat === c && l.tag === "estimate");
+  const bar = sum > 0 ? `<div class="budBar" role="img" aria-label="${esc(t("budBarAlt", { parts: parts.filter((p) => p.v > 0).map((p) => t("budBarPart", { name: p.name, pct: Math.round(p.v / sum * 100) })).join(", ") }))}">${
+    parts.filter((p) => p.v > 0).map((p) => `<span class="budSeg budCat-${p.c}" style="flex-grow:${p.v}"></span>`).join("")}</div>` : "";
+  const legend = parts.length ? `<ul class="budLegend">${parts.map((p) =>
+    `<li><span class="budSwatch budCat-${p.c}" aria-hidden="true"></span><span class="budLegName">${esc(p.name)}</span><strong class="budLegAmt"><span class="budAmt">${amt(p.v, code, kindOf(estOf(p.c)), "vis").html}</span></strong></li>`).join("")}</ul>` : "";
+  const pct = B.counted ? Math.min(100, Math.round(B.yours / B.counted * 100)) : 0;
   return `<section class="budTotalCard" aria-labelledby="budTotLbl">
-    <p id="budTotLbl" class="budTotLbl">${esc(t(B.estimated ? "budTotalEstimated" : "budTotalYours", { n: B.travelers }))}</p>
-    <p class="budBig">${big}</p>
-    ${B.estimated ? `<p>${tHtml("budRange", { low: H(pairHtml(B.low, "round")), high: H(pairHtml(B.high, "round")) })}</p>` : ""}
-    ${B.travelers > 1 ? `<p>${esc(t("budPerPerson"))} <span class="budAmts">${pairHtml(B.perPerson, kind)}</span></p>` : ""}
-    ${B.perDay ? `<p>${tHtml("budPerDay", { amount: H(pairHtml({ [B.main]: B.perDay[B.main] }, kind, true)) })}</p>` : ""}
-    <p class="muted">${esc(t("budYourPrices", { n: B.yours, of: B.counted }))}</p>
+    <div class="budTop"><div class="budTopMain">
+      <p id="budTotLbl" class="budTotLbl">${esc(t(B.estimated ? "budTotalEstimated" : "budTotalYours", { n: B.travelers }))}</p>
+      <p class="budBig">${oneAmt(B.total, code, kind, "vis")}</p>
+      ${sub ? `<p class="budSub">${sub}</p>` : ""}</div>${sw}</div>
+    ${B.estimated ? `<p class="budSub">${tHtml("budRange", { low: H(oneAmt(B.low, code, "round")), high: H(oneAmt(B.high, code, "round")) })}</p>` : ""}
+    ${B.travelers > 1 ? `<p class="budSub">${esc(t("budPerPerson"))} <span class="budAmts">${oneAmt(B.perPerson, code, kind)}</span></p>` : ""}
+    ${bar}${legend}
+    <div class="budProg"><span class="budProgBar" aria-hidden="true"><span style="width:${pct}%"></span></span><span class="muted">${esc(t("budYourPrices", { n: B.yours, of: B.counted }))}</span></div>
     ${out > 0 ? `<p class="budLeft">${esc(t("budLeftOut", { n: out }))}</p>` : ""}</section>`;
 }
 
-function cityBlock(B, c, byKey) {
-  const title = c.cities.length > 1 ? c.cities.join(" + ") : c.city, id = "budCity" + B.cities.indexOf(c);
-  const free = c.free.map((sid) => stopById(sid)).filter(Boolean);
-  const freeHtml = free.length ? `<details class="budFree" data-city="${esc(c.city)}"${bud.freeOpen.has(c.city) ? " open" : ""}><summary>${esc(t("budFreeGroup", { n: free.length }))}</summary>
-    <ul class="budLines">${free.map((s) => freeRowHtml(s)).join("")}</ul></details>` : "";
-  return `<section class="budGroup" aria-labelledby="${id}"><h4 id="${id}" class="budH">${tHtml("budCityHead", { city: title, total: H(pairHtml(c.totals, c.estimated ? "round" : "exact")) })}</h4>
-    <ul class="budLines">${c.keys.map((k) => lineHtml(B, byKey.get(k), c)).join("")}</ul>${freeHtml}</section>`;
+// One price cell. lines: the lines it adds up; attrs: what the button does (edit one line, or open a list).
+// Her own prices: green, bold, on a pill; estimates: gray. The words are in the label, so colour is never the only cue.
+function cellHtml(B, code, what, lines, attrs, listN = 0) {
+  const priced = lines.filter((l) => l.tag !== "none"), vals = priced.map((l) => l.totals[code]).filter(Number.isFinite);
+  const mine = priced.length > 0 && priced.every((l) => l.tag === "yours");
+  const amount = money(vals.reduce((a, b) => a + b, 0), code, { name: true });
+  let text, label, cls = mine ? "mine" : "est";
+  if (!priced.length) { text = "+"; label = t("budAddPriceNamed", { name: what }); cls = "none"; }
+  else if (!vals.length) { text = "–"; label = t("budCellNoRate", { what }); }
+  else { text = plainNum(vals.reduce((a, b) => a + b, 0)); label = t(mine ? "budCellYours" : "budCellEst", { what, amount }); }
+  const act = listN ? t("budShowList", { n: listN }) : t("budEdit");
+  if (trip.readOnly) return `<span class="budPrice ${cls}"><span aria-hidden="true">${esc(text)}</span><span class="sr">${esc(label)}</span></span>`;
+  return `<button type="button" class="budPrice ${cls}" ${attrs} aria-label="${esc(priced.length ? `${label}. ${act}` : label)}"><span aria-hidden="true">${esc(text)}</span></button>`;
+}
+
+function cityTableHtml(B, byKey, code) {
+  const sums = { stay: 0, food: 0, sights: 0, all: 0 };
+  const add = (k, v) => { if (Number.isFinite(v)) sums[k] += v; };
+  const rows = B.cities.map((c, i) => {
+    const L = c.keys.map((k) => byKey.get(k)), title = c.cities.length > 1 ? c.cities.join(" + ") : c.city;
+    const stay = L.find((l) => l.kind === "stay"), food = L.find((l) => l.kind === "food");
+    const sights = L.filter((l) => l.kind === "local" || l.kind === "stop");
+    const one = (l, what) => cellHtml(B, code, what, [l], `data-act="edit" data-key="${esc(l.key)}"`);
+    const sightsWhat = t("budSightsIn", { city: title });
+    const sightsCell = sights.length === 1 ? cellHtml(B, code, sightsWhat, sights, `data-act="edit" data-key="${esc(sights[0].key)}"`)
+      : cellHtml(B, code, sightsWhat, sights, `id="budSightsBtn${i}" data-act="sights" data-i="${i}"`, sights.length + c.free.length);
+    add("stay", stay.totals[code]); add("food", food.totals[code]); add("all", c.totals[code]);
+    add("sights", sights.reduce((s, l) => s + (Number.isFinite(l.totals[code]) ? l.totals[code] : 0), 0));
+    const nights = stay.qtyGuess ? t("budNightsGuess", { n: stay.qty }) : t("budNightsN", { n: stay.qty });
+    return `<tr><th scope="row"><span class="budCityName">${esc(title)}</span><span class="budCityNights">${esc(nights)}</span></th>
+      <td>${one(stay, lineName(stay))}</td><td>${one(food, lineName(food))}</td><td>${sightsCell}</td>
+      <td class="budTot">${Number.isFinite(c.totals[code]) ? esc(plainNum(c.totals[code])) : "–"}</td></tr>`;
+  }).join("");
+  const head = ["budColCity", "budColHotel", "budColFood", "budColSights", "budColTotal"].map((k) => `<th scope="col">${esc(t(k))}</th>`).join("");
+  return `<div class="budTableWrap"><table class="budTable" aria-labelledby="budCityH"><caption class="sr">${esc(t("budTableIn", { name: currencyName(code) }))}</caption>
+    <thead><tr>${head}</tr></thead><tbody>${rows}</tbody>
+    <tfoot><tr><th scope="row">${esc(t("budRowTotal"))}</th><td>${esc(plainNum(sums.stay))}</td><td>${esc(plainNum(sums.food))}</td><td>${esc(plainNum(sums.sights))}</td><td class="budTot">${esc(plainNum(sums.all))}</td></tr></tfoot></table></div>`;
+}
+
+// The places and prices behind each city's Sights cell: one disclosure per city; free or unknown entries stay folded inside.
+function sightsHtml(B, byKey) {
+  const items = B.cities.map((c, i) => {
+    const L = c.keys.map((k) => byKey.get(k)).filter((l) => l.kind === "local" || l.kind === "stop");
+    const free = c.free.map((sid) => stopById(sid)).filter(Boolean), list = L.length > 1 ? L : [];
+    if (!list.length && !free.length) return "";
+    const title = c.cities.length > 1 ? c.cities.join(" + ") : c.city;
+    const freeHtml = free.length ? `<details class="budFree" data-city="${esc(c.city)}"${bud.freeOpen.has(c.city) ? " open" : ""}><summary>${esc(t("budFreeGroup", { n: free.length }))}</summary>
+      <ul class="budLines">${free.map((s) => freeRowHtml(s)).join("")}</ul></details>` : "";
+    return `<details class="budSightsCity" id="budSightsCity${i}" data-city="${esc(c.city)}"${bud.freeOpen.has("s:" + c.city) ? " open" : ""}><summary>${esc(t("budSightsSum", { city: title, n: list.length + free.length }))}</summary>
+      ${list.length ? `<ul class="budLines">${list.map((l) => lineHtml(B, l, c)).join("")}</ul>` : ""}${freeHtml}</details>`;
+  }).join("");
+  return items ? `<section class="budGroup" aria-labelledby="budSightsH"><h4 id="budSightsH" class="budH">${esc(t("budSightsHead"))}</h4><p class="muted">${esc(t("budSightsHelp"))}</p>${items}</section>` : "";
+}
+
+function trainsHtml(B, byKey, code) {
+  if (!B.between.keys.length) return "";
+  const rows = B.between.keys.map((k) => {
+    const l = byKey.get(k), name = lineName(l), links = budLinksHtml(l, "budLink");
+    return `<li class="budLeg"><span class="budLegTitle">${esc(name)}</span>${cellHtml(B, code, name, [l], `data-act="edit" data-key="${esc(l.key)}"`)}
+      ${l.tag === "none" ? `<span class="budLegNote muted">${esc(t(l.reason === "flight" ? "budLegFlight" : "budNoEstimate"))}</span>` : ""}${links ? `<span class="budLegLinks">${links}</span>` : ""}</li>`;
+  }).join("");
+  return `<section class="budGroup budCard" aria-labelledby="budBetweenH"><div class="budSecHead"><h4 id="budBetweenH" class="budH">${esc(t("budBetween"))}</h4>
+    <strong class="budSecTotal">${oneAmt(B.between.totals, code, kindOf(B.between.estimated))}</strong></div><ul class="budLegs">${rows}</ul></section>`;
+}
+
+function othersHtml(B, byKey, code) {
+  const some = B.others.keys.length;
+  return `<section class="budGroup" aria-labelledby="budOtherH"><div class="budSecHead"><h4 id="budOtherH" class="budH">${esc(t("budOtherHead"))}</h4>
+    ${some ? `<strong class="budSecTotal">${oneAmt(B.others.totals, code, "exact")}</strong>` : ""}</div>
+    <p class="muted">${esc(t("budOtherHelp"))}</p>
+    ${some ? `<ul class="budLines">${B.others.keys.map((k) => lineHtml(B, byKey.get(k), null)).join("")}</ul>` : `<p class="muted">${esc(t("budOtherNone"))}</p>`}</section>`;
 }
 
 const editBtn = (key, none, name) => trip.readOnly ? "" :
@@ -3303,17 +3661,21 @@ function stayOf(c) {
   const names = c ? [c.city, ...c.cities] : [];
   return (Array.isArray(trip.stays) ? trip.stays : []).find((x) => names.includes(x.city)) || null;
 }
+// "3 nights, 1 room" / "4 days, 2 travelers" / "2 tickets": how many the price is multiplied by
+function lineQty(B, l) {
+  if (l.kind === "stay") return t(l.qtyGuess ? "budStayQtyGuess" : "budStayQty", { nights: l.qty, rooms: B.rooms });
+  if (l.kind === "food" || l.kind === "local") return t(l.qtyGuess ? "budDaysQtyGuess" : "budDaysQty", { days: l.qty, n: B.travelers });
+  return l.kind === "stop" ? t("budTicketQty", { n: B.travelers }) : "";
+}
 
 function lineHtml(B, l, c) {
   const name = lineName(l), none = l.tag === "none";
-  let detail = "", qty = "";
+  let detail = "";
+  const qty = lineQty(B, l);
   if (l.kind === "stay") {
     const stay = stayOf(c);
     detail = stay ? t("budStayAt", { name: stay.name }) : t("budNoHotel");
-    qty = t(l.qtyGuess ? "budStayQtyGuess" : "budStayQty", { nights: l.qty, rooms: B.rooms });
-  } else if (l.kind === "food" || l.kind === "local") qty = t(l.qtyGuess ? "budDaysQtyGuess" : "budDaysQty", { days: l.qty, n: B.travelers });
-  else if (l.kind === "stop") qty = t("budTicketQty", { n: B.travelers });
-  else if (l.kind === "leg") detail = t("budLegDetail", { km: new Intl.NumberFormat(LANG).format(Math.round(l.km / 10) * 10), n: B.travelers });
+  } else if (l.kind === "leg") detail = t("budLegDetail", { km: new Intl.NumberFormat(uiLocale()).format(Math.round(l.km / 10) * 10), n: B.travelers });
   const unit = none ? null : l.tag === "yours" ? l.unit : unitIn(l.unit, B.main);   // her price stays in the currency she typed
   const tag = l.tag === "yours" ? `<span class="budTag yours"><span class="ico ico-check" aria-hidden="true"></span>${esc(t("budYourPrice"))}</span>`
     : l.tag === "estimate" ? `<span class="budTag est"><span class="ico ico-est" aria-hidden="true"></span>${esc(t("budEstimate"))}</span>` : "";
@@ -3415,19 +3777,32 @@ $("budgetBody").addEventListener("click", (e) => {
   if (!trip) return;
   const edit = e.target.closest('[data-act="edit"]');
   if (edit && !trip.readOnly) return openBudEdit(edit.dataset.key, edit);
+  const sw = e.target.closest('[data-act="cur"]');
+  if (sw) { bud.showSecond = sw.dataset.second === "1"; return renderBudget(); }
+  const list = e.target.closest('[data-act="sights"]');
+  if (list) return openSights(list.dataset.i);
   const id = e.target.closest("button")?.id;
   if (id === "budChangeBtn") openBudDetails();
   else if (id === "budRateChangeBtn") openBudRate();
   else if (id === "budRateRetryBtn") fetchRates(true);
   else if (id === "budAddOtherBtn") openBudEdit(null, e.target.closest("button"));
   else if (id === "budAddDatesBtn") { openTripDialog("edit", trip.id); dlgOpener = "budAddDatesBtn"; $("tripStartInput").focus(); }
-  else if (id === "budAddPlaceBtn") { $("name").scrollIntoView({ block: "center" }); $("name").focus(); }
+  else if (id === "budAddPlaceBtn") $("addPlaceBtn").click();   // the Add a stop card lives in By city: the header button switches there and focuses the name
 });
 $("budgetBody").addEventListener("change", askChange);
-$("budgetBody").addEventListener("toggle", (e) => {                        // the free-entry lists keep their state through a redraw
-  const d = e.target;
-  if (d.matches?.("details.budFree")) d.open ? bud.freeOpen.add(d.dataset.city) : bud.freeOpen.delete(d.dataset.city);
+$("budgetBody").addEventListener("toggle", (e) => {                        // the sights and free-entry lists keep their state through a redraw
+  const d = e.target, k = d.matches?.("details.budSightsCity") ? "s:" + d.dataset.city : d.matches?.("details.budFree") ? d.dataset.city : null;
+  if (k) d.open ? bud.freeOpen.add(k) : bud.freeOpen.delete(k);
 }, true);
+// a Sights price that adds up several lines opens the list under the table and puts focus on it
+function openSights(i) {
+  const d = $("budSightsCity" + i);
+  if (!d) return;
+  d.open = true;
+  const s = d.querySelector("summary");
+  s.focus();
+  s.scrollIntoView({ block: "nearest" });
+}
 
 // ---- Travelers and style (sheet) ----
 const budDetailsDlg = $("budDetailsDialog");
@@ -3479,15 +3854,18 @@ function openBudEdit(key, opener) {
   if (isNew) key = Budget.nextOtherKey(trip.budget);
   const l = isNew ? { key, kind: "other", cat: "other", city: null, label: "", tag: "none", unit: null, estimate: null, qty: 1, per: 1, totals: {} } : lineForKey(key);
   if (!l) return;
-  bud.edit = { key, line: l, isNew };
+  bud.edit = { key, line: l, isNew, mode: "unit" };
   bud.focus = opener?.id ? "id:" + opener.id : isNew ? "id:budAddOtherBtn" : "key:" + key;
   const item = trip.budget.items?.[key], mine = l.tag === "yours";
   $("budEditTitle").textContent = isNew ? t("budOtherNew") : lineName(l);
+  const hotel = l.kind === "stay" ? stayOf(B.cities.find((c) => c.keys.includes(l.key))) : null;       // "At Hotel Dolomiti" when she chose one
+  $("budEditSub").textContent = isNew ? "" : [hotel ? t("budStayAt", { name: hotel.name }) : "", lineQty(B, l)].filter(Boolean).join(" · ");
+  $("budEditSub").hidden = !$("budEditSub").textContent;
   $("budEditInfo").innerHTML = budInfoHtml(B, l);
   $("budEditLabelRow").hidden = l.kind !== "other";
   $("budEditLabel").value = l.kind === "other" ? l.label || "" : "";
   $("budEditPriceLbl").textContent = t(PRICE_LABEL[l.kind]);
-  $("budEditPrice").value = mine ? String(item.amount).replace(".", LANG === "es" ? "," : ".") : "";
+  $("budEditPrice").value = mine ? String(item.amount).replace(".", decimalMark()) : "";
   const cur = mine ? item.currency : B.main, extra = [B.main, B.second, cur].filter(Boolean);
   $("budEditCur").innerHTML = currencyOptions(currencyList(...extra).filter((o) => extra.includes(o.code)), cur);
   const hasQty = ["stay", "food", "local"].includes(l.kind);
@@ -3501,7 +3879,9 @@ function openBudEdit(key, opener) {
   $("budEditLinks").innerHTML = budLinksHtml(l);
   $("budEditUseEstimate").hidden = !(mine && l.kind !== "other");
   $("budEditRemove").hidden = !(l.kind === "other" && !isNew);
-  $("budEditUndoRow").hidden = $("budEditUseEstimate").hidden && $("budEditRemove").hidden;
+  $("budEditUndoRow").hidden = $("budEditRemove").hidden;
+  $("budEditModeRow").hidden = !hasQty;
+  budPaintMode();
   ["budEditLabelErr", "budEditPriceErr", "budEditQtyErr"].forEach((id) => { $(id).hidden = true; });
   budEditPreview();
   budEditDlg.showModal();
@@ -3516,7 +3896,7 @@ function budInfoHtml(B, l) {
     const c = l.kind === "leg" ? B.cities.find((x) => x.city === l.from || x.cities.includes(l.from)) : B.cities.find((x) => x.keys.includes(l.key));
     if (c && l.kind !== "stop") {
       out.push(`<p class="muted">${esc(c.world || !c.country ? t("budBasisWorld")
-        : t("budBasis", { country: regionName(c.country), level: t("budLevel" + c.tier), style: styleName(B.style).toLocaleLowerCase(LANG) }))}</p>`);
+        : t("budBasis", { country: regionName(c.country), level: t("budLevel" + c.tier), style: styleName(B.style).toLocaleLowerCase(uiLocale()) }))}</p>`);
     }
     if (l.kind === "stay") {
       const usd = l.taxUSD > 0 ? { amount: l.taxUSD, currency: "USD" } : null;   // the table is in dollars: "about $5"
@@ -3526,11 +3906,19 @@ function budInfoHtml(B, l) {
   return out.join("");
 }
 
-// The links go to Google Maps and the sight's own site, with no key and nothing of hers in them but a place name.
-function budLinksHtml(l) {
-  const a = (href, text, label) => `<a class="btnSecondary" href="${esc(href)}" target="_blank" rel="noopener noreferrer" aria-label="${esc(label)}">${esc(text)} <span aria-hidden="true">↗</span></a>`;
+// The links go to Google Maps, Rome2rio and the sight's own site, with no key and nothing of hers in them but a place name.
+// Rome2rio: /map/{from}/{to}, each a name with its country in English ("San-José-Costa-Rica"), spaces as hyphens.
+// The country keeps a name like San José from landing in another country (checked live 2026-12-10).
+function rome2rioUrl(from, fromCc, to, toCc) {
+  const en = (cc) => { try { return /^[A-Z]{2}$/.test(cc || "") ? new Intl.DisplayNames("en", { type: "region" }).of(cc) || "" : ""; } catch { return ""; } };
+  const part = (name, cc) => encodeURIComponent([name, en(cc)].filter(Boolean).join(" ").trim().replace(/[\s/]+/g, "-"));
+  return `https://www.rome2rio.com/map/${part(from, fromCc)}/${part(to, toCc)}`;
+}
+function budLinksHtml(l, cls = "btnSecondary") {
+  const a = (href, text, label) => `<a class="${cls}" href="${esc(href)}" target="_blank" rel="noopener noreferrer" aria-label="${esc(label)}">${esc(text)} <span aria-hidden="true">↗</span></a>`;
   if (l.kind === "stay") return a("https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent("hotels in " + l.city), t("budCheckHotels"), t("budCheckHotelsNamed", { city: l.city }));
-  if (l.kind === "leg") return a(`https://www.google.com/maps/dir/?api=1&travelmode=transit&origin=${encodeURIComponent(l.from)}&destination=${encodeURIComponent(l.to)}`, t("budCheckTrains"), t("budCheckTrainsNamed", { from: l.from, to: l.to }));
+  if (l.kind === "leg") return a(`https://www.google.com/maps/dir/?api=1&travelmode=transit&origin=${encodeURIComponent(l.from)}&destination=${encodeURIComponent(l.to)}`, t("budCheckTrains"), t("budCheckTrainsNamed", { from: l.from, to: l.to })) +
+    a(rome2rioUrl(l.from, l.fromCc, l.to, l.toCc), t("budCompareRoutes"), t("budCompareRoutesNamed", { from: l.from, to: l.to }));
   if (l.kind === "stop") {
     const sight = l.sight ? Budget.TABLE.sights.find((s) => s.id === l.sight) : null, s = stopById(l.stopId);
     const href = sight && /^https:\/\//.test(sight.url) ? sight.url : s ? placeLink(s) : "#";
@@ -3548,16 +3936,41 @@ function budEditPreview() {
   const out = $("budEditOut"), noRate = $("budEditNoRate");
   noRate.hidden = true;
   if (price === null) { out.textContent = ""; return; }
-  const total = price * qty * e.line.per, parts = [];
+  const total = e.mode === "total" ? price : price * qty * e.line.per, parts = [];
   for (const code of [B.main, B.second].filter(Boolean)) {
     const r = code === cur ? 1 : Budget.pairRate(trip.budget, cur, code);
     if (r) parts.push(`<span class="budAmt">${amt(total * r, code, code === cur ? "exact" : "est").html}</span>`);
   }
   if (!parts.length) { out.textContent = ""; noRate.textContent = t("budNoRateHere"); noRate.hidden = false; return; }
-  out.innerHTML = tHtml("budTotalIs", { total: H(parts.join('<span aria-hidden="true" class="budDot"> · </span><span class="sr">, </span>')) });
+  const sum = H(parts.join(BUD_DOT)), l = e.line;
+  out.innerHTML = ["stay", "food", "local"].includes(l.kind) ? tHtml(l.kind === "stay" ? "budResultNights" : "budResultDays", { n: qty, rooms: B.rooms, total: sum }) : tHtml("budTotalIs", { total: sum });
 }
+// per night / per day, or the total for all of them: the saved price is always the unit price (budget.js is unchanged)
+const budQtyNow = () => (/^\d{1,2}$/.test($("budEditQty").value.trim()) ? +$("budEditQty").value.trim() : null);
+function budPaintMode() {
+  const e = bud.edit, l = e?.line;
+  if (!l || !["stay", "food", "local"].includes(l.kind)) return;
+  const stay = l.kind === "stay", total = e.mode === "total";
+  $("budModeUnit").textContent = t(stay ? "budModeNight" : "budModeDay");
+  $("budModeTotal").textContent = t(stay ? "budModeTotalNights" : "budModeTotalDays", { n: budQtyNow() ?? l.qty });
+  $("budModeUnit").setAttribute("aria-pressed", String(!total));
+  $("budModeTotal").setAttribute("aria-pressed", String(total));
+  $("budEditPriceLbl").textContent = t(total ? (stay ? "budPriceTotalStay" : "budPriceTotalFood") : PRICE_LABEL[l.kind]);
+}
+function setBudMode(mode) {
+  const e = bud.edit;
+  if (!e || e.mode === mode) return;
+  const price = parseDecimal($("budEditPrice").value), mult = (budQtyNow() ?? e.line.qty) * e.line.per;
+  if (price !== null && mult > 0) $("budEditPrice").value = String(Math.round((mode === "total" ? price * mult : price / mult) * 100) / 100).replace(".", decimalMark());
+  e.mode = mode;
+  budPaintMode();
+  budEditPreview();
+}
+$("budModeUnit").addEventListener("click", () => setBudMode("unit"));
+$("budModeTotal").addEventListener("click", () => setBudMode("total"));
 ["input", "change"].forEach((ev) => budEditDlg.addEventListener(ev, (e) => { if (e.target.matches("#budEditPrice, #budEditCur, #budEditQty")) budEditPreview(); }));
 $("budEditQty").addEventListener("input", () => {
+  budPaintMode();
   const e = bud.edit, l = e?.line, v = $("budEditQty").value.trim();
   const showPlan = !!l && ["stay", "food", "local"].includes(l.kind);
   $("budEditQtyHelp").textContent = showPlan && bud.B.source === "plan" && /^\d{1,2}$/.test(v) && +v !== l.qtyPlan
@@ -3582,14 +3995,20 @@ $("budEditForm").addEventListener("submit", (e) => {
     item.label = $("budEditLabel").value.trim();
     if (!item.label) return budErr("budEditLabelErr", t("budErrLabel"), "budEditLabel");
   }
-  const price = parseDecimal($("budEditPrice").value);
+  let price = parseDecimal($("budEditPrice").value);
   if (price === null || price > Budget.LIMITS.amount) return budErr("budEditPriceErr", t("budErrPrice"), "budEditPrice");
-  item.amount = price; item.currency = $("budEditCur").value;
+  let count = l.qty;
   if (!$("budEditQtyRow").hidden) {
     const q = $("budEditQty").value.trim();
     if (!/^\d{1,2}$/.test(q) || +q > Budget.LIMITS.qty) return budErr("budEditQtyErr", t("budErrQty"), "budEditQty");
     if (+q !== l.qtyPlan) item.qty = +q;                  // a count that matches the plan keeps following the plan
+    count = +q;
   }
+  if (ed.mode === "total") {                               // she typed the total: save the price for one night (or day)
+    if (!(count > 0)) return budErr("budEditQtyErr", t("budErrTotalQty"), "budEditQty");
+    price = Math.round(price / (count * l.per) * 100) / 100;
+  }
+  item.amount = price; item.currency = $("budEditCur").value;
   const next = Budget.setItem(trip.budget, ed.key, item);
   if (!next) return budErr("budEditPriceErr", t("budErrPrice"), "budEditPrice");
   budEditDlg.close();

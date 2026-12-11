@@ -1,0 +1,16 @@
+{
+  "_provenance": "Recorded 2026-12-10, live through the orchestrator (Firecrawl) from the MediaWiki API, prop=pageprops, ppprop=wikibase-shortdesc|wikibase_item, redirects followed. Only the fields below were kept: title and pageprops (no pageid, no image, no coordinates were recorded). The test adds a made-up pageimage and a Commons answer. 'Juliet's House' does not exist on en.wikipedia (missing). it.wikipedia has no short descriptions: its pageprops hold only wikibase_item.",
+  "en": [
+    { "asked": "Arena di Verona", "title": "Verona Arena", "pageprops": { "wikibase-shortdesc": "Ancient Roman amphitheater in Verona, Italy", "wikibase_item": "Q641556" } },
+    { "asked": "Porta Borsari", "title": "Porta Borsari, Verona", "pageprops": { "wikibase-shortdesc": "Ancient Roman gate in Verona, northern Italy", "wikibase_item": "Q1063320" } },
+    { "asked": "Porta Leoni", "title": "Porta Leoni", "pageprops": { "wikibase-shortdesc": "City gate in Verona, Italy", "wikibase_item": "Q3908725" } },
+    { "asked": "Torre dei Lamberti", "title": "Torre dei Lamberti", "pageprops": { "wikibase-shortdesc": "Medieval tower in Verona, Italy", "wikibase_item": "Q1819804" } },
+    { "asked": "Juliet's House", "missing": true }
+  ],
+  "it": [
+    { "asked": "Casa di Giulietta", "title": "Casa di Giulietta", "pageprops": { "wikibase_item": "Q3661293" } },
+    { "asked": "Porta Borsari", "title": "Porta Borsari", "pageprops": { "wikibase_item": "Q1063320" } },
+    { "asked": "Porta Leoni", "title": "Porta Leoni", "pageprops": { "wikibase_item": "Q3908725" } },
+    { "asked": "Arena di Verona", "title": "Arena di Verona", "pageprops": { "wikibase_item": "Q641556" } }
+  ]
+}

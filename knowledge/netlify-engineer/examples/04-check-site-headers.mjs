@@ -79,11 +79,11 @@ const ac = Object.fromEntries(value(agents, "content-security-policy").split(";"
 ok(ac["default-src"] === "'self'" && ac["script-src"] === "'self'", "agents CSP: default-src and script-src are 'self' only (no inline script, no outside script)");
 ok(!/unsafe-eval/.test(value(agents, "content-security-policy")), "agents CSP: no unsafe-eval");
 ok(ac["frame-ancestors"] === "'none'" && ac["object-src"] === "'none'" && ac["base-uri"] === "'none'", "agents CSP: framing, plugins and base URI blocked");
-ok(ac["connect-src"] === "'self' https://*.supabase.co", "agents CSP: connect-src is 'self' (team.json and /api/team-*) plus Supabase, and no other host (speech APIs are browser built-ins)");
+ok(ac["connect-src"] === "'self' https://pwlxdrfeavcdtpvilsbj.supabase.co", "agents CSP: connect-src is 'self' (team.json and /api/team-*) plus Supabase, and no other host (speech APIs are browser built-ins)");
 ok(!/maps\.googleapis|photon\.komoot|nominatim/.test(value(agents, "content-security-policy")), "agents CSP: no Google, Photon or Nominatim (the page doesn't load them)");
 const site = headersFor("/index.html");
 const siteRO = value(site, "content-security-policy-report-only");
-ok(["maps.googleapis.com", "photon.komoot.io", "nominatim.openstreetmap.org", "*.supabase.co", "frame-ancestors 'none'"].every((s) => siteRO.includes(s)), "site-wide report-only CSP allows Google Maps, Photon, Nominatim, Supabase and blocks framing");
+ok(["maps.googleapis.com", "photon.komoot.io", "nominatim.openstreetmap.org", "https://pwlxdrfeavcdtpvilsbj.supabase.co", "frame-ancestors 'none'"].every((s) => siteRO.includes(s)), "site-wide report-only CSP allows Google Maps, Photon, Nominatim, Supabase and blocks framing");
 ok(count(site, "content-security-policy") === 0, "site-wide policy is report-only (not enforced) until the live map is checked");
 ok(value(site, "x-frame-options") === "DENY", "site-wide X-Frame-Options: DENY (enforced framing protection)");
 ok(value(site, "x-content-type-options") === "nosniff", "site-wide X-Content-Type-Options: nosniff");
@@ -91,7 +91,8 @@ ok(value(site, "referrer-policy") === "strict-origin-when-cross-origin", "site-w
 ok(value(headersFor("/api/agents"), "cache-control") === "no-store", "/api/* is no-store (the functions also send it themselves)");
 
 // ---------- 2. browser checks ----------
-const SB = "https://testproj.supabase.co";
+// The project's own host (the only Supabase host the CSP allows); every request to it is answered by the stand-in below, never sent.
+const SB = "https://pwlxdrfeavcdtpvilsbj.supabase.co";
 const b64 = (o) => Buffer.from(JSON.stringify(o)).toString("base64url");
 const mkUser = (id, email) => ({ id, email, aud: "authenticated", role: "authenticated", app_metadata: { provider: "email" }, user_metadata: {}, identities: [], created_at: "2026-11-29T00:00:00Z" });
 const mkSession = (u) => { const exp = Math.floor(Date.now() / 1000) + 3600;

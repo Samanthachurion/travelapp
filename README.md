@@ -12,8 +12,11 @@ A simple trip planner for anywhere in the world, using Google Maps.
 
 ## My trips
 
-The site opens on **My trips**: one card per trip, most recently changed first. Each card shows the trip's cities
-in the same colors as the map, how many stops and cities it has, and which cities come first.
+The site opens on **My trips**: one big card per trip, most recently changed first (soonest first for trips with dates). Each card
+has a cover photo (from Wikimedia Commons, with its credit under the card; a tinted panel with the city name when there is none), a
+**flag pill** with the country (up to three flags; the text is the country name, or "4 countries" for several, with "+n" after the flags when there are more than three; none when the trip has no country) and a
+**countdown pill** ("In 84 days", "Today", "On now", or "Past trip"). Below the photo: the name, the dates and days, the number of
+stops and cities, and the cities. On a phone the cards are stacked; on a laptop they are a 3-column grid with **New trip** at the top right.
 
 - **New trip** (or **Create your first trip** the first time) asks only for a name, then opens the planner for it.
 - Tap a card to open that trip. **My trips** at the top-left (or the browser's Back button) returns to the list.
@@ -25,14 +28,44 @@ in the same colors as the map, how many stops and cities it has, and which citie
 - Trips are saved in your browser on this device only. A link to a trip doesn't open it on another device.
 - The map (Google Maps) loads only when you open a trip, not on the list.
 
+## English and Spanish
+
+The app speaks English and Spanish (Latin American, "tú").
+
+- **It starts in your phone's language:** Spanish if your first browser language is Spanish (`es`, `es-MX`, `es-ES`, ...), otherwise
+  English. Your own choice, once you make one, always wins.
+- **The switch** is a small **English | Español** control (each language named in itself; the chosen one is filled and checked).
+  It is in the header of **My trips** and of every page, and in the footer of every page. On a phone it is in the footer of the
+  trip page, to leave room for the plan. Choosing a language saves it on this device (it is not synced to your account) and
+  reloads the page; you stay on the same trip and the same view (By city, By day, Budget, To do), and the keyboard focus returns to the switch.
+- **Dates, numbers, money and sorting** follow the language: "8–10 mar 2027" and "12.345,5" in Spanish (decimal comma, as the Budget
+  design asks), "Mar 8 – 10, 2027" and "12,345.5" in English. The page's `lang` is set too, so screen readers, spell check, Google's place names
+  and the read-aloud voice use the same language.
+- **Still English only:** the long text of **How it works**, **Resources** and the **Setup guide** (their header, footer and
+  switch are translated; a note says so and the text is marked `lang="en"` for screen readers). The words of the app live in
+  `i18n.js` (one English and one Spanish line per key); `knowledge/qa-engineer/examples/23-language-switch.mjs` fails if a key has no Spanish.
+
+## Tips for newcomers
+
+A small card with a title and a few plain sentences tells a first-time visitor what to do, in five places: **My trips** (while you
+have no trips) and, on the trip page, **By city**, **By day**, **Budget** and **To do**. Tap **Got it** and that card goes away on this
+device for good; the others stay until you dismiss them. **How it works** on each card opens the full page. To see them again, use
+**Show tips again** at the bottom of the page. Tips are in English and Spanish, never block the page, and are not synced to your
+account. Words are in `i18n.js` (keys `tipTitle_*` and `tipBody_*`); test:
+`knowledge/ux-designer-apple-hig/examples/04-first-use-tips.mjs`.
+
 ## The trip page layout
 
 - **Phone:** the trip's name, its dates ("Mar 3 to Mar 16 · 14 days · 59 places") and **Edit trip** at the top; a short map
-  strip (about 132 px) with numbered pins and a dashed route; then **By city | By day | Budget**. The strip doesn't catch your
-  finger, so the page scrolls normally. **Expand map** opens the map full screen; **Close map** or **Esc** returns.
-- **Laptop (wider than 820 px):** the list takes about two thirds of the width and the map sits on the right third, sticky,
-  with the same **Expand map** button. The header holds the view switch and **Add a place** on one row (on a phone, **Add a
-  place** is the green + in the header, beside **Edit trip**; it jumps to the form below the list).
+  strip (180 px) with numbered pins and a dashed route; then **By city | By day | Budget | To do**. The strip sits between the header and
+  the list and never covers the list. **Hide map** folds it away and **Show map** brings it back; the choice is remembered on this
+  device. The round button at its bottom right (**Expand map**) opens the map full screen; **Close map** or **Esc** returns.
+  Budget and To do have no map.
+- **Laptop (wider than 820 px):** the map is fixed on the left (40% of the width, 420 to 560 px) and stays in view while the page
+  scrolls; the list is on the right. A small label says **Showing {city}**; as you scroll By city (or By day) the map zooms to the
+  city (or day) at the top of the list. **Whole trip** fits every pin; tapping a stop row makes its pin bigger. **Expand map** is
+  still there. The header holds the view switch and **Add a place** on one row (on a phone, **Add a place** is the green + in the
+  header, beside **Edit trip**; it jumps to the form below the list).
 - **Rows:** each stop is a compact row inside one white card: a time column (By day), a 52 px photo, the name, and a small
   line with the type, the visit time and the ticket price from the Budget ("Free" when free; estimates show plain, and screen readers hear "about"). A stop
   with a fixed time says **Fixed time** in green; the hotel is the first row ("Start"). Tap a row to open its address, note,
@@ -40,7 +73,7 @@ in the same colors as the map, how many stops and cities it has, and which citie
   By city uses the same rows, with a time column only where a stop has a fixed time.
 - **Times are a guide:** the day starts at 9:30 and adds each visit and walk (the planner's own numbers); a fixed time always
   wins. The walk from the stop before is under the time ("4 min"); rides over 3 km and far walks keep their own line.
-- **Photos** come from Wikipedia and Wikimedia Commons (free licences only), looked up only for rows near the screen. A place
+- **Photos** come from Wikipedia and Wikimedia Commons (free licences only), looked up only for rows near the screen (and, on My trips, for one cover stop per trip). A place
   without a free photo shows a pin. Each photo's author and licence are linked in the row's detail, and each card says
   "Photos from Wikimedia Commons". Wikipedia and Wikimedia Commons are sent only the place's name, its city and its
   coordinates, rounded to about 110 m: never your notes, trip name or account. Found photos are remembered in this browser for up to 90 days.
@@ -104,13 +137,31 @@ Open a trip and choose **Budget** next to **By city** and **By day**. It needs n
 - **Estimates come from a table shipped with the app** (typical prices by country and travel style, a few well-known
   sights). There are no price lookups, so every line says **Estimate** until you tap **Edit**, type the real price and save
   (it then says **Your price** and is never overwritten). Each sheet has a link to check the real price (Google Maps hotels,
-  Google Maps transit, the sight's own site). **Add a cost** covers flights, insurance and anything else.
+  Google Maps transit plus Rome2rio to compare trains, buses and flights, the sight's own site). **Add a cost** covers flights, insurance and anything else.
 - **The total** shows the whole group and each person, in the local currency and your home currency, with a likely range,
   a count of your own prices and a note when a line has no price. By category, then each city, then between cities.
 - **Exchange rate:** one free request to [Frankfurter](https://frankfurter.dev) (central bank reference rates, no key, only
   the currency codes are sent) when you open Budget, at most once per page load. The rate and its date are saved in the trip, so
   **the budget works offline with the last rate**. **Change** lets you type your own rate; **Use the latest rate** goes back.
   With no rate at all the amounts show in US dollars.
+
+## To do
+
+Open a trip and choose **To do** (the fourth view). It is a checklist for this trip, saved with it.
+
+- **At the top:** how much is done ("7 of 18 done"), and "84 days to go" when the trip has a start date.
+- **Groups by when:** Book now, A month before, A week before, My tasks, and a **Packing list** that folds open ("4 of 9").
+  Tick a box when it's done (the item is struck through). **Add something to do** puts a new item in **My tasks**, or in the
+  group you pick under the field. The **⋯** button on an item edits its words or group, or deletes it (with Undo).
+- **A starter list** the first time: travel insurance, telling your bank, offline maps, passport dates and packing basics.
+  Remove anything you don't need, then **Add to my list** (or **No thanks**). Nothing is saved until you choose, and a
+  suggestion you removed or deleted never comes back.
+- **Book ahead, only where the app knows.** For a few well-known sights with a checked, dated note (the Colosseum, Vatican
+  Museums, Uffizi, Tower of Pisa, Galleria Borghese, Brunelleschi's Dome, Galleria dell'Accademia), a "Book tickets" item marked
+  **Suggested** is offered, with that note. Other places get nothing: no suggestion never means "no booking needed". Always
+  check the official site.
+- Up to 200 items per trip, 200 characters each. Works offline and with no Google key; nothing is sent anywhere. Signed in, the
+  list syncs with the trip. English and Spanish ("Por hacer").
 
 ## Import a Google Maps list
 
@@ -140,16 +191,21 @@ Without a key, addresses are still found (using OpenStreetMap) and listed, but t
 
 ## Sign in (optional)
 
-The app works without an account, and your trip is always saved in your browser. Once sign-in is set up, a
-**Sign in** button appears at the top right:
+The app works fully without an account, and your trip is always saved in your browser. Sign-in is only for the
+site owner, so she sees the same trips on every device. There is no way to create an account in the app, and
+sign-ups are off in Supabase; the owner's account was made by hand. Once sign-in is set up, a **Sign in** button
+appears at the top right:
 
-- **Create an account** with your email and a password (at least 8 characters), then click the link in the
-  confirmation email.
-- **Sign in** with email and password, or **Continue with Google**.
+- **Sign in** with email and password. (**Continue with Google** appears once Google sign-in is set up.)
 - **Forgot password?** sends a link to choose a new password. Open it in the same browser.
-- **Account** shows who is signed in, with **Sign out**.
+- **Account** shows who is signed in, whether your trips are synced, and **Sign out**.
 
-Signing in doesn't copy your trip anywhere yet; it stays on this device.
+**Your trips on every device.** Signed in, your trips are copied to your account, so the same trips show on your phone
+and your computer. The first time you sign in on a device, the trips already on it move to your account too. A change
+is sent a moment after you make it; other devices pick it up when you open the app or within a minute while it's open.
+Deleting a trip deletes it everywhere. Offline, the app works as usual and syncs when you're back online. If you
+change the same trip on two devices while both are offline, the later change wins. Signing out keeps your trips on
+that device. A device whose trips were synced with one account never sends them to another account.
 
 To set it up (Supabase project, the `profiles` table, Google sign-in, and making yourself `super_admin`), follow
 [docs/setup-supabase-auth.md](docs/setup-supabase-auth.md). Use only the Supabase **project URL** and
@@ -157,21 +213,27 @@ To set it up (Supabase project, the `profiles` table, Google sign-in, and making
 
 ## Pages
 
+Every page has the **English | Español** switch (see above).
+
 - **Trip** (`index.html`): the planner.
 - **How it works** (`how-it-works.html`): what the app does, where your trip is saved, and how the team and the Agent
   Console work.
 - **Resources** (`resources.html`): every link the project relies on (this repo, the live site,
-  https://mcp-api.netlify.app/, the setup guide, and the official docs for each service).
+  the setup guide, and the official docs for each service).
 - **Setup guide** (`guide/`): step by step, from deploying to switching on the Agent Console.
 - **Agents** (`agents.html`): the agent team and the Agent Console. Anyone can open it from the **Agent team** link in
-  every page's footer and see the team; only a `super_admin` can chat. The header link appears once you're signed in as one.
+  every page's footer and see each agent's name and what they do; only a `super_admin` sees the console and can chat.
+  The header link appears once you're signed in as one.
 
 ## Agent Console (admins only)
 
-**Finding it:** click **Agent team** in the footer of any page. Everyone sees the team, grouped like Coordination,
-Trips & places, Design, Engineering and Safety & release (from the public `team.json`). Until chat is ready, the page
-shows a **Get your team ready** checklist: sign-in set up, signed in, you're the admin, Claude key added, GitHub token
-added. Each step links to the guide and ticks itself when done; then the message box unlocks.
+**Finding it:** click **Agent team** in the footer of any page. Visitors (signed out, or signed in without the
+`super_admin` role) see only the team: each agent's name, role and personality, grouped like Coordination, Trips & places,
+Design, Engineering and Safety & release (from the public `team.json`). Nothing to tap, no setup steps, no message box.
+The owner signs in with the small **Owner sign in** button in the header, and the console appears without a reload.
+Until chat is ready, she sees a **Get your team ready** checklist: Claude key added, GitHub token added (sign-in and the
+role are already done by then). Each step links to the guide and ticks itself when done; then the message box unlocks.
+Hiding the console from visitors is only a display choice: every `/api/` function checks the token and role itself.
 
 **Ask the whole team:** the pinned card at the top. Giulia (the orchestrator) picks 2–4 experts, they answer in
 parallel, Vittorio stress-tests big decisions, and Giulia combines it all into one answer (you can also pick the experts

@@ -1,6 +1,7 @@
 // Trip Itinerary: the words the app shows.
 // Every message app.js writes into the page comes from this table through t(key, values).
-// English, plus Spanish for the Agent Console and the footer. The language switch comes later (see docs/decisions.md).
+// English (en) and Spanish (es, Latin American, "tú"). Every key in en has a Spanish twin; knowledge/qa-engineer/examples/23-language-switch.mjs
+// checks that. Which language shows, and the "English / Español" control, are at the bottom of this file (docs/decisions.md 2026-12-11).
 // A value is either plain text or a function of the values passed to t(), used for plurals.
 
 const STRINGS = {
@@ -22,6 +23,20 @@ const STRINGS = {
     tripsCreateFirst: "Create your first trip",
     tripsMigrated: ({ n, name }) => (n === 1 ? `We saved your only stop as "${name}". Rename it any time.` : `We saved your ${n} stops as "${name}". Rename it any time.`),
     tripsGotIt: "Got it",
+    // First-use tips (app.js "Tips"). One per place; "Got it" hides it on this device. Body texts are plain HTML-free sentences.
+    tipTitle_trips: "Start a trip",
+    tipBody_trips: "A trip holds your places, days and budget. Tap Create your first trip, then add places by typing a name or pasting a Google Maps list.",
+    tipTitle_city: "Add places, we sort them",
+    tipBody_city: "Tap Add a place, type a name and pick a suggestion, or paste a Google Maps list. We group stops by city, each next stop the closest. Under each city, Ideas suggest more: tap Add, or Not for me.",
+    tipTitle_day: "Plan your days",
+    tipBody_day: "Set your trip dates, then tap Plan my days. Give a stop a fixed time if it's booked. Check opening hours shows days a place is closed.",
+    tipTitle_budget: "Your trip's cost",
+    tipBody_budget: "Tap any price to change it. Green is your price, gray is our estimate. Tap a currency symbol, such as € or £, to switch.",
+    tipTitle_todo: "Before you go",
+    tipBody_todo: "We suggest a starter list: keep what you want and remove the rest. Items are grouped by when to do them, plus a packing list.",
+    tipsShowAgain: "Show tips again",
+    tipsBackSay: "Tips are back.",
+    tipHiddenSay: "Tip hidden. To see tips again, use Show tips again at the bottom of the page.",
     tripNameOne: ({ city }) => `Trip to ${city}`,
     tripNameMore: ({ city, n }) => `Trip to ${city} and ${n} more`,
     tripNameFallback: "My first trip",
@@ -82,24 +97,29 @@ const STRINGS = {
     authSignInButton: "Sign in",
     authAccountButton: "Account",
     authTitle_signIn: "Sign in",
-    authTitle_signUp: "Create an account",
     authTitle_forgot: "Reset your password",
     authTitle_newPassword: "Choose a new password",
     authTitle_account: "Your account",
     authSubmit_signIn: "Sign in",
-    authSubmit_signUp: "Create account",
     authSubmit_forgot: "Send reset link",
     authSubmit_newPassword: "Save new password",
     authWorking: "One moment…",
     authSignedIn: "You're signed in.",
     authSignedOut: "You're signed out. Your trips are still saved on this device.",
-    authStaysSaved: "Signing in is optional. Your trips stay saved on this device either way.",
-    authSavedHere: "Your trips are saved on this device. Signing in doesn't copy them anywhere yet.",
-    authCheckEmail: ({ email }) => `Check your email (${email}) for a link to finish creating your account.`,
+    authStaysSaved: "Sign-in is only for the owner of this site, to see the same trips on every device. You don't need it: the app works fully without it, and your trips stay saved on this device.",
+    authSavedHere: "Your trips are saved in your account, so they show up wherever you sign in. Signing out keeps them on this device too.",
+    // Trip sync (sync.js), the line under it in the Account sheet
+    authSync_synced: "Trips synced",
+    authSync_syncing: "Syncing…",
+    authSync_offline: "Offline, will sync later",
+    authSync_failed: "Couldn't sync right now. We'll try again in a minute.",
+    authSync_full: "Some trips couldn't be copied to your account: it holds up to 100 trips, each up to 512 KB. They're still saved on this device.",
+    authSync_otherAccount: "The trips on this device were synced with a different account, so they aren't copied to this one.",
     authResetSent: "If an account uses that email, we've sent a link to reset the password. Open it in this browser.",
     authPasswordSaved: "Password changed. You're signed in.",
     authGoogleFailed: "Google sign-in didn't finish. Please try again.",
     authLinkFailed: "That link didn't work. It may have expired or been opened in a different browser. Ask for a new one.",
+    authLinkOtherBrowser: "That link couldn't sign you in here. Links only work in the browser where you asked for them. Ask for a new link in this browser.",
     authNeedEmail: "Enter your email address.",
     authNeedPassword: "Enter a password of at least 8 characters.",
     authError_invalid_credentials: "That email and password don't match. Try again, or reset your password.",
@@ -110,7 +130,7 @@ const STRINGS = {
     authError_over_request_rate_limit: "Too many tries. Wait a few minutes and try again.",
     authError_email_address_invalid: "Check the email address and try again.",
     authError_validation_failed: "Check the email address and try again.",
-    authError_signup_disabled: "New accounts can't be created right now.",
+    authError_signup_disabled: "Sign-in is only for the owner of this site. The app works fully without it.",
     authError_provider_disabled: "This sign-in option isn't turned on yet.",
     authError_offline: "Couldn't reach the sign-in service. Check your internet connection.",
     authError_other: "Something went wrong. Please try again.",
@@ -125,6 +145,10 @@ const STRINGS = {
     // Agent Console (agents.html, console.js). The team list is public; chat is super_admin only (the server checks).
     consoleTitle: "Agents",
     consoleIntro: "Chat with the team that builds this app. Changes they suggest are saved to GitHub only when you approve them.",
+    // What everyone else sees (agents.html): only the team's names and what each one does.
+    consoleVisitorIntro: "Meet the team of AI helpers that builds and checks this app.",
+    consoleVisitorTagline: ({ n }) => `${n} experts, each with their own job.`,
+    consoleOwnerSignIn: "Owner sign in",
     consoleLoading: "Loading the team…",
     consoleNotSetUpTitle: "Sign-in isn't set up yet",
     consoleNotSetUp: "The Agent Console needs sign-in with an admin account. The setup guide shows how to turn it on.",
@@ -187,13 +211,13 @@ const STRINGS = {
 
     // Agent Console: "Get your team ready" checklist (shown until chat is available)
     consoleReadyTitle: "Get your team ready",
-    consoleReadyIntro: "Everyone can meet the team. Only the site owner can chat with them. If that's you, here's what's left.",
+    consoleReadyIntro: "Here's what's left before you can chat with the team.",
     consoleReadyCount: ({ done, total }) => `${done} of ${total} done`,
     consoleReadyAllDone: "Your team is ready. Pick someone and say hello.",
     consoleStep1Title: "Turn on sign-in",
     consoleStep1Help: "Connect the site to Supabase so you can sign in.",
     consoleStep2Title: "Sign in",
-    consoleStep2Help: "Use your email or Google.",
+    consoleStep2Help: "Use your email and password.",
     consoleStep3Title: "Make your account the owner",
     consoleStep3Help: "One line in Supabase gives your account owner access.",
     consoleStep3Email: ({ email }) => `You're signed in as ${email}, which isn't an owner account yet.`,
@@ -430,6 +454,9 @@ const STRINGS = {
     dayPosition: ({ i, n }) => `Day ${i} of ${n}`,
     // The trip page layout: map strip, day buttons, compact rows
     yourTripTitle: "Your trip", addStopTitle: "Add a stop",
+    mapHide: "Hide map", mapShow: "Show map", mapWhole: "Whole trip", mapShowing: ({ city }) => `Showing ${city}`, mapShowingAll: "Showing the whole trip",
+    tripIn: ({ n }) => (n === 1 ? "In 1 day" : `In ${n} days`), tripToday: "Today", tripOngoing: "On now", tripPastBadge: "Past trip",
+    tripMoreCountries: ({ n }) => `+${n}`, tripCountriesN: ({ n }) => `${n} countries`, tripCountriesSr: ({ names, k }) => (k ? `${names} and ${k} more` : names),
     mapLabel: "Trip map", mapExpand: "Expand map", mapClose: "Close map", mapExpandedLabel: "Trip map, full screen",
     addPlace: "Add a place", dayStripLabel: "Days",
     dayHeadingFull: ({ i, date, city }) => `Day ${i} · ${date} · ${city}`,
@@ -597,7 +624,34 @@ const STRINGS = {
     budYourPrices: ({ n, of }) => `Your prices: ${n} of ${of === 1 ? "1 line" : `${of} lines`}`,
     budLeftOut: ({ n }) => `The total leaves out ${n === 1 ? "1 line" : `${n} lines`} with no price.`,
     budCategoriesTitle: "By category",
-    budCatStay: "Hotels", budCatTransport: "Trains and transport", budCatTickets: "Tickets", budCatFood: "Food", budCatOther: "Other",
+    budCatStay: "Hotels", budCatTransport: "Transport", budCatTickets: "Tickets", budCatFood: "Food", budCatOther: "Other",
+    // Budget layout: top card, table, sheet (2026-12)
+    budByCity: "By city", budColCity: "City", budColHotel: "Hotel", budColFood: "Food", budColSights: "Sights", budColTotal: "Total", budRowTotal: "Cities",
+    budTableIn: ({ name }) => `By city. Amounts in ${name}.`,
+    budTableNote: ({ green }) => `Tap any price to change it. ${green} is your price, gray is an estimate.`,
+    budGreenWord: "Green",
+    budNightsN: ({ n }) => (n === 1 ? "1 night" : `${n} nights`),
+    budNightsGuess: ({ n }) => (n === 1 ? "about 1 night" : `about ${n} nights`),
+    budCellEst: ({ what, amount }) => `${what}, about ${amount}, estimate`,
+    budCellYours: ({ what, amount }) => `${what}, ${amount}, your price`,
+    budCellNoRate: ({ what }) => `${what}, no exchange rate yet`,
+    budSightsIn: ({ city }) => `Sights in ${city}`,
+    budShowList: ({ n }) => `Show the ${n === 1 ? "1 line" : `${n} lines`}`,
+    budSightsHead: "Sights and getting around",
+    budSightsHelp: "Tap a Sights price above, or open a city to price each place.",
+    budSightsSum: ({ city, n }) => `${city} · ${n === 1 ? "1 line" : `${n} lines`}`,
+    budShowIn: "Show amounts in", budShowInNamed: ({ name }) => `Show amounts in ${name}`,
+    budPerDayShort: ({ amount }) => `${amount} a day`,
+    budBarAlt: ({ parts }) => `Spending by category: ${parts}.`,
+    budBarPart: ({ name, pct }) => `${name} ${pct} percent`,
+    budClose: "Close", budModeGroup: "Price is",
+    budModeNight: "Per night", budModeDay: "Per day",
+    budModeTotalNights: ({ n }) => `Total for ${n === 1 ? "1 night" : `${n} nights`}`,
+    budModeTotalDays: ({ n }) => `Total for ${n === 1 ? "1 day" : `${n} days`}`,
+    budPriceTotalStay: "Total for all nights and rooms", budPriceTotalFood: "Total for all days and travelers",
+    budResultNights: ({ n, rooms, total }) => `${n === 1 ? "1 night" : `${n} nights`}${rooms > 1 ? `, ${rooms} rooms` : ""} = ${total}`,
+    budResultDays: ({ n, total }) => `${n === 1 ? "1 day" : `${n} days`} = ${total}`,
+    budErrTotalQty: "Enter 1 or more to share a total.",
     budNotIncluded: "Flights and insurance aren't included. Add them under Other costs.",
     budCityHead: ({ city, total }) => `${city} · ${total}`,
     budLineStay: ({ city }) => `Hotel in ${city}`,
@@ -616,7 +670,7 @@ const STRINGS = {
     budLegName: ({ from, to }) => `${from} to ${to}`,
     budLegDetail: ({ km, n }) => `About ${km} km, ${n === 1 ? "1 traveler" : `${n} travelers`}`,
     budLegFlight: "Probably a flight. Not included.",
-    budBetween: "Between cities",
+    budBetween: "Trains between cities",
     budFreeGroup: ({ n }) => `${n === 1 ? "1 place" : `${n} places`} with free or unknown entry`,
     budFreeEntry: "Free or unknown entry",
     budOtherHead: "Other costs",
@@ -643,7 +697,7 @@ const STRINGS = {
     budFreeStay: "Staying with friends or in a rented home? Enter 0.",
     budTotalIs: ({ total }) => `Total: ${total}`,
     budOtherLabel: "What is it for?", budOtherPlaceholder: "e.g. Flights", budOtherNew: "New cost",
-    budUseEstimate: "Use the estimate", budRemoveCost: "Remove this cost",
+    budUseEstimate: "Use estimate", budRemoveCost: "Remove this cost",
     budNoRateHere: "No exchange rate yet. Enter one to count this price in the total.",
     budErrPrice: "Enter a price, 0 or more.", budErrQty: "Enter a whole number from 0 to 60.", budErrLabel: "Say what it is for.",
     budPriceSaved: ({ name, total }) => `Your price for ${name} is saved. Trip total: ${total}.`,
@@ -655,6 +709,8 @@ const STRINGS = {
     budCheckTicketsNamed: ({ name }) => `Check ticket prices for ${name} (opens in a new tab)`,
     budCheckTrains: "Check trains",
     budCheckTrainsNamed: ({ from, to }) => `Check trains from ${from} to ${to} (opens in a new tab)`,
+    budCompareRoutes: "Compare routes",
+    budCompareRoutesNamed: ({ from, to }) => `Compare trains, buses and flights from ${from} to ${to} on Rome2rio (opens in a new tab)`,
     budRateLine: ({ from, rate, to, date }) => `1 ${from} = ${rate} ${to}. Rate of ${date}.`,
     budRateManual: ({ from, rate, to }) => `1 ${from} = ${rate} ${to}. Your rate.`,
     budRateChange: "Change",
@@ -754,22 +810,107 @@ const STRINGS = {
     ideasBookNote_borghese: "Reservation required, even when entry is free. Visits last about 2 hours.",
     ideasBookNote_dome: "Timed entry. 463 steps, no lift.",
     ideasBookNote_accademia: "Book a timed entry.",
+    // To do tab (todo.js)
+    viewTodo: "To do",
+    todoTitle: "To do",
+    todoProgress: ({ done, total }) => `${done} of ${total} done`,
+    todoEmpty: "Nothing on your list yet",
+    todoDaysToGo: ({ n }) => (n === 1 ? "1 day to go" : `${n} days to go`),
+    todoStartsToday: "Your trip starts today",
+    todoLeftToBook: ({ n }) => (n === 1 ? "1 thing to book" : `${n} things to book`),
+    todoGroup_book: "Book now",
+    todoGroup_month: "A month before",
+    todoGroup_week: "A week before",
+    todoGroup_packing: "Packing list",
+    todoGroup_mine: "My tasks",
+    todoFoldCount: ({ done, total }) => `${done} of ${total}`,
+    todoStarterTitle: "A starter list for this trip",
+    todoSuggTitle: "Suggested for your places",
+    todoStarterHelp: "Remove anything you don't need, then add the rest to your list.",
+    todoSuggested: "Suggested",
+    todoAddAll: "Add to my list",
+    todoNoThanks: "No thanks",
+    todoRemoveSugg: ({ text }) => `Remove "${text}"`,
+    todoKept: ({ n }) => (n === 1 ? "Added 1 item to your list." : `Added ${n} items to your list.`),
+    todoNew: "Something to do",
+    todoPlaceholder: "Add something to do",
+    todoAdd: "Add",
+    todoAddTo: "Add to",
+    todoNeedText: "Type something to do first.",
+    todoFull: ({ n }) => `Your list is full (${n} items). Delete some to add more.`,
+    todoAdded: ({ text, group }) => `Added "${text}" to ${group}.`,
+    todoEditLabel: ({ text }) => `Edit or delete "${text}"`,
+    todoEditTitle: "Edit item",
+    todoEditText: "What to do",
+    todoEditGroup: "When",
+    todoDelete: "Delete item",
+    todoDeleted: ({ text }) => `Deleted "${text}".`,
+    todoSaved: "Saved.",
+    todoBookItem: ({ place }) => `Book tickets: ${place}`,
+    todoSug_passport: "Check passport expiry dates",
+    todoSug_insurance: "Buy travel insurance",
+    todoSug_bank: "Tell my bank I'm traveling",
+    todoSug_offline: "Download offline maps",
+    todoSug_packId: "Passport or ID",
+    todoSug_packCards: "Bank cards and some cash",
+    todoSug_packCharger: "Phone charger",
+    todoSug_packAdapter: "Plug adapter",
+    todoSug_packMeds: "Medicines",
+    todoSug_packShoes: "Comfortable walking shoes",
+
+    // Language switch and pages not yet translated
+    langGroupLabel: "Language / Idioma",
+    langNote: "This page is only in English for now.",
+    pagesNavLabel: "Pages",
+    photoUnknownAuthor: "Unknown author",
+
+    // Fixed text in index.html: sign-in sheet, the add-a-stop card, import, Google Maps key
+    authEmail: "Email",
+    authPassword: "Password",
+    authGoogle: "Continue with Google",
+    authOr: "or use your email",
+    authForgotIntro: "Enter your account email. We'll send you a link to choose a new password.",
+    authForgotLink: "Forgot password?",
+    authBackLink: "Back to sign in",
+    authAdmin: "Admin",
+    authSignOut: "Sign out",
+    authClose: "Close",
+    mapNoKey: "Add a Google Maps key (below the list) to see your stops on the map.",
+    clearAll: "Clear all",
+    addNameLabel: "Place name",
+    addNamePlaceholder: "Start typing, e.g. Eiffel Tower",
+    addHint: "Pick a suggestion and the address fills in for you.",
+    addAddressLabel: "Address",
+    addAddressPlaceholder: "e.g. Champ de Mars, 5 Av. Anatole France, Paris",
+    addNoteLabel: "Note (optional)",
+    addNotePlaceholder: "e.g. Tickets at 10:00",
+    addSubmit: "Add to itinerary",
+    importTitle: "Import a Google Maps list",
+    importStep1: "Open your list in Google Maps and scroll to the bottom so every place loads.",
+    importStep2: "Select the whole list, copy it, and paste it below.",
+    importPlaceholder: "Paste your Google Maps list here",
+    importButton: "Import places",
+    keyTitle: "Google Maps key",
+    keyIntro: "The map needs a Google Maps API key (Maps JavaScript API, Geocoding API and Places API (New)). It is saved only in this browser.",
+    keyPlaceholder: "Paste API key",
   },
 
-  // Spanish, for the language switch that comes later (LANG stays "en" until then). Agent Console and footer only;
-  // a key missing here falls back to English.
+  // Spanish. A key missing here would fall back to English, so add it here whenever you add one to en.
   es: {
     navTrip: "Mis viajes", navHowItWorks: "Cómo funciona", navResources: "Recursos", navGuide: "Guía de configuración", navAgents: "Agentes",
     consoleTitle: "Agentes",
     consoleIntro: "Chatea con el equipo que construye esta app. Los cambios que propongan se guardan en GitHub solo si tú los apruebas.",
+    consoleVisitorIntro: "Conoce al equipo de asistentes de IA que construye y revisa esta app.",
+    consoleVisitorTagline: ({ n }) => `${n} especialistas, cada uno con su tarea.`,
+    consoleOwnerSignIn: "Acceso de la dueña",
     consoleReadyTitle: "Prepara a tu equipo",
-    consoleReadyIntro: "Todo el mundo puede conocer al equipo. Solo la persona dueña del sitio puede chatear con él. Si eres tú, esto es lo que falta.",
+    consoleReadyIntro: "Esto es lo que falta para que puedas chatear con el equipo.",
     consoleReadyCount: ({ done, total }) => `${done} de ${total} listos`,
     consoleReadyAllDone: "Tu equipo está listo. Elige a alguien y saluda.",
     consoleStep1Title: "Activa el inicio de sesión",
     consoleStep1Help: "Conecta el sitio con Supabase para poder entrar.",
     consoleStep2Title: "Inicia sesión",
-    consoleStep2Help: "Usa tu correo o Google.",
+    consoleStep2Help: "Usa tu correo y contraseña.",
     consoleStep3Title: "Haz que tu cuenta sea la del propietario",
     consoleStep3Help: "Una línea en Supabase da acceso de propietario a tu cuenta.",
     consoleStep3Email: ({ email }) => `Has entrado como ${email}, que todavía no es una cuenta de propietario.`,
@@ -934,6 +1075,20 @@ const STRINGS = {
     tripsCreateFirst: "Crea tu primer viaje",
     tripsMigrated: ({ n, name }) => (n === 1 ? `Guardamos tu única parada como «${name}». Puedes cambiarle el nombre cuando quieras.` : `Guardamos tus ${n} paradas como «${name}». Puedes cambiarle el nombre cuando quieras.`),
     tripsGotIt: "Entendido",
+    // Consejos de primer uso (app.js "Tips")
+    tipTitle_trips: "Empieza un viaje",
+    tipBody_trips: "Un viaje reúne tus lugares, días y presupuesto. Toca «Crea tu primer viaje» y añade lugares escribiendo un nombre o pegando una lista de Google Maps.",
+    tipTitle_city: "Añade lugares, nosotros los ordenamos",
+    tipBody_city: "Toca «Añadir un lugar», escribe un nombre y elige una sugerencia, o pega una lista de Google Maps. Agrupamos por ciudad y ordenamos de la más cercana a la siguiente. En las Ideas de cada ciudad, toca «Añadir» o «No me interesa».",
+    tipTitle_day: "Planifica tus días",
+    tipBody_day: "Pon las fechas del viaje y toca «Planificar mis días». Dale hora fija a lo que ya reservaste. «Revisar horarios» avisa de los días cerrados.",
+    tipTitle_budget: "Lo que cuesta tu viaje",
+    tipBody_budget: "Toca cualquier precio para cambiarlo. Verde es tu precio y gris es nuestra estimación. Toca un símbolo de moneda, como € o £, para cambiar.",
+    tipTitle_todo: "Antes de salir",
+    tipBody_todo: "Te sugerimos una lista para empezar: conserva lo que quieras y quita el resto. Se agrupa por cuándo hacerlo, con una lista de qué llevar.",
+    tipsShowAgain: "Mostrar los consejos otra vez",
+    tipsBackSay: "Los consejos han vuelto.",
+    tipHiddenSay: "Consejo oculto. Para verlos otra vez, usa «Mostrar los consejos otra vez» al final de la página.",
     tripNameOne: ({ city }) => `Viaje a ${city}`,
     tripNameMore: ({ city, n }) => `Viaje a ${city} y ${n} más`,
     tripNameFallback: "Mi primer viaje",
@@ -966,8 +1121,15 @@ const STRINGS = {
     tripSummary: ({ stops, cities }) => `${stops} ${stops === 1 ? "parada" : "paradas"} en ${cities} ${cities === 1 ? "ciudad" : "ciudades"}`,
     emptyTrip: "Aún no hay paradas. Usa Añadir un lugar para añadir la primera.",
     authSignedOut: "Cerraste sesión. Tus viajes siguen guardados en este dispositivo.",
-    authStaysSaved: "Iniciar sesión es opcional. Tus viajes se quedan guardados en este dispositivo de todos modos.",
-    authSavedHere: "Tus viajes se guardan en este dispositivo. Iniciar sesión todavía no los copia a ningún otro sitio.",
+    authStaysSaved: "Iniciar sesión es solo para la persona dueña de este sitio, para ver los mismos viajes en todos sus dispositivos. No lo necesitas: la app funciona completa sin iniciar sesión y tus viajes se quedan guardados en este dispositivo.",
+    authSavedHere: "Tus viajes se guardan en tu cuenta, así que aparecen donde inicies sesión. Si cierras sesión, también se quedan en este dispositivo.",
+    authLinkOtherBrowser: "Ese enlace no pudo iniciar tu sesión aquí. Los enlaces solo funcionan en el navegador donde los pediste. Pide un enlace nuevo en este navegador.",
+    authSync_synced: "Viajes sincronizados",
+    authSync_syncing: "Sincronizando…",
+    authSync_offline: "Sin conexión, se sincronizará más tarde",
+    authSync_failed: "No se pudo sincronizar ahora. Lo intentaremos de nuevo en un minuto.",
+    authSync_full: "Algunos viajes no se pudieron copiar a tu cuenta: admite hasta 100 viajes de hasta 512 KB cada uno. Siguen guardados en este dispositivo.",
+    authSync_otherAccount: "Los viajes de este dispositivo se sincronizaron con otra cuenta, así que no se copian a esta.",
 
     // Fase 1: fechas, plan día por día, alojamiento, horarios, horas fijas
     tripStartLabel: "Fecha de inicio", tripEndLabel: "Fecha de fin",
@@ -1060,6 +1222,9 @@ const STRINGS = {
     dayPosition: ({ i, n }) => `Día ${i} de ${n}`,
     // Diseño de la página del viaje: mapa en franja, botones de día, filas compactas
     yourTripTitle: "Tu viaje", addStopTitle: "Añadir una parada",
+    mapHide: "Ocultar mapa", mapShow: "Mostrar mapa", mapWhole: "Todo el viaje", mapShowing: ({ city }) => `Mostrando ${city}`, mapShowingAll: "Mostrando todo el viaje",
+    tripIn: ({ n }) => (n === 1 ? "En 1 día" : `En ${n} días`), tripToday: "Hoy", tripOngoing: "En curso", tripPastBadge: "Viaje pasado",
+    tripMoreCountries: ({ n }) => `+${n}`, tripCountriesN: ({ n }) => `${n} países`, tripCountriesSr: ({ names, k }) => (k ? `${names} y ${k} más` : names),
     mapLabel: "Mapa del viaje", mapExpand: "Ampliar mapa", mapClose: "Cerrar mapa", mapExpandedLabel: "Mapa del viaje, pantalla completa",
     addPlace: "Añadir un lugar", dayStripLabel: "Días",
     dayHeadingFull: ({ i, date, city }) => `Día ${i} · ${date} · ${city}`,
@@ -1227,7 +1392,34 @@ const STRINGS = {
     budYourPrices: ({ n, of }) => `Tus precios: ${n} de ${of === 1 ? "1 línea" : `${of} líneas`}`,
     budLeftOut: ({ n }) => `El total no incluye ${n === 1 ? "1 línea" : `${n} líneas`} sin precio.`,
     budCategoriesTitle: "Por categoría",
-    budCatStay: "Hoteles", budCatTransport: "Trenes y transporte", budCatTickets: "Entradas", budCatFood: "Comida", budCatOther: "Otros",
+    budCatStay: "Hoteles", budCatTransport: "Transporte", budCatTickets: "Entradas", budCatFood: "Comida", budCatOther: "Otros",
+    // Budget layout: top card, table, sheet (2026-12)
+    budByCity: "Por ciudad", budColCity: "Ciudad", budColHotel: "Hotel", budColFood: "Comida", budColSights: "Visitas", budColTotal: "Total", budRowTotal: "Ciudades",
+    budTableIn: ({ name }) => `Por ciudad. Importes en ${name}.`,
+    budTableNote: ({ green }) => `Toca un precio para cambiarlo. ${green} es tu precio, gris es una estimación.`,
+    budGreenWord: "Verde",
+    budNightsN: ({ n }) => (n === 1 ? "1 noche" : `${n} noches`),
+    budNightsGuess: ({ n }) => (n === 1 ? "una noche" : `unas ${n} noches`),
+    budCellEst: ({ what, amount }) => `${what}, unos ${amount}, estimación`,
+    budCellYours: ({ what, amount }) => `${what}, ${amount}, tu precio`,
+    budCellNoRate: ({ what }) => `${what}, aún sin tipo de cambio`,
+    budSightsIn: ({ city }) => `Visitas en ${city}`,
+    budShowList: ({ n }) => `Ver ${n === 1 ? "1 línea" : `las ${n} líneas`}`,
+    budSightsHead: "Visitas y transporte local",
+    budSightsHelp: "Toca un precio de Visitas arriba, o abre una ciudad para poner el precio de cada lugar.",
+    budSightsSum: ({ city, n }) => `${city} · ${n === 1 ? "1 línea" : `${n} líneas`}`,
+    budShowIn: "Mostrar importes en", budShowInNamed: ({ name }) => `Mostrar importes en ${name}`,
+    budPerDayShort: ({ amount }) => `${amount} al día`,
+    budBarAlt: ({ parts }) => `Gasto por categoría: ${parts}.`,
+    budBarPart: ({ name, pct }) => `${name} ${pct} por ciento`,
+    budClose: "Cerrar", budModeGroup: "El precio es",
+    budModeNight: "Por noche", budModeDay: "Por día",
+    budModeTotalNights: ({ n }) => `Total de ${n === 1 ? "1 noche" : `${n} noches`}`,
+    budModeTotalDays: ({ n }) => `Total de ${n === 1 ? "1 día" : `${n} días`}`,
+    budPriceTotalStay: "Total de todas las noches y habitaciones", budPriceTotalFood: "Total de todos los días y viajeros",
+    budResultNights: ({ n, rooms, total }) => `${n === 1 ? "1 noche" : `${n} noches`}${rooms > 1 ? `, ${rooms} habitaciones` : ""} = ${total}`,
+    budResultDays: ({ n, total }) => `${n === 1 ? "1 día" : `${n} días`} = ${total}`,
+    budErrTotalQty: "Escribe 1 o más para repartir un total.",
     budNotIncluded: "Los vuelos y el seguro no están incluidos. Añádelos en Otros gastos.",
     budCityHead: ({ city, total }) => `${city} · ${total}`,
     budLineStay: ({ city }) => `Hotel en ${city}`,
@@ -1246,7 +1438,7 @@ const STRINGS = {
     budLegName: ({ from, to }) => `De ${from} a ${to}`,
     budLegDetail: ({ km, n }) => `Unos ${km} km, ${n === 1 ? "1 viajero" : `${n} viajeros`}`,
     budLegFlight: "Probablemente un vuelo. No incluido.",
-    budBetween: "Entre ciudades",
+    budBetween: "Trenes entre ciudades",
     budFreeGroup: ({ n }) => `${n === 1 ? "1 lugar" : `${n} lugares`} con entrada gratis o sin dato`,
     budFreeEntry: "Entrada gratis o sin dato",
     budOtherHead: "Otros gastos",
@@ -1273,7 +1465,7 @@ const STRINGS = {
     budFreeStay: "¿Te quedas con amigos o en una casa alquilada? Escribe 0.",
     budTotalIs: ({ total }) => `Total: ${total}`,
     budOtherLabel: "¿Para qué es?", budOtherPlaceholder: "p. ej. Vuelos", budOtherNew: "Nuevo gasto",
-    budUseEstimate: "Usar la estimación", budRemoveCost: "Quitar este gasto",
+    budUseEstimate: "Usar estimación", budRemoveCost: "Quitar este gasto",
     budNoRateHere: "Aún no hay tipo de cambio. Escribe uno para sumar este precio al total.",
     budErrPrice: "Escribe un precio, 0 o más.", budErrQty: "Escribe un número entero del 0 al 60.", budErrLabel: "Di para qué es.",
     budPriceSaved: ({ name, total }) => `Tu precio para ${name} está guardado. Total del viaje: ${total}.`,
@@ -1285,6 +1477,8 @@ const STRINGS = {
     budCheckTicketsNamed: ({ name }) => `Ver precios de entradas para ${name} (se abre en una pestaña nueva)`,
     budCheckTrains: "Ver trenes",
     budCheckTrainsNamed: ({ from, to }) => `Ver trenes de ${from} a ${to} (se abre en una pestaña nueva)`,
+    budCompareRoutes: "Comparar rutas",
+    budCompareRoutesNamed: ({ from, to }) => `Comparar trenes, autobuses y vuelos de ${from} a ${to} en Rome2rio (se abre en una pestaña nueva)`,
     budRateLine: ({ from, rate, to, date }) => `1 ${from} = ${rate} ${to}. Tipo del ${date}.`,
     budRateManual: ({ from, rate, to }) => `1 ${from} = ${rate} ${to}. Tu tipo de cambio.`,
     budRateChange: "Cambiar",
@@ -1384,10 +1578,159 @@ const STRINGS = {
     ideasBookNote_borghese: "Reserva obligatoria, incluso si la entrada es gratuita. Las visitas duran unas 2 horas.",
     ideasBookNote_dome: "Entrada con hora. 463 escalones, sin ascensor.",
     ideasBookNote_accademia: "Reserva una entrada con hora.",
+    // To do tab (todo.js)
+    viewTodo: "Por hacer",
+    todoTitle: "Por hacer",
+    todoProgress: ({ done, total }) => `${done} de ${total} hechas`,
+    todoEmpty: "Tu lista está vacía",
+    todoDaysToGo: ({ n }) => (n === 1 ? "Falta 1 día" : `Faltan ${n} días`),
+    todoStartsToday: "Tu viaje empieza hoy",
+    todoLeftToBook: ({ n }) => (n === 1 ? "1 cosa por reservar" : `${n} cosas por reservar`),
+    todoGroup_book: "Reservar ya",
+    todoGroup_month: "Un mes antes",
+    todoGroup_week: "Una semana antes",
+    todoGroup_packing: "Qué llevar",
+    todoGroup_mine: "Mis tareas",
+    todoFoldCount: ({ done, total }) => `${done} de ${total}`,
+    todoStarterTitle: "Una lista para empezar",
+    todoSuggTitle: "Sugerencias para tus lugares",
+    todoStarterHelp: "Quita lo que no necesites y añade el resto a tu lista.",
+    todoSuggested: "Sugerido",
+    todoAddAll: "Añadir a mi lista",
+    todoNoThanks: "No, gracias",
+    todoRemoveSugg: ({ text }) => `Quitar «${text}»`,
+    todoKept: ({ n }) => (n === 1 ? "Se añadió 1 tarea a tu lista." : `Se añadieron ${n} tareas a tu lista.`),
+    todoNew: "Algo por hacer",
+    todoPlaceholder: "Añade algo por hacer",
+    todoAdd: "Añadir",
+    todoAddTo: "Añadir a",
+    todoNeedText: "Primero escribe algo por hacer.",
+    todoFull: ({ n }) => `Tu lista está llena (${n} tareas). Elimina algunas para añadir más.`,
+    todoAdded: ({ text, group }) => `Se añadió «${text}» a ${group}.`,
+    todoEditLabel: ({ text }) => `Editar o eliminar «${text}»`,
+    todoEditTitle: "Editar tarea",
+    todoEditText: "Qué hacer",
+    todoEditGroup: "Cuándo",
+    todoDelete: "Eliminar tarea",
+    todoDeleted: ({ text }) => `Se eliminó «${text}».`,
+    todoSaved: "Guardado.",
+    todoBookItem: ({ place }) => `Reservar entradas: ${place}`,
+    todoSug_passport: "Revisar la fecha de caducidad del pasaporte",
+    todoSug_insurance: "Contratar un seguro de viaje",
+    todoSug_bank: "Avisar a mi banco del viaje",
+    todoSug_offline: "Descargar mapas sin conexión",
+    todoSug_packId: "Pasaporte o documento de identidad",
+    todoSug_packCards: "Tarjetas y algo de efectivo",
+    todoSug_packCharger: "Cargador del móvil",
+    todoSug_packAdapter: "Adaptador de enchufe",
+    todoSug_packMeds: "Medicinas",
+    todoSug_packShoes: "Calzado cómodo para caminar",
+
+    // Cuenta, direcciones, importación y mapa
+    openInGoogleMaps: "Abrir en Google Maps ↗",
+    removeStop: "Quitar",
+    removeStopNamed: ({ name }) => `Quitar ${name}`,
+    confirmClearAll: "¿Quitar todas las paradas de tu itinerario?",
+    gettingAddress: "Obteniendo la dirección…",
+    addressFilledIn: "Dirección completada. Añade una nota si quieres y pulsa Añadir.",
+    addressNotFetched: "No pudimos obtener esa dirección. Escríbela tú.",
+    findingAddress: "Buscando la dirección…",
+    addressNotFound: "No encontramos esa dirección. Prueba añadiendo la ciudad y el país, p. ej. \"5 Av. Anatole France, París, Francia\".",
+    importEmpty: "Pega primero tu lista.",
+    importProgress: ({ n, total }) => `Buscando lugares… ${n} de ${total}`,
+    importAdded: ({ n }) => (n === 1 ? "Se añadió 1 lugar." : `Se añadieron ${n} lugares.`),
+    importAlready: ({ n }) => (n === 1 ? "1 ya estaba en tu viaje." : `${n} ya estaban en tu viaje.`),
+    importMissing: ({ n }) => (n === 1 ? "No encontramos 1; añádelo con el formulario de arriba:" : `No encontramos ${n}; añádelos con el formulario de arriba:`),
+    mapKeyRejected: "Google Maps rechazó la clave de API. Revisa la clave, que Maps JavaScript API esté activada y que este sitio web tenga permiso.",
+    mapLoadFailed: "No se pudo cargar Google Maps. Revisa tu conexión a internet.",
+    authSignInButton: "Iniciar sesión",
+    authAccountButton: "Cuenta",
+    authTitle_signIn: "Iniciar sesión",
+    authTitle_forgot: "Restablecer tu contraseña",
+    authTitle_newPassword: "Elige una contraseña nueva",
+    authTitle_account: "Tu cuenta",
+    authSubmit_signIn: "Iniciar sesión",
+    authSubmit_forgot: "Enviar enlace",
+    authSubmit_newPassword: "Guardar contraseña nueva",
+    authWorking: "Un momento…",
+    authSignedIn: "Iniciaste sesión.",
+    authResetSent: "Si hay una cuenta con ese correo, te enviamos un enlace para restablecer la contraseña. Ábrelo en este navegador.",
+    authPasswordSaved: "Contraseña cambiada. Iniciaste sesión.",
+    authGoogleFailed: "No se completó el inicio de sesión con Google. Inténtalo de nuevo.",
+    authLinkFailed: "Ese enlace no funcionó. Puede que haya caducado o que lo abrieras en otro navegador. Pide uno nuevo.",
+    authNeedEmail: "Escribe tu correo electrónico.",
+    authNeedPassword: "Escribe una contraseña de al menos 8 caracteres.",
+    authError_invalid_credentials: "Ese correo y esa contraseña no coinciden. Inténtalo de nuevo o restablece tu contraseña.",
+    authError_email_not_confirmed: "Primero confirma tu correo. Revisa tu bandeja de entrada: te enviamos un enlace.",
+    authError_weak_password: "Elige una contraseña más larga, de al menos 8 caracteres.",
+    authError_same_password: "Elige una contraseña que no hayas usado antes aquí.",
+    authError_over_email_send_rate_limit: "Se enviaron demasiados correos. Espera unos minutos e inténtalo de nuevo.",
+    authError_over_request_rate_limit: "Demasiados intentos. Espera unos minutos e inténtalo de nuevo.",
+    authError_email_address_invalid: "Revisa el correo electrónico e inténtalo de nuevo.",
+    authError_validation_failed: "Revisa el correo electrónico e inténtalo de nuevo.",
+    authError_signup_disabled: "Iniciar sesión es solo para la persona dueña de este sitio. La app funciona completa sin iniciar sesión.",
+    authError_provider_disabled: "Esta forma de iniciar sesión aún no está activada.",
+    authError_offline: "No pudimos conectar con el servicio de inicio de sesión. Revisa tu conexión a internet.",
+    authError_other: "Algo salió mal. Inténtalo de nuevo.",
+    consoleChatWith: ({ name }) => `Chatear con ${name}`,
+    consoleLines: ({ add, del }) => `+${add} −${del}`,
+
+    // Idioma y páginas que aún no están traducidas
+    langGroupLabel: "Language / Idioma",
+    langNote: "Esta página todavía está solo en inglés.",
+    pagesNavLabel: "Páginas",
+    photoUnknownAuthor: "Autor desconocido",
+
+    // Texto fijo de index.html: inicio de sesión, tarjeta para añadir una parada, importación, clave de Google Maps
+    authEmail: "Correo electrónico",
+    authPassword: "Contraseña",
+    authGoogle: "Continuar con Google",
+    authOr: "o usa tu correo",
+    authForgotIntro: "Escribe el correo de tu cuenta. Te enviaremos un enlace para elegir una contraseña nueva.",
+    authForgotLink: "¿Olvidaste tu contraseña?",
+    authBackLink: "Volver a iniciar sesión",
+    authAdmin: "Admin",
+    authSignOut: "Cerrar sesión",
+    authClose: "Cerrar",
+    mapNoKey: "Añade una clave de Google Maps (debajo de la lista) para ver tus paradas en el mapa.",
+    clearAll: "Borrar todo",
+    addNameLabel: "Nombre del lugar",
+    addNamePlaceholder: "Empieza a escribir, p. ej. Torre Eiffel",
+    addHint: "Elige una sugerencia y la dirección se completa sola.",
+    addAddressLabel: "Dirección",
+    addAddressPlaceholder: "p. ej. Champ de Mars, 5 Av. Anatole France, París",
+    addNoteLabel: "Nota (opcional)",
+    addNotePlaceholder: "p. ej. Entradas a las 10:00",
+    addSubmit: "Añadir al itinerario",
+    importTitle: "Importar una lista de Google Maps",
+    importStep1: "Abre tu lista en Google Maps y baja hasta el final para que carguen todos los lugares.",
+    importStep2: "Selecciona toda la lista, cópiala y pégala abajo.",
+    importPlaceholder: "Pega aquí tu lista de Google Maps",
+    importButton: "Importar lugares",
+    keyTitle: "Clave de Google Maps",
+    keyIntro: "El mapa necesita una clave de API de Google Maps (Maps JavaScript API, Geocoding API y Places API (New)). Se guarda solo en este navegador.",
+    keyPlaceholder: "Pega la clave",
   },
 };
 
+// Which language shows (docs/decisions.md 2026-12-11): the choice saved on this device (Store.loadLang), else Spanish when the
+// phone's first language is Spanish, else English. The QA examples force Spanish by rewriting the next line to `let LANG = "es";`,
+// so the pick below only runs while it still says "en".
 let LANG = "en";
+const LANG_NAMES = Object.freeze({ en: "English", es: "Español" });   // each language is named in itself, so these are never translated
+function pickLang() {
+  try {
+    const saved = typeof Store !== "undefined" ? Store.loadLang() : null;
+    if (saved) return saved;
+    const first = (navigator.languages && navigator.languages[0]) || navigator.language || "";
+    return String(first).toLowerCase().split("-")[0] === "es" ? "es" : "en";
+  } catch { return "en"; }
+}
+if (LANG === "en") LANG = pickLang();
+// The locale for dates, numbers, money, lists and sorting. Plain "es" today, as the Budget design asks (decimal comma, "4.960 €":
+// docs/design/budget/ux.md). Latin American Spanish would be "es-419" (12,345.5): change this one line to switch, and update 19-budget-qa.mjs.
+// A function, so it follows LANG if a test changes it later.
+function uiLocale() { return LANG; }
 
 // t("stopAdded", { name, city }) -> 'Added "Louvre" in Paris.'
 // Falls back to English, then to the key itself, so a missing string never breaks the page.
@@ -1406,7 +1749,61 @@ function applyText(root = document) {
     if (el.dataset.i18nAttr) el.setAttribute(el.dataset.i18nAttr, text); else el.textContent = text;
   });
 }
+
+// ---- the "English / Español" switch ----
+// Any element with data-lang-switch="head" (header) or "foot" (footer) becomes the switch. Choosing a language saves it and reloads the
+// page, so every word, date and number is drawn again in one pass. A reload keeps the trip (it is in the URL); app.js's langKeep() adds the
+// view, and history.state carries both across the reload without touching storage.
+function setLanguage(code, where = "") {
+  if (code === LANG || !LANG_NAMES[code]) return;
+  if (typeof Store !== "undefined") Store.saveLang(code);
+  const keep = typeof langKeep === "function" ? langKeep() : {};
+  try { history.replaceState({ ...(history.state || {}), ...keep, langFocus: where }, ""); } catch { /* the reload still works */ }
+  location.reload();
+}
+
+function renderLangSwitches(root = document) {
+  root.querySelectorAll("[data-lang-switch]").forEach((host) => {
+    host.replaceChildren();
+    host.classList.add("langSwitch");
+    host.setAttribute("role", "group");
+    host.setAttribute("aria-label", t("langGroupLabel"));
+    for (const code of Object.keys(LANG_NAMES)) {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.lang = code;                                   // read in its own language by a screen reader
+      b.textContent = LANG_NAMES[code];
+      b.setAttribute("aria-pressed", String(code === LANG));
+      b.addEventListener("click", () => setLanguage(code, host.dataset.langSwitch));
+      host.append(b);
+    }
+  });
+  // After a switch the page was reloaded: put the keyboard back on the control she used.
+  const where = history.state && history.state.langFocus;
+  if (where) {
+    const host = [...document.querySelectorAll("[data-lang-switch]")].find((h) => h.dataset.langSwitch === where);
+    host?.querySelector('[aria-pressed="true"]')?.focus();
+    try { const { langFocus, ...rest } = history.state; history.replaceState(rest, ""); } catch { /* nothing to clean */ }
+  }
+}
+
+// A page whose text is not translated yet (data-lang-fixed="en") says so, and marks its text as English for screen readers.
+function markFixedPages(root = document) {
+  if (LANG === "en") return;
+  root.querySelectorAll("[data-lang-fixed]").forEach((el) => {
+    if (el.dataset.langFixed === LANG || el.querySelector(":scope > .langNote")) return;
+    el.lang = el.dataset.langFixed;
+    const note = document.createElement("p");
+    note.className = "langNote muted";
+    note.lang = LANG;
+    note.textContent = t("langNote");
+    el.prepend(note);
+  });
+}
+
 if (typeof document !== "undefined") {
-  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", () => applyText());
-  else applyText();
+  document.documentElement.lang = LANG;   // screen readers, spell check, and the language sent to Google, Wikipedia and speech
+  const start = () => { applyText(); renderLangSwitches(); markFixedPages(); };
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start);
+  else start();
 }

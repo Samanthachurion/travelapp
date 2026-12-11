@@ -13,6 +13,8 @@
 // #gateSignIn); rows are .agentRow; personality/job/knowledge moved to "About" (#about); a plain user's browser makes
 // no /api call (the server's 403 is still checked); no agent in the address opens the team; agent ids in hrefs are
 // routes, not anchors; and on keyboards Enter now sends (Shift+Enter adds a line), per the 2026-11-30 decision.
+// Update 2026-12-11 (Enzo): visitors (not set up, signed out, plain user) see only the agents' names and descriptions:
+// no checklist, no setup bar, no message box. The checklist is for the signed-in super_admin only (section 2).
 import http from "node:http";
 import os from "node:os";
 import path from "node:path";
@@ -93,6 +95,17 @@ async function adminConsole(opts = {}) {
   // The page opens "Ask the whole team" first now; these single-agent tests start in Giulia's chat as before.
   if (!opts.viewport) await p.page.click(".agentRow[data-agent='orchestrator']");
   return p;
+}
+// A visitor sees every agent's name and description and nothing of the console (no checklist, box, Send, mic, banner).
+async function visitorOnly(page) {
+  await page.waitForFunction(() => document.querySelectorAll("#agentList .agentRow").length > 0);
+  return page.evaluate(() => {
+    const seen = (sel) => [...document.querySelectorAll(sel)].some((e) => e.getClientRects().length);
+    const rows = [...document.querySelectorAll("#agentList .agentRow")];
+    return document.querySelector("#console").classList.contains("visitor") && rows.every((r) => r.tagName === "DIV" && r.querySelector(".agentName")?.textContent && r.querySelector(".agentRole")?.textContent)
+      && !["#setupChecklist", "#setupCompact", "#setupBanner", "#chat", "#msgInput", "#sendBtn", "#micBtn", "#voiceBar", "#lockedNote", "#teamAsk"].some(seen)
+      && !/Get your team ready|Continue setup|of 5 done|ANTHROPIC|GITHUB_/.test(document.body.innerText);
+  });
 }
 const ready = (page) => page.waitForFunction(() => document.querySelector("#setupChecklist").hidden && document.querySelector(".agentRow"), null, { timeout: 15000 });
 const count = (page, sel) => page.$$eval(sel, (e) => e.length);
@@ -202,8 +215,7 @@ for (const p of ["/", "/how-it-works.html", "/resources.html", "/guide/"]) {
 {
   const { context, page, log } = await newPage({ configured: false });
   await page.goto(url + "/agents.html");
-  await page.waitForSelector("#setupSteps .step[data-step='1'].todo");
-  ok(await page.evaluate(() => document.querySelector("#msgInput").readOnly) && log.api.length === 0, "not set up: team shown, box locked, no API call");
+  ok(await visitorOnly(page) && log.api.length === 0, "not set up: names and descriptions only (no checklist, no box), no API call");
   ok(await page.evaluate(() => document.querySelector("#chatStatus").getAttribute("role") === "status"), "checklist changes are announced through the status line");
   await context.close();
 }
@@ -222,14 +234,14 @@ for (const p of ["/", "/how-it-works.html", "/resources.html", "/guide/"]) {
 {
   const { context, page, log } = await newPage();
   await page.goto(url + "/agents.html");
-  await page.waitForSelector("#setupSteps .step[data-step='2'].todo #gateSignIn");
-  ok(await page.isVisible("#gateSignIn") && await page.evaluate(() => document.querySelector("#msgInput").readOnly), "signed out: Sign in is the next step, box locked");
-  await page.focus("#gateSignIn"); await page.keyboard.press("Enter");
-  ok(await page.isVisible("#authDialog"), "gate signed out: Enter on the Sign in button opens the sheet");
+  await page.waitForSelector("#accountBtn:not([hidden])");
+  ok(await visitorOnly(page) && (await page.textContent("#accountBtn")).trim() === "Owner sign in", "signed out: names and descriptions only, one 'Owner sign in' button");
+  await page.focus("#accountBtn"); await page.keyboard.press("Enter");
+  ok(await page.isVisible("#authDialog"), "signed out: Enter on Owner sign in opens the sheet");
   await page.keyboard.press("Escape");
   await signIn(page, USER.email);
-  await page.waitForFunction(() => /isn't an owner/.test(document.querySelector("#setupSteps .step[data-step='3']").textContent));
-  ok((await page.textContent("#setupSteps .step[data-step='3']")).includes(USER.email) && await page.evaluate(() => document.querySelector("#msgInput").readOnly), "plain user: step 3 names the account, box locked");
+  await page.waitForFunction(() => window.ItineraryAuth.role === "user");
+  ok(await visitorOnly(page), "plain user: names and descriptions only (no checklist naming the account, no box)");
   ok(await page.evaluate(() => !document.querySelector("#about li") && !document.querySelector("#log .bubble")) && log.api.length === 0, "plain user: no knowledge list, no chat, no /api call");
   ok(await page.isHidden(".topNav a[data-admin-only]"), "gate plain user: the Agents link stays hidden (user_metadata says super_admin, profile says user)");
   // Sign out hides the console again.
@@ -239,8 +251,8 @@ for (const p of ["/", "/how-it-works.html", "/resources.html", "/guide/"]) {
   // Admin signs out while on the console.
   const { context, page } = await adminConsole();
   await page.click("#accountBtn"); await page.click("#signOutBtn");
-  await page.waitForSelector("#setupSteps .step[data-step='2'].todo");
-  ok(await page.isVisible("#setupChecklist") && await page.evaluate(() => document.querySelector("#msgInput").readOnly), "admin signs out on the console: back to 'Sign in' as the next step, box locked");
+  await page.waitForFunction(() => document.querySelector("#console").classList.contains("visitor"));
+  ok(await visitorOnly(page) && (await page.textContent("#accountBtn")).trim() === "Owner sign in", "admin signs out on the console: back to the visitor view, 'Owner sign in' in the header");
   await context.close();
 }
 {
@@ -263,7 +275,7 @@ for (const p of ["/", "/how-it-works.html", "/resources.html", "/guide/"]) {
   const { context, page } = await newPage();
   await page.goto(url + "/agents.html");
   await signIn(page, ADMIN.email);
-  await page.waitForFunction(() => document.querySelector("#setupSteps .step.todo") && !/Checking/.test(document.querySelector("#setupSteps").textContent));
+  await page.waitForFunction(() => !document.querySelector("#console").classList.contains("visitor") && document.querySelector("#setupSteps .step.todo") && !/Checking/.test(document.querySelector("#setupSteps").textContent));
   ok(await page.evaluate(() => document.querySelector("#msgInput").readOnly) && await page.isVisible("#setupChecklist"), "server has a Supabase secret key: chat stays locked (fails closed)");
   console.log("INFO checklist says: " + (await page.textContent("#setupSteps .step.todo")));
   await context.close(); resetEnv();

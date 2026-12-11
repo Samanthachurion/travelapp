@@ -8,5 +8,5 @@ window.GOOGLE_MAPS_API_KEY = "AIzaSyDQNk9tu_jG8QHImLSs3GAsPsjN1hGIM78";
 // (starts with sb_publishable_, or the legacy "anon" key). NEVER the secret / service_role key:
 // it bypasses all security rules. The app refuses to start sign-in if it sees one.
 // Setup steps: docs/setup-supabase-auth.md
-window.SUPABASE_URL = "";
-window.SUPABASE_PUBLISHABLE_KEY = "";
+window.SUPABASE_URL = "https://pwlxdrfeavcdtpvilsbj.supabase.co";
+window.SUPABASE_PUBLISHABLE_KEY = "sb_publishable_Ob1xqTI0MMaT9vKAHBbQbA_R8DzUgi0";

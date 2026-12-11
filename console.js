@@ -5,6 +5,8 @@
 // the role on every request. Security: text from agents and files is untrusted, so it goes into the page only with
 // textContent (no innerHTML in this file). Chats are kept in memory only and end when the page is closed.
 // Words come from i18n.js (keys starting with "console").
+// Visitors (signed out, signed in without the role, or sign-in not set up) see only each agent's name and description;
+// the page starts that way (agents.html) and switches to the console when the profile's role is super_admin.
 
 (() => {
   const $ = (id) => document.getElementById(id);
@@ -37,6 +39,8 @@
   let live = null;        // /api/agents for a super_admin: { agents (with knowledge, skills), groups, setup }
   let srv = null;         // server check: null (not asked), "checking", or { status, data }
   let current = null;
+  let owner = false;      // the console is on screen (signed-in super_admin); display only, the server checks every call
+  const isOwner = () => !!(auth()?.user && auth().role === "super_admin");
   // id -> { messages, nodes, pending, draft, note, unseen }. Each chat waits on its own reply.
   const chats = new Map();
   const freshChat = () => ({ messages: [], nodes: [], pending: null, draft: "", note: "", unseen: false });
@@ -130,7 +134,7 @@
     $("setupCompactCount").textContent = tr("ReadyCount", { done, total: 5 });
     const ready = isReady();
     $("setupChecklist").hidden = ready;
-    $("setupCompact").hidden = ready;
+    $("setupCompact").hidden = ready || !owner;
     if (done > lastDone && lastDone > 0) say(tr("StepChanged", { n: done, next: next >= 0 ? tr(`Step${next + 1}Title`) : "" }));
     lastDone = done;
     syncLock();
@@ -149,7 +153,7 @@
     const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 15000);
     const { status, data } = await api("/api/agents", null, ctl.signal);
     clearTimeout(timer);
-    if (me !== checkId) return;
+    if (me !== checkId || !owner) return;
     srv = { status, data: status === 0 && ctl.signal.aborted ? { ok: false, code: "offline" } : data };
     if (status === 200 && Array.isArray(data.agents)) {
       live = { agents: data.agents, groups: data.groups?.length ? data.groups : groups(), setup: data.setup };
@@ -178,7 +182,7 @@
 
   function renderTeam() {
     const list = agents();
-    $("teamTagline").textContent = list.length ? tr("Tagline", { n: list.length }) : "";
+    $("teamTagline").textContent = list.length ? tr(owner ? "Tagline" : "VisitorTagline", { n: list.length }) : "";
     $("teamAskRole").textContent = tr("TeamRow", { lead: nameOf(LEAD) });
     if (!list.length) { $("agentList").replaceChildren(h("p", { class: "agentRole" }, tr("TeamListFailed"))); return; }
     const grp = groups().map((g) => ({ id: g.id, label: t(g.label) === g.label ? g.id : t(g.label) }));
@@ -186,14 +190,19 @@
     $("agentList").replaceChildren(...grp.map((g) => {
       const rows = list.filter((a) => (grp.some((k) => k.id === a.group) ? a.group : "other") === g.id);
       if (!rows.length) return null;
-      return h("section", { class: "agentGroup" }, h("h3", {}, g.label), h("ul", {}, rows.map((a) => h("li", {},
-        h("a", { class: "agentRow", href: "#" + encodeURIComponent(a.id), "data-agent": a.id, "aria-current": a.id === current ? "true" : null },
+      return h("section", { class: "agentGroup" }, h("h3", {}, g.label), h("ul", {}, rows.map((a) => h("li", {}, owner
+        ? h("a", { class: "agentRow", href: "#" + encodeURIComponent(a.id), "data-agent": a.id, "aria-current": a.id === current ? "true" : null },
           avatar(a),
           h("span", { class: "agentMain" },
             h("span", { class: "agentLine" }, h("span", { class: "agentName" }, a.name), h("span", { class: "chip " + a.model }, a.model),
               h("span", { class: "rowStatus", hidden: true })),
             h("p", { class: "agentRole" }, roleOf(a)),
-            h("p", { class: "agentPersona" }, a.personality || "")))))));
+            h("p", { class: "agentPersona" }, a.personality || "")))
+        // Visitors: a plain row (not a link), name and description only.
+        : h("div", { class: "agentRow" }, avatar(a),
+          h("span", { class: "agentMain" }, h("span", { class: "agentName" }, a.name),
+            h("p", { class: "agentRole" }, roleOf(a)),
+            a.personality ? h("p", { class: "agentPersona" }, a.personality) : null))))));
     }).filter(Boolean));
     syncRows();
   }
@@ -266,6 +275,42 @@
   function showTeam() {
     $("consoleBody").classList.remove("chatting");
     document.querySelector(`#teamPreview [data-agent="${CSS.escape(current || "")}"]`)?.focus();
+  }
+
+  // ---------- Visitor or owner ----------
+  // Shows the console to a signed-in super_admin and only the team list to everyone else, without a reload.
+  // Leaving the owner view (signing out) stops any running request and forgets the chats.
+  function setMode(next) {
+    if (next === owner) return;
+    owner = next;
+    $("console").classList.toggle("visitor", !owner);
+    [$("chat"), $("teamAsk"), document.querySelector("#teamPreview .skipLink")].forEach((el) => { if (el) el.hidden = !owner; });
+    const intro = $("consoleIntro");
+    if (intro) { intro.dataset.i18n = owner ? "consoleIntro" : "consoleVisitorIntro"; intro.textContent = t(intro.dataset.i18n); }
+    if (!owner) {
+      V()?.stop();
+      chats.forEach((c) => c.pending?.abort("new"));
+      chats.clear(); current = null; srv = null; live = null;
+      checkId++; // a server check still on its way is ignored when it lands (no banner for a visitor)
+      $("log").replaceChildren(); $("msgInput").value = ""; $("chatStatus").textContent = "";
+      ["voiceDialog", "micDialog"].forEach((id) => { if ($(id).open) $(id).close(); });
+      $("setupBanner").hidden = true; $("setupCompact").hidden = true;
+      $("consoleBody").classList.remove("chatting");
+      renderTeam();
+      return;
+    }
+    renderTeam();
+    const wanted = hashAgent();
+    openChat(known(wanted) ? wanted : TEAM, { push: false, focus: false, show: !!wanted || !narrow() });
+    if (narrow() && !wanted) $("consoleBody").classList.remove("chatting");
+  }
+
+  // On this page the header's sign-in button is for the owner: say so while nobody is signed in.
+  function ownerButton(a) {
+    const btn = $("accountBtn");
+    if (!btn || a?.user) return;
+    btn.textContent = tr("OwnerSignIn");
+    btn.setAttribute("aria-label", tr("OwnerSignIn"));
   }
 
   // ---------- The log ----------
@@ -811,7 +856,7 @@
   $("continueSetupBtn").addEventListener("click", () => { openChat(current || TEAM, { focus: false }); toNextStep(); });
   $("teamPreview").addEventListener("click", (e) => {
     const row = e.target.closest("[data-agent]");
-    if (!row || e.metaKey || e.ctrlKey || e.shiftKey) return;
+    if (!owner || !row || e.metaKey || e.ctrlKey || e.shiftKey) return;
     e.preventDefault();
     openChat(row.dataset.agent);
   });
@@ -829,6 +874,7 @@
   $("micStart").addEventListener("click", () => { V()?.setMicAccepted(true); $("micDialog").close(); dictate(); });
   $("micBtn").setAttribute("aria-label", tr("Mic"));
   window.addEventListener("popstate", () => {
+    if (!owner) return;
     const id = hashAgent();
     if (id && known(id)) openChat(id, { push: false, focus: false }); else showTeam();
   });
@@ -836,6 +882,8 @@
   // Sign-in changes (or settles): re-check what's ready. Only a super_admin's browser asks the server.
   let lastUser;
   function onAuth(a) {
+    ownerButton(a);
+    setMode(isOwner());
     const u = a.user?.id || null, key = u + "|" + a.role + "|" + a.ready;
     if (key === lastUser) return;
     lastUser = key;
@@ -846,10 +894,7 @@
 
   (async () => {
     await loadTeam();
-    renderTeam();
-    const wanted = hashAgent();
-    openChat(known(wanted) ? wanted : TEAM, { push: false, focus: false, show: !!wanted || !narrow() });
-    if (narrow() && !wanted) $("consoleBody").classList.remove("chatting");
+    renderTeam(); // the visitor list; setMode(true) turns it into the console for a super_admin
     renderChecklist();
     const a = auth();
     if (!a) return;
