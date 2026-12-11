@@ -73,23 +73,39 @@ for (const [w, h] of [[390, 800], [1280, 800]]) {
 // Before the fix this ended on "Nothing to suggest in Paris right now" (an empty answer taken as "nothing here" and cached).
 const days = (n) => Object.fromEntries(Array.from({ length: 60 }, (_, i) => ["2026-10-" + i, n]));
 const pg = (title, desc, lat, lon, d, q) => ({ title, coordinates: [{ lat, lon }], pageprops: { wikibase_item: q, "wikibase-shortdesc": desc }, pageviews: days(d) });
-const PARIS = [pg("Eiffel Tower", "Wrought-iron lattice tower in Paris, France", 48.8584, 2.2945, 9000, "Q243"), pg("Musée du quai Branly – Jacques Chirac", "Museum in Paris, France", 48.8611, 2.2978, 2500, "Q238143"),
-  pg("Musée Rodin", "Museum in Paris", 48.8553, 2.3158, 1800, "Q1085168"), pg("Trocadéro Gardens", "Gardens in Paris", 48.8616, 2.2893, 900, "Q1066138"), pg("Rue Cler", "Street in Paris", 48.8571, 2.3059, 200, "Q1")];
-for (const mode of ["wikidata-500", "wikidata-empty", "wikidata-error-body", "everything-fails"]) {
+// Titles and order are the REAL top of generator=search nearcoord:5km,48.86,2.29 sorted by incoming_links (fetched 2026-12-11); descriptions, Q ids,
+// coordinates and views are written by hand. The nearest-50 list is the real kind of answer: streets, embassies, a telescope.
+const POP = [["Paris", "Capital of France", 48.8566, 2.3522], ["Louvre", "Art museum in Paris, France", 48.8606, 2.3376], ["French Third Republic", "Government of France 1870-1940", 48.85, 2.35],
+  ["European Space Agency", "Space agency", 48.8467, 2.3004], ["National Assembly (France)", "Lower house of the French Parliament", 48.8611, 2.3184], ["Eiffel Tower", "Wrought-iron lattice tower in Paris, France", 48.8584, 2.2945],
+  ["Notre-Dame de Paris", "Cathedral in Paris, France", 48.853, 2.3499], ["Académie Française", "French learned society", 48.8575, 2.3375], ["Centre Pompidou", "Modern art museum in Paris", 48.8607, 2.3522],
+  ["Arc de Triomphe", "Triumphal arch in Paris, France", 48.8738, 2.295], ["Musée d'Orsay", "Art museum in Paris, France", 48.86, 2.3266], ["Liberation of Paris", "1944 battle", 48.85, 2.35],
+  ["Palais Garnier", "Opera house in Paris", 48.872, 2.3316], ["Montmartre", "Hill in Paris", 48.8867, 2.3431], ["Panthéon", "Mausoleum in Paris", 48.8462, 2.3464], ["Sorbonne University", "University in Paris", 48.8486, 2.3431],
+  ["Les Invalides", "Complex of buildings in Paris", 48.8555, 2.3126], ["Place de la Concorde", "Public square in Paris", 48.8656, 2.3212], ["Hermès", "French luxury goods manufacturer", 48.8686, 2.3197],
+  ["Stade Roland Garros", "Tennis stadium in Paris", 48.8467, 2.2496], ["Paris 16th arrondissement", "District in Paris", 48.8637, 2.2769]]
+  .map(([t, d, la, lo], i) => pg(t, d, la, lo, 4000 - i * 100, "Q" + (500 + i)));
+const NEAR = [["Great Paris Exhibition Telescope", "Former telescope", 48.8591, 2.2913], ["Jardins du Trocadéro", "Gardens in Paris", 48.8616, 2.2893], ["Pont d'Iéna", "Bridge in Paris", 48.8613, 2.2928],
+  ["Rue Cler", "Street in Paris", 48.8571, 2.3059], ["École Militaire", "School in Paris", 48.8548, 2.3063], ["Champ de Mars", "Public greenspace in Paris", 48.8556, 2.2986], ["Musée du quai Branly – Jacques Chirac", "Museum in Paris, France", 48.8611, 2.2978]]
+  .map(([t, d, la, lo], i) => pg(t, d, la, lo, 1500 - i * 100, "Q" + (700 + i)));
+const FAR = pg("Far away castle", "Castle in Normandy", 49.5, 1.0, 9000, "Q900");     // outside the radius: dropped
+for (const mode of ["wikidata-500", "wikidata-empty", "wikidata-error-body", "wikidata-slow", "everything-fails"]) {
   const { page, errors } = await open(1280, 800);
-  await page.route("**query.wikidata.org/**", (r) => r.fulfill(mode === "wikidata-500" ? { status: 500, body: "java.util.concurrent.TimeoutException" } : { json: mode === "wikidata-empty" ? { results: { bindings: [] } } : { error: "timeout" } }));
-  await page.route("**en.wikipedia.org/**", (r) => mode === "everything-fails" ? r.fulfill({ status: 503, body: "down" }) : r.fulfill({ json: { batchcomplete: true, query: { pages: new URL(r.request().url()).searchParams.get("generator") === "geosearch" ? PARIS : [] } } }));
+  await page.route("**query.wikidata.org/**", (r) => mode === "wikidata-slow" ? null : r.fulfill(mode === "wikidata-500" ? { status: 500, body: "java.util.concurrent.TimeoutException" } : { json: mode === "wikidata-empty" ? { results: { bindings: [] } } : { error: "timeout" } }));
+  await page.route("**en.wikipedia.org/**", (r) => mode === "everything-fails" ? r.fulfill({ status: 503, body: "down" }) : r.fulfill({ json: { batchcomplete: true, query: { pages: (() => { const g = new URL(r.request().url()).searchParams.get("generator"); return g === "search" ? [...POP, FAR] : g === "geosearch" ? NEAR : []; })() } } }));
   await page.route("**nominatim**", (r) => r.fulfill({ json: [{ display_name: "Eiffel Tower, Paris", lat: 48.8584, lon: 2.2945, address: { city: "Paris" } }] }));
   await page.goto(url + "/"); await newTrip(page);
   await page.fill("#name", "Eiffel Tower"); await page.press("#name", "Escape"); await page.fill("#address", "Eiffel Tower, Paris"); await page.click("#addBtn");
   await page.waitForSelector("#groups .group", { timeout: 15000 });
-  await page.waitForSelector("#groups .ideasBlock .ideaList li:not(.ideaSkel), #groups .ideasBlock .ideasMsg", { timeout: 8000 });
+  await page.waitForSelector("#groups .ideasBlock .ideaList li:not(.ideaSkel), #groups .ideasBlock .ideasMsg", { timeout: mode === "wikidata-slow" ? 20000 : 8000 });
   const txt = await page.textContent("#groups .ideasBlock");
   if (mode === "everything-fails") {
     ok(await page.locator('#groups [data-idea="retry"]').count() === 1 && !/Nothing to suggest/.test(txt), "Paris, " + mode + ": Retry shown, not 'Nothing to suggest'");
   } else {
     ok(await page.locator("#groups .ideasBlock .ideaList li:not(.ideaSkel)").count() > 0, "Paris, " + mode + ": ideas come from the geosearch fallback");
     ok(!/Nothing to suggest/.test(txt), "Paris, " + mode + ": no 'Nothing to suggest'");
+    
+    const all = await page.textContent("#groups .ideasBlock");
+    ok(/Louvre/.test(all) || /Notre-Dame/.test(all) || /Orsay/.test(all) || /Arc de Triomphe/.test(all), "Paris, " + mode + ": big sights (Louvre, Notre-Dame, Orsay, Arc de Triomphe) are among the ideas");
+    ok(!/Hermès|Space Agency|Far away|Sorbonne|Telescope/.test(all), "Paris, " + mode + ": companies, agencies, far-away places and a telescope are not ideas");
     ok((await page.evaluate(() => localStorage.getItem("itinerary-ideas-v1") || "")).indexOf('"rows":[]') < 0, "Paris, " + mode + ": no empty result cached");
   }
   ok(errors.length === 0, "Paris, " + mode + ": no page errors " + errors.join("; "));

@@ -332,9 +332,9 @@ wikiBody = (p) => ({ batchcomplete: true, query: { pages: [
   { pageid: 3, title: "Roma Termini railway station", coordinates: [{ lat: 41.9, lon: 12.5 }], pageprops: { wikibase_item: "Q2", "wikibase-shortdesc": "Railway station in Rome" }, pageviews: { "2026-12-01": 90000 } },
   { pageid: 4, title: "Some bakery", coordinates: [{ lat: 41.9, lon: 12.5 }], pageprops: { wikibase_item: "Q3", "wikibase-shortdesc": "Bakery" }, pageviews: { "2026-12-01": 90000 } } ] } });
 g = await Ideas.forCity(ROMA);
-const gc = calls.find((c) => c.url.host === "en.wikipedia.org").url.searchParams;
+const wk = calls.filter((c) => c.url.host === "en.wikipedia.org").map((c) => c.url.searchParams), gc = wk.find((x) => x.get("generator") === "geosearch"), sch = wk.find((x) => x.get("generator") === "search");
 ok(g.source === "geosearch" && names(g.items).join() === "Pantheon, Rome" && g.items[0].sitelinks === null && g.items[0].type === "churches", "fallback: keeps a described sight, drops streets, stations and shops; sitelinks unknown (null)");
-ok(gc.get("ggscoord") === "41.90|12.50" && gc.get("generator") === "geosearch", "fallback: the centre is rounded to 2 decimals here too");
+ok(gc.get("ggscoord") === "41.90|12.50" && /^nearcoord:\d+km,41\.90,12\.50$/.test(sch.get("gsrsearch")) && sch.get("gsrsort") === "incoming_links_desc", "fallback: the centre is rounded to 2 decimals in both lists (nearest and most linked)");
 ok(Ideas.rank(g.items, { interests: [], stops: [], hidden: [], days: 3 }).length === 1, "fallback: its items rank (views alone)");
 
 // ---- cache size cap ----
