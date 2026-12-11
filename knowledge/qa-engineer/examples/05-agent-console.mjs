@@ -28,17 +28,17 @@ const stubs = await startStubs({
   files: { "README.md": "# Trip Itinerary\n\nA trip planner.\n", "app.js": "// app\n" },
   tokens: { [S_ADMIN.access_token]: { ...ADMIN, role: "super_admin" }, [S_USER.access_token]: { ...USER, role: "user", user_metadata: { role: "super_admin" } } },
 });
-const config = (on) => `window.GOOGLE_MAPS_API_KEY = ""; window.SUPABASE_URL = ${JSON.stringify(on ? SB : "")}; window.SUPABASE_PUBLISHABLE_KEY = ${JSON.stringify(on ? "sb_publishable_test" : "")};`;
+const config = (on, chat = true) => `window.GOOGLE_MAPS_API_KEY = ""; window.SUPABASE_URL = ${JSON.stringify(on ? SB : "")}; window.SUPABASE_PUBLISHABLE_KEY = ${JSON.stringify(on ? "sb_publishable_test" : "")}; window.AGENT_CHAT_ON = ${chat};`;
 const { server, url } = await serveConsole({ env: stubs.env });
 const browser = await playwright().chromium.launch();
 
-async function newPage({ configured = true, viewport } = {}) {
+async function newPage({ configured = true, chat = true, viewport } = {}) {
   const context = await browser.newContext({ serviceWorkers: "block", ...(viewport ? { viewport, isMobile: true, hasTouch: true } : {}) });
   const page = await context.newPage();
   const log = { errors: [], api: [] };
   page.on("pageerror", (e) => log.errors.push(e.message));
   page.on("response", (r) => { if (r.url().includes("/api/")) log.api.push(`${r.request().method()} ${new URL(r.url()).pathname} ${r.status()}`); });
-  await page.route("**/config.js", (r) => r.fulfill({ contentType: "text/javascript", body: config(configured) }));
+  await page.route("**/config.js", (r) => r.fulfill({ contentType: "text/javascript", body: config(configured, chat) }));
   await page.route("**photon.komoot.io/**", (r) => r.fulfill({ json: { features: [] } }));
   await page.route(SB + "/**", async (r) => {
     const req = r.request(), u = new URL(req.url()), body = req.postDataJSON?.() ?? null;
@@ -304,6 +304,18 @@ await context.close();
   ok(await page.evaluate(() => document.documentElement.scrollWidth) <= 390, "guide on a phone: no sideways scrolling");
   await page.screenshot({ path: "/tmp/qa-guide-phone.png", fullPage: true });
   ok(log.errors.length === 0, "pages: no page errors");
+  await context.close();
+}
+
+// 9. Chat off (config.js AGENT_CHAT_ON = false, the live setting since 2026-12-11): the owner signed in sees the visitor list too, no checklist, no /api calls.
+{
+  const { context, page, log } = await newPage({ chat: false });
+  await page.goto(url + "/agents.html");
+  await signIn(page, ADMIN.email);
+  await page.waitForTimeout(500);
+  await visitorView(page, "chat off, owner signed in");
+  ok(log.api.length === 0, "chat off: no /api calls (" + log.api.join(", ") + ")");
+  ok(log.errors.length === 0, "chat off: no page errors");
   await context.close();
 }
 

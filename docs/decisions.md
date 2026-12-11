@@ -816,3 +816,11 @@ See `docs/personalization.md` for all of the user's preferences.
   or Google Play via a Trusted Web Activity. Not planned.
 - **Not done:** `display_override` with `window-controls-overlay` (would need header changes), an in-app Install button.
 - **Owner:** `mobile-pwa` (Nico); `netlify-engineer` for the headers; `security` to review.
+
+## 2026-12-11: Agent Console chat is off; the owner sees the team list like visitors
+
+- The owner decided not to set up the chat (no `GITHUB_TOKEN` or `ANTHROPIC_API_KEY` in Netlify) and asked to hide the
+  "Get your team ready" checklist.
+- `window.AGENT_CHAT_ON = false` in config.js. With it off, console.js keeps everyone, a signed-in super_admin too, on the
+  visitor view (names and descriptions) and makes no `/api/` calls. Set it to `true` after adding both keys to turn the
+  console back on. The Netlify Functions still check the token and role on every request either way.

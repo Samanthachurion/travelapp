@@ -248,7 +248,8 @@ Every page has the **English | Español** switch (see above).
 `super_admin` role) see only the team: each agent's name, role and personality, grouped like Coordination, Trips & places,
 Design, Engineering and Safety & release (from the public `team.json`). Nothing to tap, no setup steps, no message box.
 The owner signs in with the small **Owner sign in** button in the header, and the console appears without a reload.
-Until chat is ready, she sees a **Get your team ready** checklist: Claude key added, GitHub token added (sign-in and the
+The chat is turned off for now (`window.AGENT_CHAT_ON = false` in config.js), so she sees the same team list as
+visitors. With it on, until chat is ready, she sees a **Get your team ready** checklist: Claude key added, GitHub token added (sign-in and the
 role are already done by then). Each step links to the guide and ticks itself when done; then the message box unlocks.
 Hiding the console from visitors is only a display choice: every `/api/` function checks the token and role itself.
 

@@ -99,7 +99,7 @@ const mkSession = (u) => { const exp = Math.floor(Date.now() / 1000) + 3600;
   return { access_token: `${b64({ alg: "HS256", typ: "JWT" })}.${b64({ sub: u.id, email: u.email, role: "authenticated", exp })}.sig`, token_type: "bearer", expires_in: 3600, expires_at: exp, refresh_token: "r-" + u.id, user: u }; };
 const ADMIN = mkUser("11111111-1111-1111-1111-111111111111", "ana@example.com");
 const S_ADMIN = mkSession(ADMIN);
-const configSB = `window.GOOGLE_MAPS_API_KEY = ""; window.SUPABASE_URL = ${JSON.stringify(SB)}; window.SUPABASE_PUBLISHABLE_KEY = "sb_publishable_test";`;
+const configSB = `window.GOOGLE_MAPS_API_KEY = ""; window.SUPABASE_URL = ${JSON.stringify(SB)}; window.SUPABASE_PUBLISHABLE_KEY = "sb_publishable_test"; window.AGENT_CHAT_ON = true;`;
 const configOff = `window.GOOGLE_MAPS_API_KEY = ""; window.SUPABASE_URL = ""; window.SUPABASE_PUBLISHABLE_KEY = "";`;
 const GOOGLE_STUB = `
   class X { addListener(){} setMap(){} setCenter(){} setZoom(){} getZoom(){return 5} fitBounds(){} panTo(){} setContent(){} open(){} extend(){} getCenter(){} getPosition(){} }

@@ -9,6 +9,7 @@
 // the page starts that way (agents.html) and switches to the console when the profile's role is super_admin.
 
 (() => {
+  const CHAT_ON = window.AGENT_CHAT_ON === true;   // config.js: the chat is off until the owner adds the Netlify keys
   const $ = (id) => document.getElementById(id);
   const tr = (key, values) => t("console" + key, values);
   const auth = () => window.ItineraryAuth;
@@ -883,12 +884,12 @@
   let lastUser;
   function onAuth(a) {
     ownerButton(a);
-    setMode(isOwner());
+    setMode(CHAT_ON && isOwner());           // chat off (config.js): the owner sees the visitor list too
     const u = a.user?.id || null, key = u + "|" + a.role + "|" + a.ready;
     if (key === lastUser) return;
     lastUser = key;
     if (!u) { srv = null; live = null; $("setupBanner").hidden = true; renderTeam(); }
-    if (u && a.role === "super_admin") checkServer();
+    if (CHAT_ON && u && a.role === "super_admin") checkServer();
     else { srv = null; renderChecklist(); if (current) openChat(current, { push: false, focus: false, show: $("consoleBody").classList.contains("chatting") }); }
   }
 

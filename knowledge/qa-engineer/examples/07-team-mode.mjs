@@ -42,7 +42,7 @@ const stubs = await startStubs({
 });
 const { server, url } = await serveConsole({ env: stubs.env });
 const browser = await playwright().chromium.launch();
-const config = (on) => `window.GOOGLE_MAPS_API_KEY = ""; window.SUPABASE_URL = ${JSON.stringify(on ? SB : "")}; window.SUPABASE_PUBLISHABLE_KEY = ${JSON.stringify(on ? "sb_publishable_test" : "")};`;
+const config = (on) => `window.GOOGLE_MAPS_API_KEY = ""; window.SUPABASE_URL = ${JSON.stringify(on ? SB : "")}; window.SUPABASE_PUBLISHABLE_KEY = ${JSON.stringify(on ? "sb_publishable_test" : "")}; window.AGENT_CHAT_ON = true;`;
 const I18N = readFileSync(ROOT + "i18n.js", "utf8");
 
 // Fake speech, installed before voice.js loads. window.__speech records what was said and what was started.
