@@ -3,7 +3,7 @@
 This follows the professor's structure from "The Art of the SaaS Pitch": the pain, a real person, the after picture,
 the live demo, the story with data, how it makes money, why I win, and the ask.
 
-About 840 spoken words, which is about 7 minutes at a calm pace. Bold lines are what you do on screen. The times tell
+About 850 spoken words, which is about 7 minutes at a calm pace. Bold lines are what you do on screen. The times tell
 you where you should be, so you can check the clock. Each part matches a slide.
 
 Before you start: open https://tripsg.netlify.app in Edge or Chrome, signed out, with an empty trip, and keep your
@@ -51,10 +51,14 @@ is the closest one left, so you don't walk back and forth."
 closed on Mondays, so the app moves it to another day and tells me why. That's the mistake that ruins a day, caught
 before the trip."
 
-**Open Budget, then To do. Switch to Español at the bottom, then point at Install app.**
+**Tap the share icon under Edit trip.**
 
-"Budget estimates costs in the local currency. To do has a checklist and a packing list. It works
-in English and Spanish, and it installs like an app on a laptop or a phone."
+"And I send the whole plan to my friends with one tap. They open the link and get their own copy."
+
+**Open Budget, then To do. Switch to Español at the bottom.**
+
+"Budget estimates costs in the local currency. To do has a checklist and a packing list. And it works in English and
+Spanish."
 
 ## 5. The story in data (3:15 to 4:00) · slide 6
 
