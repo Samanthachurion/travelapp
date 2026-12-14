@@ -48,6 +48,23 @@ applies to this app.
   whole trip; opening it gives the recipient their own copy. No shared live trip and no server.
 - **Why:** Works on the static site and the Netlify Free plan, and keeps every person's edits separate.
   A live shared trip would need Netlify Functions and storage (see the Netlify engineer's notes).
+- **Built 2026-12-14 (Vittorio):** **Share trip** in the trip bar (a round icon under Edit trip, so the name keeps its width) and on each
+  card with places. Phones: the share sheet; elsewhere the clipboard ("Link copied..."); if both fail, the link in a selected read-only field.
+  - **Format:** `https://<site>/#share=z.<base64url(deflate-raw(JSON))>` (`CompressionStream`), or `j.<base64url(JSON)>` where the
+    browser can't compress. The JSON has `v: 1`; a higher `v` says "made with a newer version". Code: `share.js` (`Share.link`,
+    `Share.read`), `Store.importTrip`. A 57-stop Italy trip (long names, full addresses, place ids, notes, days, budget) is **5,834
+    characters**; place ids are most of it, since they don't compress. An address equal to `formatted` is sent once; coordinates to 6 decimals.
+  - **Carries:** name, dates, start and end city, city order, days, places to stay, budget (a stop's price follows the stop), and per stop:
+    name, note, address, formatted, city, country, area, lat, lng, placeId, source, wikidata, day, time, keepDay, must, ticket, and
+    `located` for Google stops (the copy refreshes coordinates on the original's 30-day clock, not a new one). **Not:** ids, times,
+    interests and hidden ideas (2026-12-09: one person's taste), To do, dismissed suggestions, anything about the account.
+  - **Opening:** strict check of the untrusted link (shape, types, at most 500 stops, string lengths, lat and lng ranges, real dates,
+    at most 400,000 characters, unpacked at most 1.5 MB; unknown keys dropped), then a prompt: Add to My trips or Not now. Add saves a
+    NEW trip (new trip and stop ids; never overwrites), then Store cleans it again as for storage; signed in, sync uploads it. The hash is
+    removed (`history.replaceState`) after Add, Not now or an error. A broken link: "This share link is damaged or incomplete.", nothing saved.
+  - **Privacy:** the trip is only in the hash, which browsers never send to a server (not Netlify, not `sw.js`). It is a **snapshot,
+    not a live trip**: later changes need a new link. Anyone who has the link can read the trip, so the README says so.
+  - Test: `knowledge/software-architect/examples/14-share-trip.mjs`.
 
 ## 2026-11-29: Spanish and English, matching the phone's language
 
@@ -575,7 +592,7 @@ See `docs/personalization.md` for all of the user's preferences.
     `source: "google"` and `placeId`, so the 30-day refresh applies as for any Google stop.
 - **Merges keep the id:** `Planner.applySuggestion` "merge" gives the kept stop the other's `wikidata` when it has none, so a
   "Duomo di Milano" / "Milan Cathedral" merge does not bring the idea back. Renames (`unifyCities`) and list import keep it like any field.
-- **Share link (not built yet; 2026-11-29 says it carries the whole trip as the friend's own copy):** it should carry `stop.wikidata`
+- **Share link (built 2026-12-14 as below; 2026-11-29 says it carries the whole trip as the friend's own copy):** it should carry `stop.wikidata`
   (place identity, tiny), and **not** `interests` or `hiddenIdeas`: they are one person's taste, the friend gets asked their own way,
   and 500 ids would lengthen the link. The share encoder should list the trip fields it carries, not list the ones it leaves out.
 - **Storage budget:** measured 2026-12-09 in Chromium: about 5,242,000 characters per origin (keys plus values), then

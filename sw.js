@@ -1,11 +1,11 @@
 // Trip Itinerary service worker: keeps the app shell so the saved trip opens offline.
 // Only files from this site are cached. Google Maps/Places, Photon, Nominatim, Wikipedia/Wikidata, Supabase and /api/
 // are never touched (Google's terms, and those answers must be fresh): the worker doesn't even answer those requests.
-const CACHE = "itinerary-shell-v1";            // bump on every release that changes a shell file
+const CACHE = "itinerary-shell-v2";            // bump on every release that changes a shell file
 const SHELL = [
   "/", "/index.html", "/style.css", "/pages.css", "/manifest.webmanifest",
   "/config.js", "/store.js", "/i18n.js", "/planner.js", "/budget.js", "/photos.js", "/ideas.js", "/hours.js",
-  "/todo.js", "/auth.js", "/sync.js", "/app.js",
+  "/todo.js", "/share.js", "/auth.js", "/sync.js", "/app.js",
   "/icons/icon-192.png", "/icons/icon-512.png", "/icons/apple-touch-icon.png",
   "/how-it-works.html", "/resources.html",
 ];

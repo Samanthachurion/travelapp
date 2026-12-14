@@ -1361,3 +1361,27 @@ body:not(.page) .top .accountBtn:not(.signedIn):not(.ownerDevice) { display: non
 .gygLink { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; color: var(--green-text); font-size: .92rem; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; overflow-wrap: anywhere; }
 .gygNote { margin: 0 0 4px; color: var(--muted); font-size: .8rem; line-height: 1.35; }
 .budLinks .gygNote { flex: 1 1 100%; margin: 0; }
+
+/* Share trip (share.js; decisions.md 2026-11-29): a round button in the trip bar, a small one on each
+   trip card, and two sheets (a link opened here; the link to copy by hand) */
+:root { --ico-share: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 15V3M8 7l4-4 4 4M7 10H5v11h14V10h-2'/%3E%3C/svg%3E"); }
+.ico-share { --ico: var(--ico-share); }
+/* Share sits under Edit trip, beside the summary, as a round icon at every width (its words stay for screen readers, and as a tooltip),
+   so the trip name keeps all of its width */
+.tripBar { grid-template-areas: "back title edit add" "back sum share add"; }
+.shareBtn { justify-self: end; }
+@media (max-width: 14em) {
+  .tripBar { grid-template-columns: auto minmax(0, 1fr) auto auto; grid-template-areas: "back title title title" "back sum sum sum" "edit edit share add"; }
+}
+.shareBtn { grid-area: share; flex: none; display: inline-flex; align-items: center; justify-content: center; gap: 6px; width: 44px; min-width: 44px; height: 44px; min-height: 44px; padding: 0; border: 0; border-radius: 999px; background: none; color: var(--green-text); font: inherit; font-size: 1rem; font-weight: 600; }
+.shareBtn:hover { background: var(--soft); filter: none; }
+.shareBtn .ico { width: 20px; height: 20px; }
+.shareBtn .btnText { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.shareBtn[hidden], .tripShare[hidden], .toast button[hidden] { display: none; }
+.tripCardBtns { display: flex; flex: none; }
+.tripShare { position: relative; z-index: 1; flex: none; width: 44px; height: 44px; padding: 0; border-radius: 50%; background: none; color: var(--muted); display: grid; place-items: center; }
+.tripShare::before { content: ""; width: 21px; height: 21px; background: currentColor; -webkit-mask: var(--ico-share) center / contain no-repeat; mask: var(--ico-share) center / contain no-repeat; }
+.tripShare:hover { background: var(--soft); color: var(--text); filter: none; }
+#shareOut input { width: 100%; min-height: 44px; box-sizing: border-box; font-size: 1rem; }
+#shareIn h2, #shareIn p { overflow-wrap: anywhere; }
+@media (forced-colors: active) { .tripShare::before { forced-color-adjust: none; background: CanvasText; } }
