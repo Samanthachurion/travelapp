@@ -100,6 +100,7 @@
         <div class="tripBarRow">
           <h1 id="tripName" tabindex="-1"></h1>
           <button type="button" id="editTripBtn" class="tripEditBtn" data-i18n="tripEditTitle">Edit trip</button>
+          <button type="button" id="shareTripBtn" class="shareBtn" title="Share trip" data-i18n="shareTrip" data-i18n-attr="title" hidden><span class="ico ico-share" aria-hidden="true"></span><span class="btnText" data-i18n="shareTrip">Share trip</span></button>
           <button type="button" id="addPlaceBtn" class="btnPrimary addPlaceBtn"><span class="ico ico-plus" aria-hidden="true"></span><span class="btnText" data-i18n="addPlace">Add a place</span></button>
         </div>
         <p id="summary" class="muted"></p>
@@ -295,6 +296,28 @@
     </div>
   </dialog>
 
+  <!-- Share trip (share.js): a link opened here asks before it adds the copy -->
+  <dialog id="shareIn" class="sheet alert" aria-labelledby="shareInTitle" aria-describedby="shareInBody shareInNote">
+    <h2 id="shareInTitle"></h2>
+    <p id="shareInBody"></p>
+    <p id="shareInNote" class="muted" data-i18n="shareInNote">You get your own copy. Your changes don't change theirs.</p>
+    <div class="sheetActions">
+      <button type="button" id="shareInLater" class="secondary" autofocus data-i18n="suggNotNow">Not now</button>
+      <button type="button" id="shareInAdd" class="btnPrimary" data-i18n="shareInAdd">Add to My trips</button>
+    </div>
+  </dialog>
+
+  <!-- Share trip, when the link couldn't be shared or copied: the link in a field, selected, to copy by hand -->
+  <dialog id="shareOut" class="sheet" aria-labelledby="shareOutTitle" aria-describedby="shareOutBody">
+    <h2 id="shareOutTitle" data-i18n="shareOutTitle">Copy this link</h2>
+    <p id="shareOutBody" data-i18n="shareOutBody">Anyone with the link gets their own copy of this trip.</p>
+    <label for="shareOutLink" class="sr" data-i18n="shareOutLabel">Share link</label>
+    <input id="shareOutLink" type="text" readonly autocomplete="off" spellcheck="false" />
+    <div class="sheetActions">
+      <button type="button" id="shareOutDone" data-i18n="shareOutDone">Done</button>
+    </div>
+  </dialog>
+
   <!-- Shorter dates would remove a day that holds a fixed-time stop: ask first -->
   <dialog id="fixedAlert" class="sheet alert" role="alertdialog" aria-labelledby="fixedAlertTitle" aria-describedby="fixedAlertBody">
     <h2 id="fixedAlertTitle" data-i18n="datesFixedTitle">Clear fixed times?</h2>
@@ -475,6 +498,7 @@
   <script src="ideas.js"></script>
   <script src="hours.js"></script>
   <script src="todo.js"></script>
+  <script src="share.js"></script>
   <!-- auth.js and sync.js before app.js: sync uses Store and the sign-in client, and app.js redraws when sync changes trips -->
   <script src="auth.js"></script>
   <script src="sync.js"></script>

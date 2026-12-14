@@ -161,7 +161,7 @@ function summaryText(groups) {
   return parts.join(" · ");
 }
 
-function render() { renderView(); syncIdeasNote(); queueTop(); }
+function render() { renderView(); syncIdeasNote(); queueTop(); $("shareTripBtn").hidden = !stops.length; }
 function renderView() {
   if (!trip) return;
   const groups = organize();
@@ -993,7 +993,7 @@ $("keyForm").addEventListener("submit", (e) => {
 const VIEWS = ["tripsView", "plannerView", "tripNotFound"];
 let current = "";                       // the view on screen
 let lastTripId = null;                  // the trip you just left, to focus its card on the way back
-const flags = { saveFailed: false, unreadable: false };
+const flags = { saveFailed: false, unreadable: false, shareError: "" };   // shareError: a broken share link's message
 
 const tripLabel = (tr) => tr.name || t("tripNameFallback");
 const announce = (text) => {
@@ -1109,7 +1109,7 @@ function cardHtml(tr, past = false) {
     <div class="tripBody">
       <div class="tripCardHead">
         <h2><a class="tripLink" href="?trip=${esc(encodeURIComponent(tr.id))}">${esc(label)}</a></h2>
-        <button type="button" class="tripEdit" data-trip="${esc(tr.id)}" aria-label="${esc(t("tripEditNamed", { name: label }))}"></button>
+        <div class="tripCardBtns">${tr.stops.length ? `<button type="button" class="tripShare" data-share="${esc(tr.id)}" aria-label="${esc(t("shareTripNamed", { name: label }))}"></button>` : ""}<button type="button" class="tripEdit" data-trip="${esc(tr.id)}" aria-label="${esc(t("tripEditNamed", { name: label }))}"></button></div>
       </div>
       ${dates ? `<p class="tripDates">${esc(dates)}</p>` : ""}
       <p class="tripCounts">${esc(tr.stops.length ? t("tripCounts", { stops: tr.stops.length, cities: names.length }) : t("tripNoStops"))}</p>
@@ -1270,6 +1270,8 @@ function noteSave(r, target) {
 
 // Which notice applies right now: couldn't read > couldn't save > newer version > "we saved your stops"
 function noticeFor() {
+  if (flags.shareError) return { text: flags.shareError, warn: true, alert: true, button: t("tripsGotIt"),
+    act: () => { flags.shareError = ""; refreshNotice(); (current === "plannerView" ? $("tripName") : $("tripsTitle")).focus(); } };
   if (flags.unreadable) return { text: t("tripsUnreadable"), warn: true, button: t("tripTryAgain"), act: () => location.reload() };
   if (flags.saveFailed) return { text: t("tripSaveFailed"), warn: true, alert: true };
   if (current === "plannerView" && trip?.readOnly) return { text: t("tripNewer"), warn: true };
@@ -1480,6 +1482,8 @@ $("editTripBtn").addEventListener("click", () => trip && openTripDialog("edit", 
 $("tripsView").addEventListener("click", (e) => {
   const b = e.target.closest(".tripEdit");
   if (b) openTripDialog("edit", b.dataset.trip);
+  const sh = e.target.closest(".tripShare");
+  if (sh) shareTrip(sh.dataset.share, sh);
 });
 
 // ---- delete (with stops: an alert; without: at once, with Undo) ----
@@ -1523,6 +1527,7 @@ function showToast(text, { label = t("tripUndo"), act = null, trip: forTrip = nu
   toastAct = act; toastTrip = forTrip;
   $("tripToastText").textContent = text;
   $("tripToastUndo").textContent = label;
+  $("tripToastUndo").hidden = !act;              // a plain message (Link copied) has no button
   $("tripToast").hidden = false;
   startToastTimer();
 }
@@ -4135,10 +4140,82 @@ $("budRateLatestBtn").addEventListener("click", () => {
   bsay(t("budRateLatestBack"));
 });
 
+// ---------- Share trip: a link to a copy (share.js; decisions.md 2026-11-29, built 2026-12-14) ----------
+// Sending: the phone's share sheet where there is one, else the clipboard, else the link in a field to copy by hand.
+// Opening: #share=... asks first; Add saves a NEW trip (Store.importTrip) and opens it, Not now saves nothing. The hash stays
+// while the question is on screen (a reload or a language switch asks again), and is removed after Add or Not now, or at once
+// for a broken link, so a later reload doesn't ask again. The hash never reaches a server.
+const shareIn = $("shareIn"), shareOut = $("shareOut");
+let incoming = null, shareOpener = null;      // incoming: the checked trip waiting for Add or Not now
+
+async function shareTrip(id, opener) {
+  const tr = Store.loadTrip(id);
+  if (!tr || !tr.stops.length) return;
+  if (tr.stops.length > Share.MAX_STOPS) return shareSay(t("shareTooBig", { max: Share.MAX_STOPS }));
+  let url;
+  try { url = await Share.link(tr); } catch { return shareSay(t("shareFailed")); }
+  const name = tripLabel(tr);
+  if (typeof navigator.share === "function") {
+    try { await navigator.share({ title: name, text: t("shareText", { name }), url }); return; }
+    catch (e) { if (e?.name === "AbortError") return; }     // closed the share sheet: nothing to say. Other errors: copy instead
+  }
+  try {
+    await navigator.clipboard.writeText(url);
+    shareSay(t("shareCopied"));
+  } catch {
+    shareOpener = opener || null;
+    $("shareOutLink").value = url;
+    shareOut.showModal();
+    $("shareOutLink").focus();
+    $("shareOutLink").select();
+  }
+}
+function shareSay(text) { showToast(text, { act: null }); $("pageStatus").textContent = text; }
+$("shareTripBtn").addEventListener("click", (e) => trip && shareTrip(trip.id, e.currentTarget));
+$("shareOutDone").addEventListener("click", () => shareOut.close());
+shareOut.addEventListener("close", () => { const o = shareOpener; shareOpener = null; if (o?.isConnected) o.focus(); });
+
+function clearShareHash() {
+  if (location.hash) history.replaceState(history.state, "", location.pathname + location.search);
+}
+async function readShareLink() {
+  if (!location.hash.startsWith("#share=")) return;
+  const r = await Share.read(location.hash.slice(7));
+  if (!r.ok) {
+    clearShareHash();
+    flags.shareError = t(r.reason === "newer" ? "shareNewer" : r.reason === "browser" ? "shareBrowser" : "shareDamaged");
+    return refreshNotice();
+  }
+  incoming = r.trip;
+  const n = r.trip.stops.length, m = organize(r.trip.stops, r.trip).length;
+  $("shareInTitle").textContent = t("shareInTitle", { name: tripLabel(r.trip) });
+  $("shareInBody").textContent = t("shareInBody", { n, m });
+  if (shareIn.open) shareIn.close("replace");
+  shareIn.showModal();
+}
+$("shareInAdd").addEventListener("click", () => {
+  const tr = incoming;
+  incoming = null;
+  shareIn.close();
+  clearShareHash();                           // before go(): it keeps the hash of the address it starts from
+  if (!tr) return;
+  const r = Store.importTrip(tr);
+  if (!r.ok) { flags.saveFailed = true; return refreshNotice(); }
+  go(r.id);
+  announce(t("shareAdded", { name: tripLabel(tr) }));
+});
+$("shareInLater").addEventListener("click", () => { incoming = null; shareIn.close(); clearShareHash(); });
+shareIn.addEventListener("close", () => {    // Not now, Escape, or Add (already done)
+  if (shareIn.returnValue !== "replace") { incoming = null; clearShareHash(); }
+  shareIn.returnValue = "";
+});
+window.addEventListener("hashchange", readShareLink);    // a share link pasted into this tab's address bar
+
 // ---- start ----
 const mig = Store.migrate({ nameFor });
 flags.unreadable = !mig.ok && mig.reason === "unreadable";
 route();
+readShareLink();
 
 // ---- Install app (footer): shown only when the browser can install it and it isn't installed (decisions.md 2026-12-11) ----
 // Edge and Chrome fire beforeinstallprompt only while the app is NOT installed, so the button never shows once it is.

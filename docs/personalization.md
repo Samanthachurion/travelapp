@@ -21,7 +21,7 @@ is the test trip for every feature.
 1. **Spanish/English switch** (Wren writes both languages, Nico and Marco wire it, Tess tests both).
 2. **Dates per city and dated days**, with closed-day warnings (Chiara supplies the rules, Vittorio the data model, Wren the flow).
 3. **Train or car between cities** (Chiara, Marco, Wren).
-4. **Share a link to a copy** (Vittorio and Bruno: link format and safety; Wren: wording).
+4. **Share a link to a copy** (Vittorio and Bruno: link format and safety; Wren: wording) Built 2026-12-14 (`share.js`; decisions.md 2026-11-29).
 
 5. **Optional sign-in** (built 2026-11-29 and tested with a stand-in Supabase; owner from now on: Livia).
    Email and password, password reset and Continue with Google; profiles with a `user` / `super_admin` role.

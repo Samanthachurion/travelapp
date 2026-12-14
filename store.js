@@ -18,6 +18,7 @@
 // (phase1-contract.md), cityWas (decisions.md 2026-12-07), ticket (budget.js) and wikidata (Ideas). Trips may carry startCity,
 // endCity, cityOrder, budget (cleanBudget below), interests and hiddenIdeas (Ideas, docs/design/ideas/), todos and todoHidden (To do, todo.js).
 // Each is checked on load and save; a bad value drops that field, never the stop.
+//   Store.importTrip(record)       -> { ok, reason?, id }   a shared trip (share.js) saved as a NEW trip: new trip and stop ids
 //   Store.deleteTrip(id)           -> boolean
 //   Store.restoreTrip(trip)        -> { ok } | { ok:false, reason }
 //   Store.loadTripsNotice() / Store.saveTripsNotice(seen), Store.onTripsChanged(fn), Store.newId()
@@ -411,6 +412,32 @@ const Store = (() => {
     return p;
   }
 
+  // A trip from a share link (share.js) becomes a NEW trip: a new trip id that no key uses, new stop ids (a budget item
+  // "stop:<old id>" moves to the new id; one for a stop not in the trip is left out), added times in the link's order (the
+  // planner starts from the earliest), and the same checks as a trip read from storage. Only PATCHABLE trip fields are read.
+  // Never overwrites anything. Signed in, sync.js uploads it like any new trip (onLocalTripChange).
+  function importTrip(record) {
+    if (!record || typeof record !== "object" || Array.isArray(record)) return { ok: false, reason: "bad" };
+    const used = new Set();
+    const fresh = () => { let id; do id = newId(); while (used.has(id)); used.add(id); return id; };
+    let id;
+    try { do id = fresh(); while (localStorage.getItem(tripKey(id)) !== null); } catch { return { ok: false, reason: "unavailable" }; }
+    const now = Date.now(), ids = new Map(), list = cleanStops(record.stops);
+    const stops = list.map((s, i) => { const n = fresh(); ids.set(s.id, n); return { ...s, id: n, added: now - list.length + i }; });
+    const patch = cleanPatch({ ...record, budget: moveStopItems(record.budget, ids) });
+    const trip = cleanTripFields({ ...patch, v: VERSION, id, name: name80(String(record.name ?? "")), created: now, updated: now, stops });
+    return { ...local(write(tripKey(id), trip), id), id };
+  }
+  function moveStopItems(b, ids) {
+    if (!b || typeof b !== "object" || Array.isArray(b) || !b.items || typeof b.items !== "object" || Array.isArray(b.items)) return b;
+    const items = Object.create(null);     // a link's "__proto__" key stays a plain key (cleanBudget drops it), never a prototype
+    for (const [k, it] of Object.entries(b.items)) {
+      if (!k.startsWith("stop:")) items[k] = it;
+      else if (ids.has(k.slice(5))) items["stop:" + ids.get(k.slice(5))] = it;
+    }
+    return { ...b, items };
+  }
+
   // Deleting a missing trip counts as done. false only when storage is blocked (or the id is bad).
   // A trip that was there leaves a deletion mark, so a signed-in device removes it from the account too.
   function deleteTrip(id) {
@@ -649,7 +676,7 @@ const Store = (() => {
   }
 
   return { KEYS, newId, INTERESTS, TODO_GROUPS, TODO_MAX, TODO_TEXT,
-    migrate, listTrips, loadTrip, createTrip, saveStops, updateTrip, deleteTrip, restoreTrip,
+    migrate, listTrips, loadTrip, createTrip, importTrip, saveStops, updateTrip, deleteTrip, restoreTrip,
     loadTripsNotice, saveTripsNotice, onTripsChanged,
     onLocalTripChange, syncStates, tripState, syncStamp, exportTrip, applyRemote, removeRemote, reIdTrip, clearDeletedMarks,
     loadSyncOwner, saveSyncOwner, loadSyncDone, saveSyncDone,

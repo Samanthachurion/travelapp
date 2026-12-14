@@ -28,6 +28,24 @@ stops and cities, and the cities. On a phone the cards are stacked; on a laptop 
 - Trips are saved in your browser on this device only. A link to a trip doesn't open it on another device.
 - The map (Google Maps) loads only when you open a trip, not on the list.
 
+## Share a trip with friends
+
+**Share trip** (the share icon under **Edit trip** inside a trip, or on a trip's card in My trips) makes a link that carries the
+whole plan: the trip's name and dates, its places with their notes and days, the city order, days per city, places to stay and
+the budget. On a phone it opens the share sheet (Messages, WhatsApp, email); elsewhere it copies the link and says "Link copied.
+Anyone with the link gets their own copy of this trip." If copying isn't allowed, the link shows in a box, selected, to copy by hand.
+
+- Whoever opens the link sees "Italy with friends was shared with you" and "57 places in 7 cities" and chooses **Add to My trips** or **Not now**.
+  **Add to My trips** saves their **own copy** as a new trip: their changes never change yours, and yours never change theirs.
+  It is a snapshot of the trip at the moment you shared it; to send changes, share again. Opening a link twice makes two copies;
+  it never replaces a trip. **Not now** saves nothing.
+- The link doesn't carry your interests, hidden ideas, To do list or anything about your account. It works signed out; signed in,
+  the copy syncs to the reader's account like any of their trips.
+- The trip travels inside the link itself, after the `#`. Browsers never send that part to a website, so the trip isn't stored on any
+  server; anyone you send the link to (or who sees it) can open it. A 57-place trip makes a link of about 6,000 characters.
+  At most 500 places per link.
+- A link that was cut short or changed shows "This share link is damaged or incomplete." and nothing is saved.
+
 ## English and Spanish
 
 The app speaks English and Spanish (Latin American, "tú").
