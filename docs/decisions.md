@@ -65,6 +65,7 @@ applies to this app.
   - **Privacy:** the trip is only in the hash, which browsers never send to a server (not Netlify, not `sw.js`). It is a **snapshot,
     not a live trip**: later changes need a new link. Anyone who has the link can read the trip, so the README says so.
   - Test: `knowledge/software-architect/examples/14-share-trip.mjs`.
+- **Security (Bruno, 2026-12-14):** the Add prompt focuses **Not now**, so a page that opens the app on a share link cannot add a trip with one stray Enter. Share links carry Google coordinates and addresses into chat histories; accepted for friends sharing one trip, and the copy refreshes them on its original 30-day clock when a key is present.
 
 ## 2026-11-29: Spanish and English, matching the phone's language
 

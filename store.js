@@ -430,7 +430,7 @@ const Store = (() => {
   }
   function moveStopItems(b, ids) {
     if (!b || typeof b !== "object" || Array.isArray(b) || !b.items || typeof b.items !== "object" || Array.isArray(b.items)) return b;
-    const items = {};
+    const items = Object.create(null);     // a link's "__proto__" key stays a plain key (cleanBudget drops it), never a prototype
     for (const [k, it] of Object.entries(b.items)) {
       if (!k.startsWith("stop:")) items[k] = it;
       else if (ids.has(k.slice(5))) items["stop:" + ids.get(k.slice(5))] = it;
